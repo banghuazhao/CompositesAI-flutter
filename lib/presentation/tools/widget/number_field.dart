@@ -18,6 +18,7 @@ class NumberField extends StatelessWidget {
     this.errorText,
     this.revision = 0,
     this.signed = false,
+    this.showExactValue = false,
   });
 
   final String label;
@@ -27,12 +28,15 @@ class NumberField extends StatelessWidget {
   final String? errorText;
   final int revision;
   final bool signed;
+  final bool showExactValue;
 
   @override
   Widget build(BuildContext context) {
     return TextFormField(
       key: ValueKey('$label#$revision'),
-      initialValue: formatInputNumber(value),
+      initialValue: showExactValue
+          ? value?.toString().replaceFirst(RegExp(r'\.0$'), '')
+          : formatInputNumber(value),
       keyboardType: TextInputType.numberWithOptions(
         decimal: true,
         signed: signed,

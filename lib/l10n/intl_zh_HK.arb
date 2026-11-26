@@ -76,6 +76,11 @@
   "Calculator_positive_thickness": "厚度必須大於零",
   "Calculator_export_results": "匯出結果",
   "Calculator_copy_results": "複製結果",
+  "Calculator_explain_result": "解釋此結果",
+  "Calculator_explain_result_instruction": "請解釋以下首層失效計算結果。指出控制失效的鋪層和準則，解讀強度比，並說明影響解讀的假設。請使用下方提供的數值。",
+  "Calculator_explain_pending_files_title": "保留待傳送的附件？",
+  "Calculator_explain_pending_files_message": "待傳送的檔案將移至解釋草稿。傳送前可在聊天中檢視或移除附件。",
+  "Calculator_explain_keep_files": "保留附件",
   "Calculator_share_csv": "分享 CSV 檔案",
   "Calculator_share_pdf": "分享 PDF 檔案",
   "Calculator_results_copied": "結果已複製到剪貼簿",
@@ -189,6 +194,39 @@
   "Calculator_failure_filter_summary": "已顯示 {shown} / {total} 個表面。匯出包括所有表面。",
   "Calculator_failure_exports_all": "匯出一律包含所有表面及失效準則。",
   "Calculator_no_failure_results": "暫無失效分析結果。",
+  "Calculator_saved_failure_runs": "已儲存的分析",
+  "Calculator_no_saved_failure_runs": "進行一次失效分析並儲存結果，即可開始收集分析記錄。",
+  "Calculator_failure_runs_load_failed": "無法載入已儲存的分析。",
+  "Calculator_retry_failure_runs": "重試",
+  "Calculator_some_failure_runs_unreadable": "部分已儲存的分析無法開啟。",
+  "Calculator_duplicate_failure_run": "複製分析",
+  "Calculator_failure_run_copy_name": "{name}的副本",
+  "@Calculator_failure_run_copy_name": {
+    "placeholders": {
+      "name": {}
+    }
+  },
+  "Calculator_select_failure_run": "選擇{name}進行比較",
+  "@Calculator_select_failure_run": {
+    "placeholders": {
+      "name": {}
+    }
+  },
+  "Calculator_compare_failure_runs": "比較分析",
+  "Calculator_select_two_failure_runs": "選擇兩次分析進行比較",
+  "Calculator_failure_solver_version": "求解器 v{version}",
+  "@Calculator_failure_solver_version": {
+    "placeholders": {
+      "version": {}
+    }
+  },
+  "Calculator_failure_solver_changed": "此分析使用了不同版本的求解器。重新計算將使用目前版本。",
+  "Calculator_failure_runs_different_loads": "這兩次分析使用的載荷不同。",
+  "Calculator_save_failure_run": "儲存分析",
+  "Calculator_failure_run_name": "分析名稱",
+  "Calculator_failure_run_name_required": "請輸入此分析的名稱。",
+  "Calculator_failure_run_saved": "分析已儲存在此裝置上。",
+  "Calculator_failure_run_save_failed": "無法儲存此分析。請重試。",
   "@Calculator_failure_filter_summary": {
     "placeholders": {
       "shown": {},
@@ -261,6 +299,9 @@
   "Chat_image_preview": "圖片預覽",
   "Chat_image_preview_unavailable": "無法預覽此圖片。",
   "Chat_close_image_preview": "關閉圖片預覽",
+  "Chat_upload_failed": "上傳失敗",
+  "Chat_failed_upload_count": "{count} 個上傳失敗",
+  "Chat_retry_upload": "重新上傳 {name}",
   "Chat_remove_attachment": "移除 {name}",
   "@Chat_remove_attachment": {
     "placeholders": {
@@ -406,6 +447,12 @@
   "Chat_copy_message": "複製訊息",
   "Chat_copied": "已複製",
   "Chat_get_response": "取得回覆",
+  "Chat_quota_query_title": "已達每日提問上限",
+  "Chat_quota_token_title": "已達每日權杖用量上限",
+  "Chat_quota_can_retry": "你可以重新要求此回覆。",
+  "Chat_quota_wait": "配額重設後，你可以重新要求回覆。",
+  "Chat_quota_reset_at": "你的配額將於 {dateTime} 重設。",
+  "Chat_quota_retry": "重新要求回覆",
   "Chat_regenerate_response": "重新生成回覆",
   "Chat_good_response": "良好回覆",
   "Chat_bad_response": "不佳回覆",

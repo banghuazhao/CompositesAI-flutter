@@ -83,25 +83,6 @@ class QASettingsPage extends StatelessWidget {
       result.addAll(apiEnvironmentList);
     }
 
-    result.add(Padding(
-      padding: const EdgeInsets.all(8.0),
-      child: Text('Daily Chat Count',
-          style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
-    ));
-    result.add(
-      ListTile(
-        title: Text('Current Count: ${viewModel.dailyChatCount}'),
-        trailing: ElevatedButton(
-          child: Text('Reset'),
-          onPressed: () async {
-            await viewModel.resetDailyChatCount();
-            ScaffoldMessenger.of(context).showSnackBar(
-              SnackBar(content: Text("Daily chat count reset")),
-            );
-          },
-        ),
-      ),
-    );
     return result;
   }
 }

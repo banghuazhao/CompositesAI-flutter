@@ -32,52 +32,64 @@ class MessageLookup extends MessageLookupByLibrary {
 
   static String m5(shown, total) => "已顯示 ${shown} / ${total} 個表面。匯出包括所有表面。";
 
-  static String m6(ply, surface) => "選取的表面：第 ${ply} 層，${surface}";
+  static String m6(name) => "${name}的副本";
 
-  static String m7(units) => "數值將以 ${units} 填入。典型公開資料僅供初步設計參考，請核對供應商資料表。";
+  static String m7(version) => "求解器 v${version}";
 
-  static String m8(kind) => "${kind}材料庫";
+  static String m8(ply, surface) => "選取的表面：第 ${ply} 層，${surface}";
 
-  static String m9(name) => "已將「${name}」儲存至材料庫。";
+  static String m9(units) => "數值將以 ${units} 填入。典型公開資料僅供初步設計參考，請核對供應商資料表。";
 
-  static String m10(unit) => "數值對於 ${unit} 過大，請檢查單位";
+  static String m10(kind) => "${kind}材料庫";
 
-  static String m11(count) => "另有 ${count} 層";
+  static String m11(name) => "已將「${name}」儲存至材料庫。";
 
-  static String m12(count) => "${count} 層";
+  static String m12(unit) => "數值對於 ${unit} 過大，請檢查單位";
 
-  static String m13(name) => "已存在名為「${name}」的材料。您可以取代其已儲存的資料，或選擇其他名稱。";
+  static String m13(count) => "另有 ${count} 層";
 
-  static String m14(value, unit) => "總厚度：${value} ${unit}";
+  static String m14(count) => "${count} 層";
 
-  static String m15(modulus, stress, length, loads) =>
+  static String m15(name) => "已存在名為「${name}」的材料。您可以取代其已儲存的資料，或選擇其他名稱。";
+
+  static String m16(name) => "選擇${name}進行比較";
+
+  static String m17(value, unit) => "總厚度：${value} ${unit}";
+
+  static String m18(modulus, stress, length, loads) =>
       "模量 ${modulus} · 應力 ${stress} · 長度 ${length} · 載荷 ${loads}";
 
-  static String m16(question) => "提問：${question}";
+  static String m19(question) => "提問：${question}";
 
-  static String m17(count) => "${count} 個附件";
+  static String m20(count) => "${count} 個附件";
 
-  static String m18(language) => "${language} - 生成中";
+  static String m21(language) => "${language} - 生成中";
 
-  static String m19(name) => "刪除「${name}」？此操作無法還原。";
+  static String m22(name) => "刪除「${name}」？此操作無法還原。";
 
-  static String m20(count) => "${count} 個檔案";
+  static String m23(count) => "${count} 個上傳失敗";
 
-  static String m21(dateTime) => "訊息時間：${dateTime}";
+  static String m24(count) => "${count} 個檔案";
 
-  static String m22(name) => "預覽 ${name}";
+  static String m25(dateTime) => "訊息時間：${dateTime}";
 
-  static String m23(error) => "處理失敗：${error}";
+  static String m26(name) => "預覽 ${name}";
 
-  static String m24(name) => "閱讀 ${name}";
+  static String m27(error) => "處理失敗：${error}";
 
-  static String m25(name) => "移除 ${name}";
+  static String m28(dateTime) => "你的配額將於 ${dateTime} 重設。";
 
-  static String m26(query) => "搜尋「${query}」";
+  static String m29(name) => "閱讀 ${name}";
 
-  static String m27(count) => "${count} 則符合的訊息";
+  static String m30(name) => "移除 ${name}";
 
-  static String m28(name) => "歡迎，${name}";
+  static String m31(name) => "重新上傳 ${name}";
+
+  static String m32(query) => "搜尋「${query}」";
+
+  static String m33(count) => "${count} 則符合的訊息";
+
+  static String m34(name) => "歡迎，${name}";
 
   final messages = _notInlinedMessages(_notInlinedMessages);
   static Map<String, Function> _notInlinedMessages(_) => <String, Function>{
@@ -106,6 +118,9 @@ class MessageLookup extends MessageLookupByLibrary {
       "選擇其他名稱",
     ),
     "Calculator_clear_layup": MessageLookupByLibrary.simpleMessage("清除鋪層次序"),
+    "Calculator_compare_failure_runs": MessageLookupByLibrary.simpleMessage(
+      "比較分析",
+    ),
     "Calculator_copy_failed": MessageLookupByLibrary.simpleMessage(
       "無法複製結果，請重試。",
     ),
@@ -115,7 +130,22 @@ class MessageLookup extends MessageLookupByLibrary {
       "刪除材料？",
     ),
     "Calculator_delete_material_tooltip": m3,
+    "Calculator_duplicate_failure_run": MessageLookupByLibrary.simpleMessage(
+      "複製分析",
+    ),
     "Calculator_expanded_angles": m4,
+    "Calculator_explain_keep_files": MessageLookupByLibrary.simpleMessage(
+      "保留附件",
+    ),
+    "Calculator_explain_pending_files_message":
+        MessageLookupByLibrary.simpleMessage("待傳送的檔案將移至解釋草稿。傳送前可在聊天中檢視或移除附件。"),
+    "Calculator_explain_pending_files_title":
+        MessageLookupByLibrary.simpleMessage("保留待傳送的附件？"),
+    "Calculator_explain_result": MessageLookupByLibrary.simpleMessage("解釋此結果"),
+    "Calculator_explain_result_instruction":
+        MessageLookupByLibrary.simpleMessage(
+          "請解釋以下首層失效計算結果。指出控制失效的鋪層和準則，解讀強度比，並說明影響解讀的假設。請使用下方提供的數值。",
+        ),
     "Calculator_export_failed": MessageLookupByLibrary.simpleMessage("無法匯出結果。"),
     "Calculator_export_materials": MessageLookupByLibrary.simpleMessage(
       "匯出我的材料（JSON）",
@@ -132,10 +162,29 @@ class MessageLookup extends MessageLookupByLibrary {
       "匯出一律包含所有表面及失效準則。",
     ),
     "Calculator_failure_filter_summary": m5,
+    "Calculator_failure_run_copy_name": m6,
+    "Calculator_failure_run_name": MessageLookupByLibrary.simpleMessage("分析名稱"),
+    "Calculator_failure_run_name_required":
+        MessageLookupByLibrary.simpleMessage("請輸入此分析的名稱。"),
+    "Calculator_failure_run_save_failed": MessageLookupByLibrary.simpleMessage(
+      "無法儲存此分析。請重試。",
+    ),
+    "Calculator_failure_run_saved": MessageLookupByLibrary.simpleMessage(
+      "分析已儲存在此裝置上。",
+    ),
+    "Calculator_failure_runs_different_loads":
+        MessageLookupByLibrary.simpleMessage("這兩次分析使用的載荷不同。"),
+    "Calculator_failure_runs_load_failed": MessageLookupByLibrary.simpleMessage(
+      "無法載入已儲存的分析。",
+    ),
+    "Calculator_failure_solver_changed": MessageLookupByLibrary.simpleMessage(
+      "此分析使用了不同版本的求解器。重新計算將使用目前版本。",
+    ),
+    "Calculator_failure_solver_version": m7,
     "Calculator_finite_thickness": MessageLookupByLibrary.simpleMessage(
       "請輸入有限數值",
     ),
-    "Calculator_focused_surface": m6,
+    "Calculator_focused_surface": m8,
     "Calculator_library": MessageLookupByLibrary.simpleMessage("材料庫"),
     "Calculator_material_alphabetical_order":
         MessageLookupByLibrary.simpleMessage("名稱（A–Z）"),
@@ -162,8 +211,8 @@ class MessageLookup extends MessageLookupByLibrary {
     "Calculator_material_kind_matrix": MessageLookupByLibrary.simpleMessage(
       "基體",
     ),
-    "Calculator_material_library_help": m7,
-    "Calculator_material_library_title": m8,
+    "Calculator_material_library_help": m9,
+    "Calculator_material_library_title": m10,
     "Calculator_material_missing_note": MessageLookupByLibrary.simpleMessage(
       "未提供的彈性數值將保留目前輸入。未提供的熱膨脹或強度資料組亦會保留目前輸入。",
     ),
@@ -178,7 +227,7 @@ class MessageLookup extends MessageLookupByLibrary {
     "Calculator_material_save_failed": MessageLookupByLibrary.simpleMessage(
       "無法儲存此材料，請檢查數值後重試。",
     ),
-    "Calculator_material_saved": m9,
+    "Calculator_material_saved": m11,
     "Calculator_material_source": MessageLookupByLibrary.simpleMessage("來源"),
     "Calculator_material_strengths": MessageLookupByLibrary.simpleMessage("強度"),
     "Calculator_material_strengths_note": MessageLookupByLibrary.simpleMessage(
@@ -190,8 +239,8 @@ class MessageLookup extends MessageLookupByLibrary {
     "Calculator_material_thermal_properties":
         MessageLookupByLibrary.simpleMessage("熱膨脹係數"),
     "Calculator_material_type": MessageLookupByLibrary.simpleMessage("材料類型"),
-    "Calculator_modulus_too_large": m10,
-    "Calculator_more_plies": m11,
+    "Calculator_modulus_too_large": m12,
+    "Calculator_more_plies": m13,
     "Calculator_my_materials": MessageLookupByLibrary.simpleMessage("我的材料"),
     "Calculator_no_failed_surfaces": MessageLookupByLibrary.simpleMessage(
       "沒有符合此準則的失效表面。",
@@ -202,7 +251,10 @@ class MessageLookup extends MessageLookupByLibrary {
     "Calculator_no_material_matches": MessageLookupByLibrary.simpleMessage(
       "沒有符合搜尋條件的材料。",
     ),
-    "Calculator_ply_count": m12,
+    "Calculator_no_saved_failure_runs": MessageLookupByLibrary.simpleMessage(
+      "進行一次失效分析並儲存結果，即可開始收集分析記錄。",
+    ),
+    "Calculator_ply_count": m14,
     "Calculator_poisson_range": MessageLookupByLibrary.simpleMessage(
       "必須介於 -1 和 0.5 之間",
     ),
@@ -211,31 +263,42 @@ class MessageLookup extends MessageLookupByLibrary {
       "厚度必須大於零",
     ),
     "Calculator_replace_material": MessageLookupByLibrary.simpleMessage("取代"),
-    "Calculator_replace_material_message": m13,
+    "Calculator_replace_material_message": m15,
     "Calculator_replace_material_title": MessageLookupByLibrary.simpleMessage(
       "取代已儲存的材料？",
     ),
     "Calculator_results_copied": MessageLookupByLibrary.simpleMessage(
       "結果已複製到剪貼簿",
     ),
+    "Calculator_retry_failure_runs": MessageLookupByLibrary.simpleMessage("重試"),
     "Calculator_save_current_material": MessageLookupByLibrary.simpleMessage(
       "將目前輸入儲存為材料",
     ),
+    "Calculator_save_failure_run": MessageLookupByLibrary.simpleMessage("儲存分析"),
     "Calculator_save_material_title": MessageLookupByLibrary.simpleMessage(
       "儲存材料",
     ),
+    "Calculator_saved_failure_runs": MessageLookupByLibrary.simpleMessage(
+      "已儲存的分析",
+    ),
     "Calculator_search_materials": MessageLookupByLibrary.simpleMessage("搜尋材料"),
+    "Calculator_select_failure_run": m16,
+    "Calculator_select_two_failure_runs": MessageLookupByLibrary.simpleMessage(
+      "選擇兩次分析進行比較",
+    ),
     "Calculator_share_csv": MessageLookupByLibrary.simpleMessage("分享 CSV 檔案"),
     "Calculator_share_pdf": MessageLookupByLibrary.simpleMessage("分享 PDF 檔案"),
     "Calculator_si_name": MessageLookupByLibrary.simpleMessage("國際單位制（SI）"),
+    "Calculator_some_failure_runs_unreadable":
+        MessageLookupByLibrary.simpleMessage("部分已儲存的分析無法開啟。"),
     "Calculator_surface_bottom": MessageLookupByLibrary.simpleMessage("底面"),
     "Calculator_surface_top": MessageLookupByLibrary.simpleMessage("頂面"),
     "Calculator_thickness": MessageLookupByLibrary.simpleMessage("厚度"),
     "Calculator_too_many_layers": MessageLookupByLibrary.simpleMessage(
       "鋪層數量過多",
     ),
-    "Calculator_total_thickness": m14,
-    "Calculator_unit_details": m15,
+    "Calculator_total_thickness": m17,
+    "Calculator_unit_details": m18,
     "Calculator_units": MessageLookupByLibrary.simpleMessage("計算器單位"),
     "Calculator_units_explanation": MessageLookupByLibrary.simpleMessage(
       "輸入、結果和匯出檔案均使用這些單位。已輸入的數值不會自動換算。",
@@ -250,11 +313,11 @@ class MessageLookup extends MessageLookupByLibrary {
     "Chat_add_attachment": MessageLookupByLibrary.simpleMessage("加入附件"),
     "Chat_archive": MessageLookupByLibrary.simpleMessage("封存"),
     "Chat_archived": MessageLookupByLibrary.simpleMessage("已封存"),
-    "Chat_ask_question": m16,
+    "Chat_ask_question": m19,
     "Chat_attach_knowledge_sources": MessageLookupByLibrary.simpleMessage(
       "加入 RAG 來源",
     ),
-    "Chat_attachment_count": m17,
+    "Chat_attachment_count": m20,
     "Chat_bad_response": MessageLookupByLibrary.simpleMessage("不佳回覆"),
     "Chat_camera": MessageLookupByLibrary.simpleMessage("相機"),
     "Chat_cancel": MessageLookupByLibrary.simpleMessage("取消"),
@@ -267,7 +330,7 @@ class MessageLookup extends MessageLookupByLibrary {
     "Chat_close_image_preview": MessageLookupByLibrary.simpleMessage("關閉圖片預覽"),
     "Chat_code": MessageLookupByLibrary.simpleMessage("程式碼"),
     "Chat_code_copy_failed": MessageLookupByLibrary.simpleMessage("無法複製此程式碼。"),
-    "Chat_code_streaming": m18,
+    "Chat_code_streaming": m21,
     "Chat_collapse_answer": MessageLookupByLibrary.simpleMessage("收起回答"),
     "Chat_composer_done": MessageLookupByLibrary.simpleMessage("完成"),
     "Chat_composer_hint": MessageLookupByLibrary.simpleMessage("詢問複合材料工程問題…"),
@@ -281,7 +344,7 @@ class MessageLookup extends MessageLookupByLibrary {
     "Chat_copy_link": MessageLookupByLibrary.simpleMessage("複製連結"),
     "Chat_copy_message": MessageLookupByLibrary.simpleMessage("複製訊息"),
     "Chat_delete": MessageLookupByLibrary.simpleMessage("刪除"),
-    "Chat_delete_chat_message": m19,
+    "Chat_delete_chat_message": m22,
     "Chat_delete_chat_title": MessageLookupByLibrary.simpleMessage("刪除對話？"),
     "Chat_delete_untitled_chat_message": MessageLookupByLibrary.simpleMessage(
       "刪除此對話？此操作無法還原。",
@@ -308,6 +371,7 @@ class MessageLookup extends MessageLookupByLibrary {
     "Chat_expanded_composer": MessageLookupByLibrary.simpleMessage("編輯問題"),
     "Chat_export_conversation": MessageLookupByLibrary.simpleMessage("匯出對話"),
     "Chat_export_failed": MessageLookupByLibrary.simpleMessage("無法匯出此對話。"),
+    "Chat_failed_upload_count": m23,
     "Chat_feedback_accurate": MessageLookupByLibrary.simpleMessage("準確"),
     "Chat_feedback_additional_details": MessageLookupByLibrary.simpleMessage(
       "補充說明",
@@ -351,7 +415,7 @@ class MessageLookup extends MessageLookupByLibrary {
     "Chat_feedback_unclear": MessageLookupByLibrary.simpleMessage("不清晰"),
     "Chat_feedback_update": MessageLookupByLibrary.simpleMessage("更新意見"),
     "Chat_feedback_useful_detail": MessageLookupByLibrary.simpleMessage("細節有用"),
-    "Chat_file_count": m20,
+    "Chat_file_count": m24,
     "Chat_files": MessageLookupByLibrary.simpleMessage("檔案"),
     "Chat_find_in_chat": MessageLookupByLibrary.simpleMessage("在對話中尋找"),
     "Chat_folder_name": MessageLookupByLibrary.simpleMessage("資料夾名稱"),
@@ -369,7 +433,7 @@ class MessageLookup extends MessageLookupByLibrary {
     "Chat_knowledge_collection": MessageLookupByLibrary.simpleMessage("知識集合"),
     "Chat_knowledge_file": MessageLookupByLibrary.simpleMessage("知識檔案"),
     "Chat_link_copied": MessageLookupByLibrary.simpleMessage("連結已複製到剪貼簿"),
-    "Chat_message_time": m21,
+    "Chat_message_time": m25,
     "Chat_models": MessageLookupByLibrary.simpleMessage("模型"),
     "Chat_more": MessageLookupByLibrary.simpleMessage("更多"),
     "Chat_more_actions": MessageLookupByLibrary.simpleMessage("更多操作"),
@@ -389,14 +453,22 @@ class MessageLookup extends MessageLookupByLibrary {
     "Chat_photo_library": MessageLookupByLibrary.simpleMessage("相片圖庫"),
     "Chat_pin": MessageLookupByLibrary.simpleMessage("置頂"),
     "Chat_pinned": MessageLookupByLibrary.simpleMessage("已置頂"),
-    "Chat_preview_image": m22,
+    "Chat_preview_image": m26,
     "Chat_processing_document": MessageLookupByLibrary.simpleMessage("正在處理文件…"),
     "Chat_processing_failed": MessageLookupByLibrary.simpleMessage("處理失敗"),
-    "Chat_processing_failed_detail": m23,
-    "Chat_read_file": m24,
+    "Chat_processing_failed_detail": m27,
+    "Chat_quota_can_retry": MessageLookupByLibrary.simpleMessage("你可以重新要求此回覆。"),
+    "Chat_quota_query_title": MessageLookupByLibrary.simpleMessage("已達每日提問上限"),
+    "Chat_quota_reset_at": m28,
+    "Chat_quota_retry": MessageLookupByLibrary.simpleMessage("重新要求回覆"),
+    "Chat_quota_token_title": MessageLookupByLibrary.simpleMessage(
+      "已達每日權杖用量上限",
+    ),
+    "Chat_quota_wait": MessageLookupByLibrary.simpleMessage("配額重設後，你可以重新要求回覆。"),
+    "Chat_read_file": m29,
     "Chat_refresh_knowledge": MessageLookupByLibrary.simpleMessage("重新整理知識庫"),
     "Chat_regenerate_response": MessageLookupByLibrary.simpleMessage("重新生成回覆"),
-    "Chat_remove_attachment": m25,
+    "Chat_remove_attachment": m30,
     "Chat_remove_from_folder": MessageLookupByLibrary.simpleMessage("從資料夾移除"),
     "Chat_rename": MessageLookupByLibrary.simpleMessage("重新命名"),
     "Chat_rename_chat": MessageLookupByLibrary.simpleMessage("重新命名對話"),
@@ -406,6 +478,7 @@ class MessageLookup extends MessageLookupByLibrary {
     ),
     "Chat_replace_draft_title": MessageLookupByLibrary.simpleMessage("取代草稿？"),
     "Chat_response_interrupted": MessageLookupByLibrary.simpleMessage("回覆已中斷"),
+    "Chat_retry_upload": m31,
     "Chat_save": MessageLookupByLibrary.simpleMessage("儲存"),
     "Chat_search_all": MessageLookupByLibrary.simpleMessage("全部"),
     "Chat_search_answers": MessageLookupByLibrary.simpleMessage("回答"),
@@ -416,12 +489,12 @@ class MessageLookup extends MessageLookupByLibrary {
     "Chat_search_copy_failed": MessageLookupByLibrary.simpleMessage("無法複製此摘錄。"),
     "Chat_search_empty": MessageLookupByLibrary.simpleMessage("輸入文字以搜尋此對話。"),
     "Chat_search_excerpt_copied": MessageLookupByLibrary.simpleMessage("摘錄已複製"),
-    "Chat_search_history_title": m26,
+    "Chat_search_history_title": m32,
     "Chat_search_knowledge": MessageLookupByLibrary.simpleMessage("搜尋知識庫"),
     "Chat_search_loaded_messages": MessageLookupByLibrary.simpleMessage(
       "搜尋已載入的訊息",
     ),
-    "Chat_search_match_count": m27,
+    "Chat_search_match_count": m33,
     "Chat_search_no_matches": MessageLookupByLibrary.simpleMessage("沒有符合的訊息。"),
     "Chat_search_questions": MessageLookupByLibrary.simpleMessage("問題"),
     "Chat_search_you": MessageLookupByLibrary.simpleMessage("您"),
@@ -467,6 +540,7 @@ class MessageLookup extends MessageLookupByLibrary {
     "Chat_undo": MessageLookupByLibrary.simpleMessage("復原"),
     "Chat_unpin": MessageLookupByLibrary.simpleMessage("取消置頂"),
     "Chat_untitled_chat": MessageLookupByLibrary.simpleMessage("未命名對話"),
+    "Chat_upload_failed": MessageLookupByLibrary.simpleMessage("上傳失敗"),
     "Chat_use_as_draft": MessageLookupByLibrary.simpleMessage("用作草稿"),
     "Chat_voice_unavailable": MessageLookupByLibrary.simpleMessage(
       "無法使用語音輸入。請檢查咪高峰權限。",
@@ -475,7 +549,7 @@ class MessageLookup extends MessageLookupByLibrary {
     "Chat_welcome_description": MessageLookupByLibrary.simpleMessage(
       "詢問有關材料、層合板設計、失效分析、製造或工程計算的問題。",
     ),
-    "Chat_welcome_name": m28,
+    "Chat_welcome_name": m34,
     "Chat_working_on": MessageLookupByLibrary.simpleMessage("您正在研究甚麼？"),
     "Compliance_Matrix_S": MessageLookupByLibrary.simpleMessage("柔度矩陣 S"),
     "Composite_Material": MessageLookupByLibrary.simpleMessage("複合材料力學"),

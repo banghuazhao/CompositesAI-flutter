@@ -710,6 +710,56 @@ class S {
     );
   }
 
+  /// `Explain this result`
+  String get Calculator_explain_result {
+    return Intl.message(
+      'Explain this result',
+      name: 'Calculator_explain_result',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Explain this calculated first-ply failure result. Identify the governing ply and criterion, interpret the strength ratios, and flag assumptions that affect the interpretation. Use the values provided below.`
+  String get Calculator_explain_result_instruction {
+    return Intl.message(
+      'Explain this calculated first-ply failure result. Identify the governing ply and criterion, interpret the strength ratios, and flag assumptions that affect the interpretation. Use the values provided below.',
+      name: 'Calculator_explain_result_instruction',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Keep pending attachments?`
+  String get Calculator_explain_pending_files_title {
+    return Intl.message(
+      'Keep pending attachments?',
+      name: 'Calculator_explain_pending_files_title',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Your pending files will move to the explanation draft. You can review or remove them in Chat before sending.`
+  String get Calculator_explain_pending_files_message {
+    return Intl.message(
+      'Your pending files will move to the explanation draft. You can review or remove them in Chat before sending.',
+      name: 'Calculator_explain_pending_files_message',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Keep attachments`
+  String get Calculator_explain_keep_files {
+    return Intl.message(
+      'Keep attachments',
+      name: 'Calculator_explain_keep_files',
+      desc: '',
+      args: [],
+    );
+  }
+
   /// `Share as CSV`
   String get Calculator_share_csv {
     return Intl.message(
@@ -1282,6 +1332,186 @@ class S {
     );
   }
 
+  /// `Saved runs`
+  String get Calculator_saved_failure_runs {
+    return Intl.message(
+      'Saved runs',
+      name: 'Calculator_saved_failure_runs',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Run a failure analysis and save its results to start a collection.`
+  String get Calculator_no_saved_failure_runs {
+    return Intl.message(
+      'Run a failure analysis and save its results to start a collection.',
+      name: 'Calculator_no_saved_failure_runs',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Could not load saved runs.`
+  String get Calculator_failure_runs_load_failed {
+    return Intl.message(
+      'Could not load saved runs.',
+      name: 'Calculator_failure_runs_load_failed',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Retry`
+  String get Calculator_retry_failure_runs {
+    return Intl.message(
+      'Retry',
+      name: 'Calculator_retry_failure_runs',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Some saved runs could not be opened.`
+  String get Calculator_some_failure_runs_unreadable {
+    return Intl.message(
+      'Some saved runs could not be opened.',
+      name: 'Calculator_some_failure_runs_unreadable',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Duplicate run`
+  String get Calculator_duplicate_failure_run {
+    return Intl.message(
+      'Duplicate run',
+      name: 'Calculator_duplicate_failure_run',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `{name} copy`
+  String Calculator_failure_run_copy_name(Object name) {
+    return Intl.message(
+      '$name copy',
+      name: 'Calculator_failure_run_copy_name',
+      desc: '',
+      args: [name],
+    );
+  }
+
+  /// `Select {name} for comparison`
+  String Calculator_select_failure_run(Object name) {
+    return Intl.message(
+      'Select $name for comparison',
+      name: 'Calculator_select_failure_run',
+      desc: '',
+      args: [name],
+    );
+  }
+
+  /// `Compare runs`
+  String get Calculator_compare_failure_runs {
+    return Intl.message(
+      'Compare runs',
+      name: 'Calculator_compare_failure_runs',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Select two runs to compare`
+  String get Calculator_select_two_failure_runs {
+    return Intl.message(
+      'Select two runs to compare',
+      name: 'Calculator_select_two_failure_runs',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Solver v{version}`
+  String Calculator_failure_solver_version(Object version) {
+    return Intl.message(
+      'Solver v$version',
+      name: 'Calculator_failure_solver_version',
+      desc: '',
+      args: [version],
+    );
+  }
+
+  /// `This run used a different solver version. Calculating again uses the current version.`
+  String get Calculator_failure_solver_changed {
+    return Intl.message(
+      'This run used a different solver version. Calculating again uses the current version.',
+      name: 'Calculator_failure_solver_changed',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Applied loads differ between these runs.`
+  String get Calculator_failure_runs_different_loads {
+    return Intl.message(
+      'Applied loads differ between these runs.',
+      name: 'Calculator_failure_runs_different_loads',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Save run`
+  String get Calculator_save_failure_run {
+    return Intl.message(
+      'Save run',
+      name: 'Calculator_save_failure_run',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Run name`
+  String get Calculator_failure_run_name {
+    return Intl.message(
+      'Run name',
+      name: 'Calculator_failure_run_name',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Enter a name for this run.`
+  String get Calculator_failure_run_name_required {
+    return Intl.message(
+      'Enter a name for this run.',
+      name: 'Calculator_failure_run_name_required',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Run saved on this device.`
+  String get Calculator_failure_run_saved {
+    return Intl.message(
+      'Run saved on this device.',
+      name: 'Calculator_failure_run_saved',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Could not save this run. Try again.`
+  String get Calculator_failure_run_save_failed {
+    return Intl.message(
+      'Could not save this run. Try again.',
+      name: 'Calculator_failure_run_save_failed',
+      desc: '',
+      args: [],
+    );
+  }
+
   /// `Library`
   String get Calculator_library {
     return Intl.message(
@@ -1539,6 +1769,36 @@ class S {
       name: 'Chat_close_image_preview',
       desc: '',
       args: [],
+    );
+  }
+
+  /// `Upload failed`
+  String get Chat_upload_failed {
+    return Intl.message(
+      'Upload failed',
+      name: 'Chat_upload_failed',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `{count} failed`
+  String Chat_failed_upload_count(Object count) {
+    return Intl.message(
+      '$count failed',
+      name: 'Chat_failed_upload_count',
+      desc: '',
+      args: [count],
+    );
+  }
+
+  /// `Retry upload for {name}`
+  String Chat_retry_upload(Object name) {
+    return Intl.message(
+      'Retry upload for $name',
+      name: 'Chat_retry_upload',
+      desc: '',
+      args: [name],
     );
   }
 
@@ -2274,6 +2534,66 @@ class S {
     return Intl.message(
       'Get response',
       name: 'Chat_get_response',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Daily query limit reached`
+  String get Chat_quota_query_title {
+    return Intl.message(
+      'Daily query limit reached',
+      name: 'Chat_quota_query_title',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Daily token limit reached`
+  String get Chat_quota_token_title {
+    return Intl.message(
+      'Daily token limit reached',
+      name: 'Chat_quota_token_title',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `You can request this response again.`
+  String get Chat_quota_can_retry {
+    return Intl.message(
+      'You can request this response again.',
+      name: 'Chat_quota_can_retry',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `You can request a response again when your allowance resets.`
+  String get Chat_quota_wait {
+    return Intl.message(
+      'You can request a response again when your allowance resets.',
+      name: 'Chat_quota_wait',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Your allowance resets at {dateTime}.`
+  String Chat_quota_reset_at(String dateTime) {
+    return Intl.message(
+      'Your allowance resets at $dateTime.',
+      name: 'Chat_quota_reset_at',
+      desc: '',
+      args: [dateTime],
+    );
+  }
+
+  /// `Retry response`
+  String get Chat_quota_retry {
+    return Intl.message(
+      'Retry response',
+      name: 'Chat_quota_retry',
       desc: '',
       args: [],
     );

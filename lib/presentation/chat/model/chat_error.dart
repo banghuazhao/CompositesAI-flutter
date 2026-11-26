@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:domain/chat/entities/chat_quota.dart';
 import 'package:domain/common/domain_exceptions.dart';
 import 'package:flutter/foundation.dart';
 
@@ -48,6 +49,7 @@ class ChatFailure {
     this.severity = ChatErrorSeverity.error,
     this.retryable = false,
     this.technicalCode = 'CHAT_UNKNOWN',
+    this.quota,
   });
 
   final ChatErrorType type;
@@ -57,6 +59,21 @@ class ChatFailure {
   final ChatErrorSeverity severity;
   final bool retryable;
   final String technicalCode;
+  final ChatQuotaException? quota;
+
+  factory ChatFailure.quotaReached(ChatQuotaException quota) {
+    return ChatFailure(
+      type: ChatErrorType.limitReached,
+      operation: ChatOperation.sendMessage,
+      title: quota.kind == ChatQuotaKind.tokens
+          ? 'Daily token limit reached'
+          : 'Daily query limit reached',
+      message: 'You can request a response again when your allowance resets.',
+      severity: ChatErrorSeverity.warning,
+      technicalCode: quota.code,
+      quota: quota,
+    );
+  }
 
   factory ChatFailure.dailyLimit() {
     return const ChatFailure(
@@ -135,6 +152,9 @@ class ChatErrorMapper {
     required ChatOperation operation,
     String? fallbackMessage,
   }) {
+    if (error is ChatQuotaException && operation == ChatOperation.sendMessage) {
+      return ChatFailure.quotaReached(error);
+    }
     if (error is TimeoutException) {
       return _failure(
         type: ChatErrorType.timeout,

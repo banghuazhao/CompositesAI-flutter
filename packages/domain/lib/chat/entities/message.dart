@@ -2,6 +2,7 @@ import 'package:uuid/uuid.dart';
 
 import 'chat_file.dart';
 import 'chat_model.dart';
+import 'chat_quota.dart';
 import 'chat_source.dart';
 import 'chat_stream_event.dart';
 
@@ -20,6 +21,7 @@ class Message {
   List<ToolStatus> statusHistory = [];
   List<ChatSource> sources = [];
   List<ChatFile> files = [];
+  ChatQuotaException? quotaError;
   // Client-side cache for evaluation update.
   // Filled after first POST /evaluations/feedback returns FeedbackModel.id.
   String? feedbackId;
@@ -57,6 +59,7 @@ class Message {
         model = json['model'] ?? '',
         thinkingElapsed = json['thinking_elapsed'] ?? 0,
         isDone = json['done'] ?? false,
+        quotaError = ChatQuotaException.fromPayload(json['error']),
         files = _parseFiles(json),
         statusHistory = _parseStatusHistory(json),
         sources = _parseSources(json),
@@ -88,6 +91,9 @@ class Message {
       data['modelIdx'] = 0;
       if (isDone) {
         data['done'] = true;
+      }
+      if (quotaError != null) {
+        data['error'] = quotaError!.toJson();
       }
       data['thinking_elapsed'] = thinkingElapsed;
       if (statusHistory.isNotEmpty) {

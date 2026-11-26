@@ -24,6 +24,9 @@ import 'result_precision_page.dart';
 class SettingsPage extends StatefulWidget {
   const SettingsPage({super.key});
 
+  static const routeName = '/settings';
+  static const openedCalculatorDraft = 'openedCalculatorDraft';
+
   @override
   _SettingsPageState createState() => _SettingsPageState();
 }

@@ -77,6 +77,11 @@
   "Calculator_positive_thickness": "Thickness must be greater than zero",
   "Calculator_export_results": "Export results",
   "Calculator_copy_results": "Copy results",
+  "Calculator_explain_result": "Explain this result",
+  "Calculator_explain_result_instruction": "Explain this calculated first-ply failure result. Identify the governing ply and criterion, interpret the strength ratios, and flag assumptions that affect the interpretation. Use the values provided below.",
+  "Calculator_explain_pending_files_title": "Keep pending attachments?",
+  "Calculator_explain_pending_files_message": "Your pending files will move to the explanation draft. You can review or remove them in Chat before sending.",
+  "Calculator_explain_keep_files": "Keep attachments",
   "Calculator_share_csv": "Share as CSV",
   "Calculator_share_pdf": "Share as PDF",
   "Calculator_results_copied": "Results copied to clipboard",
@@ -189,6 +194,39 @@
   "Calculator_failure_filter_summary": "{shown} of {total} surfaces shown. Exports include all surfaces.",
   "Calculator_failure_exports_all": "Exports always include every surface and criterion.",
   "Calculator_no_failure_results": "No failure results are available.",
+  "Calculator_saved_failure_runs": "Saved runs",
+  "Calculator_no_saved_failure_runs": "Run a failure analysis and save its results to start a collection.",
+  "Calculator_failure_runs_load_failed": "Could not load saved runs.",
+  "Calculator_retry_failure_runs": "Retry",
+  "Calculator_some_failure_runs_unreadable": "Some saved runs could not be opened.",
+  "Calculator_duplicate_failure_run": "Duplicate run",
+  "Calculator_failure_run_copy_name": "{name} copy",
+  "@Calculator_failure_run_copy_name": {
+    "placeholders": {
+      "name": {}
+    }
+  },
+  "Calculator_select_failure_run": "Select {name} for comparison",
+  "@Calculator_select_failure_run": {
+    "placeholders": {
+      "name": {}
+    }
+  },
+  "Calculator_compare_failure_runs": "Compare runs",
+  "Calculator_select_two_failure_runs": "Select two runs to compare",
+  "Calculator_failure_solver_version": "Solver v{version}",
+  "@Calculator_failure_solver_version": {
+    "placeholders": {
+      "version": {}
+    }
+  },
+  "Calculator_failure_solver_changed": "This run used a different solver version. Calculating again uses the current version.",
+  "Calculator_failure_runs_different_loads": "Applied loads differ between these runs.",
+  "Calculator_save_failure_run": "Save run",
+  "Calculator_failure_run_name": "Run name",
+  "Calculator_failure_run_name_required": "Enter a name for this run.",
+  "Calculator_failure_run_saved": "Run saved on this device.",
+  "Calculator_failure_run_save_failed": "Could not save this run. Try again.",
   "@Calculator_failure_filter_summary": {
     "placeholders": {
       "shown": {},
@@ -261,6 +299,19 @@
   "Chat_image_preview": "Image preview",
   "Chat_image_preview_unavailable": "Image preview is unavailable.",
   "Chat_close_image_preview": "Close image preview",
+  "Chat_upload_failed": "Upload failed",
+  "Chat_failed_upload_count": "{count} failed",
+  "@Chat_failed_upload_count": {
+    "placeholders": {
+      "count": {}
+    }
+  },
+  "Chat_retry_upload": "Retry upload for {name}",
+  "@Chat_retry_upload": {
+    "placeholders": {
+      "name": {}
+    }
+  },
   "Chat_remove_attachment": "Remove {name}",
   "@Chat_remove_attachment": {
     "placeholders": {
@@ -406,6 +457,13 @@
   "Chat_copy_message": "Copy message",
   "Chat_copied": "Copied",
   "Chat_get_response": "Get response",
+  "Chat_quota_query_title": "Daily query limit reached",
+  "Chat_quota_token_title": "Daily token limit reached",
+  "Chat_quota_can_retry": "You can request this response again.",
+  "Chat_quota_wait": "You can request a response again when your allowance resets.",
+  "Chat_quota_reset_at": "Your allowance resets at {dateTime}.",
+  "@Chat_quota_reset_at": {"placeholders": {"dateTime": {"type": "String"}}},
+  "Chat_quota_retry": "Retry response",
   "Chat_regenerate_response": "Regenerate response",
   "Chat_good_response": "Good response",
   "Chat_bad_response": "Bad response",

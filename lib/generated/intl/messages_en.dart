@@ -33,56 +33,68 @@ class MessageLookup extends MessageLookupByLibrary {
   static String m5(shown, total) =>
       "${shown} of ${total} surfaces shown. Exports include all surfaces.";
 
-  static String m6(ply, surface) => "Selected surface: ply ${ply}, ${surface}";
+  static String m6(name) => "${name} copy";
 
-  static String m7(units) =>
+  static String m7(version) => "Solver v${version}";
+
+  static String m8(ply, surface) => "Selected surface: ply ${ply}, ${surface}";
+
+  static String m9(units) =>
       "Values fill in as ${units}. Typical published data for preliminary design; check your supplier data sheets.";
 
-  static String m8(kind) => "${kind} library";
+  static String m10(kind) => "${kind} library";
 
-  static String m9(name) => "Saved \"${name}\" to your library.";
+  static String m11(name) => "Saved \"${name}\" to your library.";
 
-  static String m10(unit) => "Too large for ${unit}; check units";
+  static String m12(unit) => "Too large for ${unit}; check units";
 
-  static String m11(count) => "+${count} more";
+  static String m13(count) => "+${count} more";
 
-  static String m12(count) =>
+  static String m14(count) =>
       "${Intl.plural(count, one: '1 ply', other: '${count} plies')}";
 
-  static String m13(name) =>
+  static String m15(name) =>
       "A saved material named \"${name}\" already exists. Replace its saved values or choose another name.";
 
-  static String m14(value, unit) => "Total thickness: ${value} ${unit}";
+  static String m16(name) => "Select ${name} for comparison";
 
-  static String m15(modulus, stress, length, loads) =>
+  static String m17(value, unit) => "Total thickness: ${value} ${unit}";
+
+  static String m18(modulus, stress, length, loads) =>
       "Moduli ${modulus} · stress ${stress} · length ${length} · loads ${loads}";
 
-  static String m16(question) => "Ask: ${question}";
+  static String m19(question) => "Ask: ${question}";
 
-  static String m17(count) =>
+  static String m20(count) =>
       "${Intl.plural(count, one: '${count} attachment', other: '${count} attachments')}";
 
-  static String m18(language) => "${language} - streaming";
+  static String m21(language) => "${language} - streaming";
 
-  static String m19(name) => "Delete “${name}”? This cannot be undone.";
+  static String m22(name) => "Delete “${name}”? This cannot be undone.";
 
-  static String m20(count) => "${count} files";
+  static String m23(count) => "${count} failed";
 
-  static String m21(dateTime) => "Message time: ${dateTime}";
+  static String m24(count) => "${count} files";
 
-  static String m22(name) => "Preview ${name}";
+  static String m25(dateTime) => "Message time: ${dateTime}";
 
-  static String m23(error) => "Processing failed: ${error}";
+  static String m26(name) => "Preview ${name}";
 
-  static String m24(name) => "Read ${name}";
+  static String m27(error) => "Processing failed: ${error}";
 
-  static String m25(name) => "Remove ${name}";
+  static String m28(dateTime) => "Your allowance resets at ${dateTime}.";
 
-  static String m26(query) => "Search \"${query}\"";
+  static String m29(name) => "Read ${name}";
 
-  static String m27(count) => "${count} matching messages";
+  static String m30(name) => "Remove ${name}";
 
-  static String m28(name) => "Welcome, ${name}";
+  static String m31(name) => "Retry upload for ${name}";
+
+  static String m32(query) => "Search \"${query}\"";
+
+  static String m33(count) => "${count} matching messages";
+
+  static String m34(name) => "Welcome, ${name}";
 
   final messages = _notInlinedMessages(_notInlinedMessages);
   static Map<String, Function> _notInlinedMessages(_) => <String, Function>{
@@ -121,6 +133,9 @@ class MessageLookup extends MessageLookupByLibrary {
     "Calculator_clear_layup": MessageLookupByLibrary.simpleMessage(
       "Clear layup sequence",
     ),
+    "Calculator_compare_failure_runs": MessageLookupByLibrary.simpleMessage(
+      "Compare runs",
+    ),
     "Calculator_copy_failed": MessageLookupByLibrary.simpleMessage(
       "Could not copy these results. Please try again.",
     ),
@@ -132,7 +147,26 @@ class MessageLookup extends MessageLookupByLibrary {
       "Delete material?",
     ),
     "Calculator_delete_material_tooltip": m3,
+    "Calculator_duplicate_failure_run": MessageLookupByLibrary.simpleMessage(
+      "Duplicate run",
+    ),
     "Calculator_expanded_angles": m4,
+    "Calculator_explain_keep_files": MessageLookupByLibrary.simpleMessage(
+      "Keep attachments",
+    ),
+    "Calculator_explain_pending_files_message":
+        MessageLookupByLibrary.simpleMessage(
+          "Your pending files will move to the explanation draft. You can review or remove them in Chat before sending.",
+        ),
+    "Calculator_explain_pending_files_title":
+        MessageLookupByLibrary.simpleMessage("Keep pending attachments?"),
+    "Calculator_explain_result": MessageLookupByLibrary.simpleMessage(
+      "Explain this result",
+    ),
+    "Calculator_explain_result_instruction":
+        MessageLookupByLibrary.simpleMessage(
+          "Explain this calculated first-ply failure result. Identify the governing ply and criterion, interpret the strength ratios, and flag assumptions that affect the interpretation. Use the values provided below.",
+        ),
     "Calculator_export_failed": MessageLookupByLibrary.simpleMessage(
       "Could not export these results.",
     ),
@@ -155,10 +189,33 @@ class MessageLookup extends MessageLookupByLibrary {
       "Exports always include every surface and criterion.",
     ),
     "Calculator_failure_filter_summary": m5,
+    "Calculator_failure_run_copy_name": m6,
+    "Calculator_failure_run_name": MessageLookupByLibrary.simpleMessage(
+      "Run name",
+    ),
+    "Calculator_failure_run_name_required":
+        MessageLookupByLibrary.simpleMessage("Enter a name for this run."),
+    "Calculator_failure_run_save_failed": MessageLookupByLibrary.simpleMessage(
+      "Could not save this run. Try again.",
+    ),
+    "Calculator_failure_run_saved": MessageLookupByLibrary.simpleMessage(
+      "Run saved on this device.",
+    ),
+    "Calculator_failure_runs_different_loads":
+        MessageLookupByLibrary.simpleMessage(
+          "Applied loads differ between these runs.",
+        ),
+    "Calculator_failure_runs_load_failed": MessageLookupByLibrary.simpleMessage(
+      "Could not load saved runs.",
+    ),
+    "Calculator_failure_solver_changed": MessageLookupByLibrary.simpleMessage(
+      "This run used a different solver version. Calculating again uses the current version.",
+    ),
+    "Calculator_failure_solver_version": m7,
     "Calculator_finite_thickness": MessageLookupByLibrary.simpleMessage(
       "Enter a finite number",
     ),
-    "Calculator_focused_surface": m6,
+    "Calculator_focused_surface": m8,
     "Calculator_library": MessageLookupByLibrary.simpleMessage("Library"),
     "Calculator_material_alphabetical_order":
         MessageLookupByLibrary.simpleMessage("Name (A–Z)"),
@@ -189,8 +246,8 @@ class MessageLookup extends MessageLookupByLibrary {
     "Calculator_material_kind_matrix": MessageLookupByLibrary.simpleMessage(
       "Matrix",
     ),
-    "Calculator_material_library_help": m7,
-    "Calculator_material_library_title": m8,
+    "Calculator_material_library_help": m9,
+    "Calculator_material_library_title": m10,
     "Calculator_material_missing_note": MessageLookupByLibrary.simpleMessage(
       "Missing elastic values keep the current inputs. Missing thermal or strength groups also keep the current inputs.",
     ),
@@ -207,7 +264,7 @@ class MessageLookup extends MessageLookupByLibrary {
     "Calculator_material_save_failed": MessageLookupByLibrary.simpleMessage(
       "Could not save this material. Check its values and try again.",
     ),
-    "Calculator_material_saved": m9,
+    "Calculator_material_saved": m11,
     "Calculator_material_source": MessageLookupByLibrary.simpleMessage(
       "Source",
     ),
@@ -225,8 +282,8 @@ class MessageLookup extends MessageLookupByLibrary {
     "Calculator_material_type": MessageLookupByLibrary.simpleMessage(
       "Material type",
     ),
-    "Calculator_modulus_too_large": m10,
-    "Calculator_more_plies": m11,
+    "Calculator_modulus_too_large": m12,
+    "Calculator_more_plies": m13,
     "Calculator_my_materials": MessageLookupByLibrary.simpleMessage(
       "My materials",
     ),
@@ -239,7 +296,10 @@ class MessageLookup extends MessageLookupByLibrary {
     "Calculator_no_material_matches": MessageLookupByLibrary.simpleMessage(
       "No materials match your search.",
     ),
-    "Calculator_ply_count": m12,
+    "Calculator_no_saved_failure_runs": MessageLookupByLibrary.simpleMessage(
+      "Run a failure analysis and save its results to start a collection.",
+    ),
+    "Calculator_ply_count": m14,
     "Calculator_poisson_range": MessageLookupByLibrary.simpleMessage(
       "Must be between -1 and 0.5",
     ),
@@ -252,21 +312,34 @@ class MessageLookup extends MessageLookupByLibrary {
     "Calculator_replace_material": MessageLookupByLibrary.simpleMessage(
       "Replace",
     ),
-    "Calculator_replace_material_message": m13,
+    "Calculator_replace_material_message": m15,
     "Calculator_replace_material_title": MessageLookupByLibrary.simpleMessage(
       "Replace saved material?",
     ),
     "Calculator_results_copied": MessageLookupByLibrary.simpleMessage(
       "Results copied to clipboard",
     ),
+    "Calculator_retry_failure_runs": MessageLookupByLibrary.simpleMessage(
+      "Retry",
+    ),
     "Calculator_save_current_material": MessageLookupByLibrary.simpleMessage(
       "Save current inputs as a material",
+    ),
+    "Calculator_save_failure_run": MessageLookupByLibrary.simpleMessage(
+      "Save run",
     ),
     "Calculator_save_material_title": MessageLookupByLibrary.simpleMessage(
       "Save material",
     ),
+    "Calculator_saved_failure_runs": MessageLookupByLibrary.simpleMessage(
+      "Saved runs",
+    ),
     "Calculator_search_materials": MessageLookupByLibrary.simpleMessage(
       "Search materials",
+    ),
+    "Calculator_select_failure_run": m16,
+    "Calculator_select_two_failure_runs": MessageLookupByLibrary.simpleMessage(
+      "Select two runs to compare",
     ),
     "Calculator_share_csv": MessageLookupByLibrary.simpleMessage(
       "Share as CSV",
@@ -275,14 +348,18 @@ class MessageLookup extends MessageLookupByLibrary {
       "Share as PDF",
     ),
     "Calculator_si_name": MessageLookupByLibrary.simpleMessage("SI"),
+    "Calculator_some_failure_runs_unreadable":
+        MessageLookupByLibrary.simpleMessage(
+          "Some saved runs could not be opened.",
+        ),
     "Calculator_surface_bottom": MessageLookupByLibrary.simpleMessage("Bottom"),
     "Calculator_surface_top": MessageLookupByLibrary.simpleMessage("Top"),
     "Calculator_thickness": MessageLookupByLibrary.simpleMessage("Thickness"),
     "Calculator_too_many_layers": MessageLookupByLibrary.simpleMessage(
       "Too many layers",
     ),
-    "Calculator_total_thickness": m14,
-    "Calculator_unit_details": m15,
+    "Calculator_total_thickness": m17,
+    "Calculator_unit_details": m18,
     "Calculator_units": MessageLookupByLibrary.simpleMessage(
       "Calculator units",
     ),
@@ -307,11 +384,11 @@ class MessageLookup extends MessageLookupByLibrary {
     ),
     "Chat_archive": MessageLookupByLibrary.simpleMessage("Archive"),
     "Chat_archived": MessageLookupByLibrary.simpleMessage("Archived"),
-    "Chat_ask_question": m16,
+    "Chat_ask_question": m19,
     "Chat_attach_knowledge_sources": MessageLookupByLibrary.simpleMessage(
       "Attach RAG sources",
     ),
-    "Chat_attachment_count": m17,
+    "Chat_attachment_count": m20,
     "Chat_bad_response": MessageLookupByLibrary.simpleMessage("Bad response"),
     "Chat_camera": MessageLookupByLibrary.simpleMessage("Camera"),
     "Chat_cancel": MessageLookupByLibrary.simpleMessage("Cancel"),
@@ -328,7 +405,7 @@ class MessageLookup extends MessageLookupByLibrary {
     "Chat_code_copy_failed": MessageLookupByLibrary.simpleMessage(
       "Could not copy this code.",
     ),
-    "Chat_code_streaming": m18,
+    "Chat_code_streaming": m21,
     "Chat_collapse_answer": MessageLookupByLibrary.simpleMessage(
       "Collapse answer",
     ),
@@ -350,7 +427,7 @@ class MessageLookup extends MessageLookupByLibrary {
     "Chat_copy_link": MessageLookupByLibrary.simpleMessage("Copy link"),
     "Chat_copy_message": MessageLookupByLibrary.simpleMessage("Copy message"),
     "Chat_delete": MessageLookupByLibrary.simpleMessage("Delete"),
-    "Chat_delete_chat_message": m19,
+    "Chat_delete_chat_message": m22,
     "Chat_delete_chat_title": MessageLookupByLibrary.simpleMessage(
       "Delete chat?",
     ),
@@ -391,6 +468,7 @@ class MessageLookup extends MessageLookupByLibrary {
     "Chat_export_failed": MessageLookupByLibrary.simpleMessage(
       "Could not export this conversation.",
     ),
+    "Chat_failed_upload_count": m23,
     "Chat_feedback_accurate": MessageLookupByLibrary.simpleMessage("Accurate"),
     "Chat_feedback_additional_details": MessageLookupByLibrary.simpleMessage(
       "Additional details",
@@ -460,7 +538,7 @@ class MessageLookup extends MessageLookupByLibrary {
     "Chat_feedback_useful_detail": MessageLookupByLibrary.simpleMessage(
       "Useful detail",
     ),
-    "Chat_file_count": m20,
+    "Chat_file_count": m24,
     "Chat_files": MessageLookupByLibrary.simpleMessage("Files"),
     "Chat_find_in_chat": MessageLookupByLibrary.simpleMessage("Find in chat"),
     "Chat_folder_name": MessageLookupByLibrary.simpleMessage("Folder name"),
@@ -486,7 +564,7 @@ class MessageLookup extends MessageLookupByLibrary {
     "Chat_link_copied": MessageLookupByLibrary.simpleMessage(
       "Link copied to clipboard",
     ),
-    "Chat_message_time": m21,
+    "Chat_message_time": m25,
     "Chat_models": MessageLookupByLibrary.simpleMessage("Models"),
     "Chat_more": MessageLookupByLibrary.simpleMessage("More"),
     "Chat_more_actions": MessageLookupByLibrary.simpleMessage("More actions"),
@@ -518,22 +596,36 @@ class MessageLookup extends MessageLookupByLibrary {
     "Chat_photo_library": MessageLookupByLibrary.simpleMessage("Photo Library"),
     "Chat_pin": MessageLookupByLibrary.simpleMessage("Pin"),
     "Chat_pinned": MessageLookupByLibrary.simpleMessage("Pinned"),
-    "Chat_preview_image": m22,
+    "Chat_preview_image": m26,
     "Chat_processing_document": MessageLookupByLibrary.simpleMessage(
       "Processing document…",
     ),
     "Chat_processing_failed": MessageLookupByLibrary.simpleMessage(
       "Processing failed",
     ),
-    "Chat_processing_failed_detail": m23,
-    "Chat_read_file": m24,
+    "Chat_processing_failed_detail": m27,
+    "Chat_quota_can_retry": MessageLookupByLibrary.simpleMessage(
+      "You can request this response again.",
+    ),
+    "Chat_quota_query_title": MessageLookupByLibrary.simpleMessage(
+      "Daily query limit reached",
+    ),
+    "Chat_quota_reset_at": m28,
+    "Chat_quota_retry": MessageLookupByLibrary.simpleMessage("Retry response"),
+    "Chat_quota_token_title": MessageLookupByLibrary.simpleMessage(
+      "Daily token limit reached",
+    ),
+    "Chat_quota_wait": MessageLookupByLibrary.simpleMessage(
+      "You can request a response again when your allowance resets.",
+    ),
+    "Chat_read_file": m29,
     "Chat_refresh_knowledge": MessageLookupByLibrary.simpleMessage(
       "Refresh knowledge",
     ),
     "Chat_regenerate_response": MessageLookupByLibrary.simpleMessage(
       "Regenerate response",
     ),
-    "Chat_remove_attachment": m25,
+    "Chat_remove_attachment": m30,
     "Chat_remove_from_folder": MessageLookupByLibrary.simpleMessage(
       "Remove from folder",
     ),
@@ -549,6 +641,7 @@ class MessageLookup extends MessageLookupByLibrary {
     "Chat_response_interrupted": MessageLookupByLibrary.simpleMessage(
       "Response interrupted",
     ),
+    "Chat_retry_upload": m31,
     "Chat_save": MessageLookupByLibrary.simpleMessage("Save"),
     "Chat_search_all": MessageLookupByLibrary.simpleMessage("All"),
     "Chat_search_answers": MessageLookupByLibrary.simpleMessage("Answers"),
@@ -567,14 +660,14 @@ class MessageLookup extends MessageLookupByLibrary {
     "Chat_search_excerpt_copied": MessageLookupByLibrary.simpleMessage(
       "Excerpt copied",
     ),
-    "Chat_search_history_title": m26,
+    "Chat_search_history_title": m32,
     "Chat_search_knowledge": MessageLookupByLibrary.simpleMessage(
       "Search knowledge",
     ),
     "Chat_search_loaded_messages": MessageLookupByLibrary.simpleMessage(
       "Search loaded messages",
     ),
-    "Chat_search_match_count": m27,
+    "Chat_search_match_count": m33,
     "Chat_search_no_matches": MessageLookupByLibrary.simpleMessage(
       "No matching messages.",
     ),
@@ -654,6 +747,7 @@ class MessageLookup extends MessageLookupByLibrary {
     "Chat_undo": MessageLookupByLibrary.simpleMessage("Undo"),
     "Chat_unpin": MessageLookupByLibrary.simpleMessage("Unpin"),
     "Chat_untitled_chat": MessageLookupByLibrary.simpleMessage("Untitled chat"),
+    "Chat_upload_failed": MessageLookupByLibrary.simpleMessage("Upload failed"),
     "Chat_use_as_draft": MessageLookupByLibrary.simpleMessage("Use as draft"),
     "Chat_voice_unavailable": MessageLookupByLibrary.simpleMessage(
       "Voice input is unavailable. Please check microphone permissions.",
@@ -662,7 +756,7 @@ class MessageLookup extends MessageLookupByLibrary {
     "Chat_welcome_description": MessageLookupByLibrary.simpleMessage(
       "Ask about materials, laminate design, failure analysis, manufacturing, or engineering calculations.",
     ),
-    "Chat_welcome_name": m28,
+    "Chat_welcome_name": m34,
     "Chat_working_on": MessageLookupByLibrary.simpleMessage(
       "What are you working on?",
     ),

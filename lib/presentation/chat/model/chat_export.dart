@@ -35,23 +35,12 @@ class ChatExport {
       'Exported from CompositesAI on '
       '${DateFormat('yyyy-MM-dd HH:mm').format(exportedAt)}';
 
-  static List<ChatCitation> _citations(Message message) {
-    if (message.role != 'assistant') return const [];
-    return ChatCitationParser.parse(
-      markdown: message.content,
-      statusHistory: message.statusHistory,
-      sources: message.sources,
-    )
-        .where((citation) =>
-            citation.uri != null ||
-            (citation.label?.trim().isNotEmpty ?? false) ||
-            (citation.bibliographicText?.trim().isNotEmpty ?? false))
-        .toList(growable: false);
-  }
-
   static String _citationLine(ChatCitation citation) {
     final url = citation.uri?.toString();
-    final title = citation.displayTitle;
+    final title = citation.label ??
+        citation.bibliographicText ??
+        (url == null ? citation.excerpts.firstOrNull : null) ??
+        citation.displayTitle;
     if (url == null || url == title) return '[${citation.number}] $title';
     return '[${citation.number}] $title — $url';
   }
@@ -61,6 +50,7 @@ class ChatExport {
     required List<Message> messages,
     DateTime? exportedAt,
   }) {
+    final resolver = ChatCitationResolver(messages);
     final buffer = StringBuffer()
       ..writeln('# ${title.trim().isEmpty ? 'Conversation' : title.trim()}')
       ..writeln()
@@ -82,7 +72,7 @@ class ChatExport {
           ..writeln('_Attachments: ${attachments.join(', ')}_');
       }
 
-      final citations = _citations(message);
+      final citations = resolver.resolve(message);
       if (citations.isNotEmpty) {
         buffer
           ..writeln()
@@ -102,6 +92,7 @@ class ChatExport {
     DateTime? exportedAt,
   }) async {
     final visible = _visibleMessages(messages);
+    final resolver = ChatCitationResolver(messages);
     final fonts = await PdfFonts.load(
       sampleText: [title, ...visible.map((m) => m.content)].join('\n'),
     );
@@ -143,7 +134,8 @@ class ChatExport {
             style: const pw.TextStyle(fontSize: 9, color: PdfColors.grey600),
           ),
           pw.SizedBox(height: 12),
-          for (final message in visible) ..._messageWidgets(message, markdown),
+          for (final message in visible)
+            ..._messageWidgets(message, markdown, resolver.resolve(message)),
         ],
       ),
     );
@@ -153,10 +145,11 @@ class ChatExport {
   static List<pw.Widget> _messageWidgets(
     Message message,
     MarkdownPdf markdown,
+    List<ChatCitation> citations,
   ) {
     final isUser = message.role == 'user';
-    final citations = _citations(message);
-    final content = ChatCitationParser.normalizeMarkdown(message.content).trim();
+    final content =
+        ChatCitationParser.normalizeMarkdown(message.content).trim();
     return [
       pw.Container(
         margin: const pw.EdgeInsets.only(top: 10, bottom: 4),

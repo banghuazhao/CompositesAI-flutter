@@ -1,10 +1,12 @@
 import 'package:flutter/material.dart';
+import 'package:provider/provider.dart';
 import 'package:swiftcomp/generated/l10n.dart';
 import 'package:swiftcomp/presentation/tools/widget/legacy_staggered_grid.dart';
 
 import '../model/calc_report.dart';
 import '../model/calculator_result_validation.dart';
 import '../model/failure_criteria.dart';
+import '../model/laminate_failure_run.dart';
 import '../model/layer_thickness.dart';
 import '../model/layup_sequence_model.dart';
 import '../model/material_model.dart';
@@ -17,6 +19,7 @@ import '../widget/lamina_inputs_mixin.dart';
 import '../widget/layer_thickness_row.dart';
 import '../widget/layup_sequence_row.dart';
 import 'laminate_failure_result_page.dart';
+import 'saved_laminate_failure_runs_page.dart';
 
 const String laminateFailureTitle = 'Laminate Failure Analysis';
 
@@ -37,7 +40,14 @@ Widget laminateFailureDescription(BuildContext context) {
 }
 
 class LaminateFailurePage extends StatefulWidget {
-  const LaminateFailurePage({super.key});
+  const LaminateFailurePage({super.key})
+      : _initialRun = null,
+        _duplicate = false;
+
+  const LaminateFailurePage._savedRun(this._initialRun, this._duplicate);
+
+  final LaminateFailureRun? _initialRun;
+  final bool _duplicate;
 
   @override
   State<LaminateFailurePage> createState() => _LaminateFailurePageState();
@@ -60,6 +70,35 @@ class _LaminateFailurePageState extends State<LaminateFailurePage>
   LaminaStrengths? get laminaStrengths => strengths;
 
   @override
+  void initState() {
+    super.initState();
+    final inputs = widget._initialRun?.inputs;
+    if (inputs == null) return;
+    material
+      ..e1 = inputs.e1
+      ..e2 = inputs.e2
+      ..g12 = inputs.g12
+      ..nu12 = inputs.nu12;
+    strengths
+      ..xt = inputs.xt
+      ..xc = inputs.xc
+      ..yt = inputs.yt
+      ..yc = inputs.yc
+      ..s12 = inputs.s12;
+    layupSequence.stringValue = inputs.layup;
+    layerThickness.value = inputs.plyThickness;
+    final (n11, n22, n12) = inputs.forces;
+    final (m11, m22, m12) = inputs.moments;
+    loads
+      ..N11 = n11
+      ..N22 = n22
+      ..N12 = n12
+      ..M11 = m11
+      ..M22 = m22
+      ..M12 = m12;
+  }
+
+  @override
   void dispose() {
     layerThickness.dispose();
     super.dispose();
@@ -67,12 +106,22 @@ class _LaminateFailurePageState extends State<LaminateFailurePage>
 
   @override
   Widget build(BuildContext context) {
+    final strings = S.of(context);
+    final run = widget._initialRun;
     final items = [
+      if (run != null && run.solverVersion != LaminateFailureAnalysis.version)
+        Card(
+          child: Padding(
+            padding: const EdgeInsets.all(16),
+            child: Text(strings.Calculator_failure_solver_changed),
+          ),
+        ),
       LaminaConstantsRow(
         material: material,
         validate: validate,
         isPlaneStress: true,
         revision: inputRevision,
+        showExactValues: run != null,
         onMaterialSelected: applyLibraryMaterial,
         saveCurrent: saveCurrentMaterial,
       ),
@@ -80,13 +129,14 @@ class _LaminateFailurePageState extends State<LaminateFailurePage>
         strengths: strengths,
         validate: validate,
         revision: inputRevision,
+        showExactValues: run != null,
       ),
       LayupSequenceRow(
           layupSequence: layupSequence,
           validate: validate,
           layerThickness: layerThickness),
       LayerThicknessPage(layerThickness: layerThickness, validate: validate),
-      LaminateLoadsRow(loads: loads),
+      LaminateLoadsRow(loads: loads, showExactValues: run != null),
       DescriptionItem(content: laminateFailureDescription(context)),
     ];
 
@@ -96,14 +146,30 @@ class _LaminateFailurePageState extends State<LaminateFailurePage>
           icon: const Icon(Icons.arrow_back_ios_outlined),
           onPressed: () => Navigator.of(context).pop(),
         ),
-        title: const Text(laminateFailureTitle),
+        title: Text(
+          run == null
+              ? laminateFailureTitle
+              : widget._duplicate
+                  ? strings.Calculator_failure_run_copy_name(run.name)
+                  : run.name,
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
+        ),
+        actions: [
+          if (run == null)
+            IconButton(
+              tooltip: strings.Calculator_saved_failure_runs,
+              icon: const Icon(Icons.bookmarks_outlined),
+              onPressed: _openSavedRuns,
+            ),
+        ],
       ),
       floatingActionButton: FloatingActionButton.extended(
         onPressed: () {
           setState(() => validate = true);
           _calculate();
         },
-        label: Text(S.of(context).Calculate),
+        label: Text(strings.Calculate),
       ),
       body: GestureDetector(
         behavior: HitTestBehavior.opaque,
@@ -122,6 +188,17 @@ class _LaminateFailurePageState extends State<LaminateFailurePage>
         ),
       ),
     );
+  }
+
+  void _openSavedRuns() {
+    Navigator.of(context).push<void>(MaterialPageRoute(
+      builder: (_) => SavedLaminateFailureRunsPage(
+        buildEditor: (run, duplicate) => ChangeNotifierProvider<UnitSettings>(
+          create: (_) => _SavedRunUnits(run.inputs.system),
+          child: LaminateFailurePage._savedRun(run, duplicate),
+        ),
+      ),
+    ));
   }
 
   void _calculate() {
@@ -147,6 +224,22 @@ class _LaminateFailurePageState extends State<LaminateFailurePage>
       ));
       return;
     }
+    final runInputs = LaminateFailureInputs(
+      system: units.system,
+      layup: layupSequence.stringValue,
+      plyThickness: layerThickness.value!,
+      e1: material.e1!,
+      e2: material.e2!,
+      g12: material.g12!,
+      nu12: material.nu12!,
+      xt: strengths.xt!,
+      xc: strengths.xc!,
+      yt: strengths.yt!,
+      yc: strengths.yc!,
+      s12: strengths.s12!,
+      forces: (forces[0], forces[1], forces[2]),
+      moments: (moments[0], moments[1], moments[2]),
+    );
 
     final LaminateFailureResult result;
     try {
@@ -191,12 +284,21 @@ class _LaminateFailurePageState extends State<LaminateFailurePage>
       ]),
     ];
 
+    final originalRun = widget._initialRun;
     Navigator.push(
       context,
       MaterialPageRoute(
         builder: (context) => LaminateFailureResultPage(
           result: result,
           inputs: inputs,
+          runInputs: runInputs,
+          suggestedRunName: originalRun == null
+              ? ''
+              : widget._duplicate
+                  ? S.of(context).Calculator_failure_run_copy_name(
+                        originalRun.name,
+                      )
+                  : originalRun.name,
         ),
       ),
     );
@@ -208,4 +310,12 @@ class _LaminateFailurePageState extends State<LaminateFailurePage>
           'Could not calculate these results. Check the material constants, loads and thickness.'),
     ));
   }
+}
+
+/// Reopening a saved run uses its units without changing the app preference.
+class _SavedRunUnits extends UnitSettings {
+  _SavedRunUnits(this.system);
+
+  @override
+  final UnitSystem system;
 }

@@ -386,6 +386,34 @@ class ChatViewModel extends ChangeNotifier {
     return true;
   }
 
+  bool get canDraftCalculatorExplanation =>
+      !_isDisposed &&
+      isLoggedIn &&
+      !isSendingMessage &&
+      !isLoadingMessages &&
+      !isUploadingFile;
+
+  /// Stage the calculation in New chat without creating a server conversation.
+  bool draftCalculatorExplanation(String text) {
+    if (!canDraftCalculatorExplanation || text.trim().isEmpty) return false;
+    final session = chatSessionKey;
+    if (selectedChat != null) _conversation.startNewChat();
+    if (!canDraftCalculatorExplanation ||
+        chatSessionKey != session ||
+        selectedChat != null) {
+      return false;
+    }
+    _syncComposerState();
+    final ticket = _composer.takeTicket();
+    final existing = ticket.value.text;
+    final draft = existing.trim().isEmpty ? text : '$existing\n\n$text';
+    _composerReplacementRevision++;
+    _draftClearUndo = null;
+    if (!_composer.replaceIfCurrent(ticket, draft)) return false;
+    notifyListeners();
+    return true;
+  }
+
   List<Message> get messages => _conversation.messages;
   set messages(List<Message> value) => _conversation.messages = value;
   StreamController<Message> get threadResponseController =>
@@ -396,6 +424,7 @@ class ChatViewModel extends ChangeNotifier {
   List<ChatKnowledge> get knowledgeBases => _attachments.knowledgeBases;
   List<ChatFile> get pendingFiles => _attachments.pendingFiles;
   List<String> get uploadingFileNames => _attachments.uploadingFileNames;
+  List<FailedChatAttachment> get failedUploads => _attachments.failedUploads;
   Map<String, Uint8List> get pendingImageBytes =>
       _attachments.imagePreviewBytes;
   ChatErrorNotice? get activeError => _activeError;
@@ -753,6 +782,15 @@ class ChatViewModel extends ChangeNotifier {
 
   Future<void> pickAndUploadImages(ImageSource source) async {
     await _attachments.pickAndUploadImages(source);
+  }
+
+  Future<void> retryAttachmentUpload(FailedChatAttachment failure) async {
+    if (isSendingMessage) return;
+    await _attachments.retryUpload(failure);
+  }
+
+  void removeFailedUpload(FailedChatAttachment failure) {
+    _attachments.removeFailedUpload(failure);
   }
 
   void clearPendingFiles() {

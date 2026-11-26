@@ -1,3 +1,4 @@
+import 'chat_quota.dart';
 import 'chat_source.dart';
 
 class ChatStreamEvent {
@@ -6,6 +7,8 @@ class ChatStreamEvent {
   final ToolStatus? status;
   final List<ChatSource> sources;
   final String? error;
+  final ChatQuotaException? quotaError;
+  final ChatQuotaException? quotaNotice;
   final bool cancelled;
 
   const ChatStreamEvent({
@@ -14,6 +17,8 @@ class ChatStreamEvent {
     this.status,
     this.sources = const [],
     this.error,
+    this.quotaError,
+    this.quotaNotice,
     this.cancelled = false,
   });
 

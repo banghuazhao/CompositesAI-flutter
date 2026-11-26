@@ -8,6 +8,7 @@ import 'package:domain/chat/entities/chat.dart';
 import 'package:domain/chat/chat_repository.dart';
 import 'package:domain/chat/entities/chat_model.dart';
 import 'package:domain/chat/entities/chat_configuration.dart';
+import 'package:domain/chat/entities/chat_quota.dart';
 import 'package:domain/chat/entities/chat_stream_event.dart';
 import 'package:domain/chat/entities/feedback_response.dart';
 import 'package:domain/chat/entities/chat_folder.dart';
@@ -773,6 +774,7 @@ class ChatRepositoryImpl implements ChatRepository {
       throw Exception('No readable file data found.');
     }
 
+    final sessionClient = await authClient.forCurrentSession();
     final baseURL = await apiEnvironment.getBaseUrl();
     final url = Uri.parse('$baseURL/files/');
     final request = http.MultipartRequest('POST', url)
@@ -790,7 +792,7 @@ class ChatRepositoryImpl implements ChatRepository {
       );
     }
 
-    final response = await authClient.send(request);
+    final response = await sessionClient.send(request);
     final responseBody = await response.stream.bytesToString();
 
     if (response.statusCode == 200 || response.statusCode == 201) {
@@ -1317,7 +1319,10 @@ class ChatRepositoryImpl implements ChatRepository {
       if (taskFinished) onTaskFinished();
       final event = _chatStreamEventFromJson(data);
       if (event != null) {
-        sawContent = sawContent || event.hasContent || event.error != null;
+        sawContent = sawContent ||
+            event.hasContent ||
+            event.error != null ||
+            event.quotaError != null;
         if (kDebugMode) {
           final type = data['type']?.toString() ?? 'chat:completion';
           debugPrint(
@@ -1429,6 +1434,10 @@ class ChatRepositoryImpl implements ChatRepository {
     if (type == 'chat:completion' && eventData is Map<String, dynamic>) {
       return _chatCompletionEventFromJson(eventData);
     }
+    if (type == 'token:limit') {
+      final quota = ChatQuotaException.fromPayload(eventData);
+      return quota == null ? null : ChatStreamEvent(quotaNotice: quota);
+    }
 
     return _chatCompletionEventFromJson(data);
   }
@@ -1436,6 +1445,15 @@ class ChatRepositoryImpl implements ChatRepository {
   ChatStreamEvent? _chatCompletionEventFromJson(Map<String, dynamic> data) {
     final error = data['error'];
     if (error != null) {
+      final quota = ChatQuotaException.fromPayload(error);
+      if (quota != null) {
+        final content = data['content'];
+        return ChatStreamEvent(
+          quotaError: quota,
+          content: content is String ? content : '',
+          replacesContent: true,
+        );
+      }
       return ChatStreamEvent(error: error.toString());
     }
 

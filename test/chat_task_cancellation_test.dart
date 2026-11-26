@@ -4,8 +4,10 @@ import 'dart:convert';
 import 'package:data/chat/chat_repository_imp.dart';
 import 'package:data/chat/chat_socket_session.dart';
 import 'package:domain/chat/entities/chat.dart';
+import 'package:domain/chat/entities/chat_quota.dart';
 import 'package:domain/chat/entities/chat_stream_event.dart';
 import 'package:domain/chat/entities/message.dart';
+import 'package:domain/common/domain_exceptions.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
@@ -200,6 +202,83 @@ void main() {
     expect((await result).single.content, 'Answer');
     expect(fixture.requests, isEmpty);
     expect(fixture.socket.closed, false);
+  });
+
+  test('HTTP query quota carries a reset while a bare 429 stays transient',
+      () async {
+    final quotaFixture = _Fixture();
+    final quotaResult = quotaFixture.stream(toolChat: false).toList();
+    final beforeResponse = DateTime.now();
+    quotaFixture.kickoff.complete(http.Response(
+      '{"detail":{"code":"QUERY_LIMIT_EXCEEDED","query_limit":20,'
+      '"query_reset_time":1800,"message":"Query allowance reached"}}',
+      429,
+    ));
+    await expectLater(
+      quotaResult,
+      throwsA(isA<ChatQuotaException>()
+          .having((error) => error.kind, 'kind', ChatQuotaKind.queries)
+          .having((error) => error.limit, 'limit', 20)
+          .having((error) => error.resetAt?.isAfter(beforeResponse), 'future',
+              true)),
+    );
+    expect(quotaFixture.requests, isEmpty);
+
+    final rateFixture = _Fixture();
+    final rateResult = rateFixture.stream(toolChat: false).toList();
+    rateFixture.kickoff.complete(http.Response('Too many requests', 429));
+    await expectLater(
+      rateResult,
+      throwsA(allOf(
+          isA<TooManyRequestsException>(), isNot(isA<ChatQuotaException>()))),
+    );
+    expect(rateFixture.requests, isEmpty);
+  });
+
+  test('SSE carries a typed quota failure and any partial answer', () async {
+    final fixture = _Fixture();
+    final result = fixture.stream(toolChat: false).toList();
+    fixture.kickoff.complete(http.Response(
+      'data: {"type":"chat:completion","data":{"content":"Partial answer",'
+      '"done":true,"error":{"code":"TOKEN_LIMIT_EXCEEDED","token_limit":1000,'
+      '"daily_token_count":1200,"token_reset_at":1795737600}}}\n\n',
+      200,
+      headers: {'content-type': 'text/event-stream'},
+    ));
+
+    final event = (await result).single;
+    expect(event.content, 'Partial answer');
+    expect(event.replacesContent, isTrue);
+    expect(event.quotaError?.kind, ChatQuotaKind.tokens);
+    expect(event.quotaError?.used, 1200);
+    expect(event.quotaError?.resetAt?.millisecondsSinceEpoch, 1795737600000);
+    expect(fixture.requests, isEmpty);
+  });
+
+  test('socket quota warning does not stop a successful answer', () async {
+    final fixture = _Fixture();
+    final result = fixture.stream().toList();
+    fixture.respond();
+    await fixture.socket.listening.future;
+    fixture.socket.emit({
+      'type': 'token:limit',
+      'data': {
+        'code': 'TOKEN_LIMIT_EXCEEDED',
+        'token_limit': 1000,
+        'daily_token_count': 1200,
+        'token_reset_at': 1795737600,
+      },
+    });
+    fixture.socket.emit({
+      'type': 'chat:completion',
+      'data': {'content': 'Finished answer', 'done': true},
+    });
+
+    final events = await result;
+    expect(events.first.quotaNotice?.kind, ChatQuotaKind.tokens);
+    expect(events.first.quotaError, isNull);
+    expect(events.last.content, 'Finished answer');
+    expect(fixture.requests, isEmpty);
   });
 
   test('ordinary streaming Stop closes its HTTP transport without a task',

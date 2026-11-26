@@ -1,5 +1,6 @@
 import 'package:domain/chat/entities/chat_source.dart';
 import 'package:domain/chat/entities/chat_stream_event.dart';
+import 'package:domain/chat/entities/message.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:swiftcomp/presentation/chat/model/chat_citation.dart';
@@ -106,11 +107,10 @@ void main() {
         ],
       );
 
-      expect(citations, hasLength(1));
-      expect(citations.single.canOpen, false);
+      expect(citations, isEmpty);
     });
 
-    test('fills paper names by citation_id and positional fallback', () {
+    test('does not guess a source for missing explicit citation IDs', () {
       final citations = ChatCitationParser.parse(
         markdown: 'See [10] and [3].',
         sources: [
@@ -121,7 +121,8 @@ void main() {
           }),
           ChatSource.fromJson({
             'source': {
-              'name': 'Inertial and elastic properties of general composite beams',
+              'name':
+                  'Inertial and elastic properties of general composite beams',
             },
             'metadata': [
               {
@@ -148,39 +149,165 @@ void main() {
         byNumber[3]?.bibliographicText,
         contains('Classical Lamination Theory.pdf'),
       );
-      expect(byNumber[10]?.displayTitle, contains('Inertial and elastic'));
-      expect(byNumber[10]?.bibliographicText, contains('Wenbin Yu'));
-      expect(byNumber[10]?.bibliographicText, contains('Composite Structures'));
+      expect(byNumber[10], isNull);
     });
+
+    test('keeps array-index numbering for old unnumbered payloads', () {
+      final citations = ChatCitationParser.parse(
+        markdown: 'Layup [90]. Source [1].',
+        sources: const [ChatSource(name: 'Legacy paper')],
+      );
+
+      expect(citations.single.number, 1);
+      expect(citations.single.displayTitle, 'Legacy paper');
+    });
+
+    test('keeps duplicate numbers with different file IDs ambiguous', () {
+      const attachment = ChatSource(
+        citationId: 1,
+        sourceId: 'uploaded-file',
+        url: 'https://example.com/attachment',
+      );
+      const paper = ChatSource(
+        citationId: 1,
+        sourceId: 'paper-file',
+        name: 'Paper',
+        excerpts: ['Paper excerpt'],
+      );
+      final sources = ChatSource.merge([attachment], [paper]);
+      expect(sources, [attachment, paper]);
+      expect(
+        ChatCitationParser.parse(markdown: 'Claim [1].', sources: sources),
+        isEmpty,
+      );
+    });
+
+    test('ignores numeric tokens and links inside code', () {
+      const markdown = 'An array: `[2]`.\n\n'
+          '```dart\n[3](https://example.com)\n```';
+      final source = Message(
+        role: 'assistant',
+        content: 'A source [2].',
+        sources: const [ChatSource(citationId: 2, name: 'Paper')],
+      );
+      final answer =
+          Message(role: 'assistant', parentId: source.id, content: markdown);
+      expect(ChatCitationResolver([source, answer]).resolve(answer), isEmpty);
+      expect(ChatCitationParser.normalizeMarkdown(markdown), markdown);
+    });
+  });
+
+  test(
+      'uses the current source and only the unique sources on the parent chain',
+      () {
+    final first = Message(
+      role: 'assistant',
+      content: 'Old [1] and [2].',
+      sources: const [
+        ChatSource(citationId: 1, name: 'Old source'),
+        ChatSource(citationId: 2, name: 'Ancestor source'),
+      ],
+    );
+    final ask = Message(role: 'user', parentId: first.id);
+    final followUp = Message(
+      role: 'assistant',
+      parentId: ask.id,
+      content: 'Current [1], prior [2], elsewhere [3] and layup [90].',
+      sources: const [ChatSource(citationId: 1, name: 'Current source')],
+    );
+    final sibling = Message(
+      role: 'assistant',
+      parentId: ask.id,
+      content: 'Sibling [3].',
+      sources: const [ChatSource(citationId: 3, name: 'Sibling source')],
+    );
+    final resolver = ChatCitationResolver([first, ask, sibling, followUp]);
+    final sources = resolver.resolve(followUp);
+
+    expect(sources.map((item) => item.number), [1, 2]);
+    expect(sources.map((item) => item.displayTitle),
+        ['Current source', 'Ancestor source']);
+  });
+
+  test('prefers the one cited legacy ancestor and suppresses ambiguous matches',
+      () {
+    final first = Message(
+      role: 'assistant',
+      content: 'First [4].',
+      sources: const [
+        ChatSource(
+          citationId: 4,
+          sourceId: 'same-manual',
+          name: 'Manual',
+          excerpt: 'First passage',
+        ),
+      ],
+    );
+    final later = Message(
+      role: 'assistant',
+      parentId: first.id,
+      content: 'Second passage.',
+      sources: const [
+        ChatSource(
+          citationId: 4,
+          sourceId: 'same-manual',
+          name: 'Manual',
+          excerpt: 'Second passage',
+        ),
+      ],
+    );
+    final followUp = Message(
+      role: 'assistant',
+      parentId: later.id,
+      content: 'Follow-up [4].',
+    );
+    final resolver = ChatCitationResolver([first, later, followUp]);
+    expect(resolver.resolve(followUp).single.excerpts, ['First passage']);
+
+    later.content = 'Second passage [4].';
+    first.parentId = later.id; // Malformed links terminate the walk.
+    expect(resolver.resolve(followUp), isEmpty);
   });
 
   testWidgets('tapping an inline citation shows the source card',
       (tester) async {
-    final citation = ChatCitation(
-      number: 5,
-      label: 'Composite Structures',
-      bibliographicText:
-          'Wenbin Yu. Inertial and elastic properties of general composite beams. '
-          'Composite Structures, Elsevier, 2025. '
-          'https://doi.org/10.1016/j.compstruct.2024.118690.',
-      excerpts: const [
-        'Materials, by their nature, are anisotropic...',
+    final first = Message(
+      role: 'assistant',
+      content: 'Original result [5].',
+      sources: const [
+        ChatSource(
+          citationId: 5,
+          name: 'Composite Structures',
+          bibliographicText:
+              'Wenbin Yu. Inertial and elastic properties of general composite beams. '
+              'Composite Structures, Elsevier, 2025. '
+              'https://doi.org/10.1016/j.compstruct.2024.118690.',
+          excerpts: ['Materials, by their nature, are anisotropic...'],
+          url: 'https://doi.org/10.1016/j.compstruct.2024.118690',
+        ),
       ],
-      uri: Uri.parse('https://doi.org/10.1016/j.compstruct.2024.118690'),
     );
+    final followUp = Message(
+      role: 'assistant',
+      parentId: first.id,
+      content: 'A referenced result [5] for layup [90].',
+    );
+    final citations = ChatCitationResolver([first, followUp]).resolve(followUp);
 
     await tester.pumpWidget(
       MaterialApp(
         home: Scaffold(
           body: AiMarkdownMessage(
-            markdown: 'A referenced result [5].',
-            citations: [citation],
+            markdown: followUp.content,
+            citations: citations,
           ),
         ),
       ),
     );
 
     expect(find.byType(ChatCitationBadge), findsOneWidget);
+    expect(find.textContaining('for layup [90].', findRichText: true),
+        findsOneWidget);
     await tester.tap(find.byType(ChatCitationBadge));
     await tester.pumpAndSettle();
 

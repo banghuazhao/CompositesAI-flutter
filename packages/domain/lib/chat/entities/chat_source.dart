@@ -7,6 +7,7 @@ import 'dart:convert';
 class ChatSource {
   const ChatSource({
     this.citationId,
+    this.sourceId,
     this.name,
     this.url,
     this.excerpt,
@@ -15,6 +16,7 @@ class ChatSource {
   });
 
   final int? citationId;
+  final String? sourceId;
   final String? name;
   final String? url;
   final String? excerpt;
@@ -36,13 +38,17 @@ class ChatSource {
 
   factory ChatSource.fromJson(Map<String, dynamic> json) {
     final metadata = _firstMetadata(json['metadata']);
-    final sourceObj =
-        json['source'] is Map ? Map<String, dynamic>.from(json['source']) : null;
+    final sourceObj = json['source'] is Map
+        ? Map<String, dynamic>.from(json['source'])
+        : null;
     final bibliographic = _bibliographicMap(metadata, sourceObj);
 
-    final citationId = _asInt(json['citation_id']) ??
-        _asInt(metadata?['citation_id']) ??
-        _asInt(metadata?['source_id']);
+    final citationId = _positiveInt(json['citation_id']) ??
+        _positiveInt(metadata?['citation_id']);
+    final sourceId = _nonEmpty(metadata?['file_id']) ??
+        _nonEmpty(sourceObj?['file_id']) ??
+        _nonEmpty(sourceObj?['id']) ??
+        _nonEmpty(metadata?['source_id']);
 
     var name = _decodeName(
       _nonEmpty(sourceObj?['name']) ??
@@ -90,6 +96,7 @@ class ChatSource {
 
     return ChatSource(
       citationId: citationId,
+      sourceId: sourceId,
       name: name,
       url: url,
       excerpt: excerpts.isEmpty ? null : excerpts.first,
@@ -101,6 +108,7 @@ class ChatSource {
   Map<String, dynamic> toJson() => {
         if (citationId != null) 'citation_id': citationId,
         'source': {
+          if (sourceId != null) 'id': sourceId,
           if (name != null) 'name': name,
           if (url != null) 'url': url,
         },
@@ -139,8 +147,8 @@ class ChatSource {
     return const [];
   }
 
-  /// Merge [incoming] into [existing], preferring entries that already have a URL
-  /// or excerpt when keys collide.
+  /// Keep each source's link, bibliography and excerpts together. Old replies
+  /// can have several documents under the same citation number.
   static List<ChatSource> merge(
     List<ChatSource> existing,
     List<ChatSource> incoming,
@@ -148,40 +156,32 @@ class ChatSource {
     if (incoming.isEmpty) return List<ChatSource>.from(existing);
     if (existing.isEmpty) return List<ChatSource>.from(incoming);
 
-    final byKey = <String, ChatSource>{};
+    final byKey = <(int?, String), ChatSource>{};
     var fallbackIndex = 0;
 
     void add(ChatSource source) {
-      final key = source.citationId != null
-          ? 'id:${source.citationId}'
+      final identity = source.sourceId != null
+          ? 'source:${source.sourceId}'
           : source.uri != null
               ? 'url:${source.uri}'
               : source.name != null
                   ? 'name:${source.name}'
-                  : 'idx:${fallbackIndex++}';
+                  : 'index:${fallbackIndex++}';
+      final key = (source.citationId, identity);
       final current = byKey[key];
-      if (current == null) {
-        byKey[key] = source;
-        return;
-      }
-      byKey[key] = ChatSource(
-        citationId: current.citationId ?? source.citationId,
-        name: (current.name?.isNotEmpty == true) ? current.name : source.name,
-        url: current.uri != null ? current.url : source.url,
-        excerpt: (current.excerpt?.isNotEmpty == true)
-            ? current.excerpt
-            : source.excerpt,
-        excerpts: current.excerpts.isNotEmpty ? current.excerpts : source.excerpts,
-        bibliographicText: (current.bibliographicText?.isNotEmpty == true)
-            ? current.bibliographicText
-            : source.bibliographicText,
-      );
+      if (current != null && current._detailCount > source._detailCount) return;
+      byKey[key] = source;
     }
 
     existing.forEach(add);
     incoming.forEach(add);
     return byKey.values.toList(growable: false);
   }
+
+  int get _detailCount =>
+      (excerpts.isNotEmpty || excerpt?.isNotEmpty == true ? 4 : 0) +
+      (uri != null ? 2 : 0) +
+      (bibliographicText?.isNotEmpty == true ? 1 : 0);
 
   static Map<String, dynamic>? _firstMetadata(Object? raw) {
     if (raw is! List || raw.isEmpty) return null;
@@ -308,10 +308,9 @@ class ChatSource {
     return 'https://doi.org/$doi';
   }
 
-  static int? _asInt(Object? value) {
-    if (value is int) return value;
-    if (value is num) return value.toInt();
-    return int.tryParse(value?.toString() ?? '');
+  static int? _positiveInt(Object? value) {
+    final number = value is int ? value : int.tryParse(value?.toString() ?? '');
+    return number != null && number > 0 ? number : null;
   }
 
   static String? _nonEmpty(Object? value) {

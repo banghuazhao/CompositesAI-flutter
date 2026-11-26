@@ -22,6 +22,7 @@ import '../../conponents/base64-image.dart';
 import '../../settings/views/settings_page.dart';
 import '../../tools/page/tool_page.dart';
 import '../../../util/export/file_share.dart';
+import '../controllers/chat_attachment_controller.dart';
 import '../model/chat_export.dart';
 import '../viewModels/chat_view_model.dart';
 import 'chat_error_snack_bar.dart';
@@ -534,10 +535,18 @@ class _ChatScreenState extends State<ChatScreen>
                               final result = await Navigator.push<String>(
                                 context,
                                 MaterialPageRoute(
+                                  settings: const RouteSettings(
+                                    name: SettingsPage.routeName,
+                                  ),
                                   builder: (context) => const SettingsPage(),
                                 ),
                               );
                               if (!context.mounted) return;
+                              if (result ==
+                                  SettingsPage.openedCalculatorDraft) {
+                                _scheduleInputBarMeasurement();
+                                return;
+                              }
                               await viewModel.checkAuthStatus();
                               if (viewModel.isLoggedIn) {
                                 await Future.wait([
@@ -819,7 +828,7 @@ class _ChatScreenState extends State<ChatScreen>
                   undoNotice,
                   const SizedBox(height: AppSpacing.xs),
                 ],
-                _buildPendingFiles(),
+                _buildPendingFiles(editorHeight.clamp(72.0, 160.0)),
                 Container(
                   decoration: BoxDecoration(
                     color: scheme.surface,
@@ -1701,18 +1710,27 @@ class _ChatScreenState extends State<ChatScreen>
     return {'jpg', 'jpeg', 'png', 'gif', 'webp', 'heic', 'bmp'}.contains(ext);
   }
 
-  Widget _buildPendingFiles() {
+  Widget _buildPendingFiles(double maxPreviewHeight) {
     final scheme = Theme.of(context).colorScheme;
-    if (viewModel.pendingFiles.isEmpty &&
-        viewModel.uploadingFileNames.isEmpty) {
+    final pending = viewModel.pendingFiles;
+    final uploading = viewModel.uploadingFileNames;
+    final failed = viewModel.failedUploads;
+    if (pending.isEmpty && uploading.isEmpty && failed.isEmpty) {
       return const SizedBox.shrink();
     }
 
-    final images = viewModel.pendingFiles.where(_isImageFile).toList();
-    final files =
-        viewModel.pendingFiles.where((f) => !_isImageFile(f)).toList();
-    final attachmentCount =
-        viewModel.pendingFiles.length + viewModel.uploadingFileNames.length;
+    final strings = S.maybeOf(context);
+    final images = pending.where(_isImageFile).toList();
+    final files = pending.where((file) => !_isImageFile(file)).toList();
+    final attachmentCount = pending.length + uploading.length;
+    final summary = [
+      if (attachmentCount > 0)
+        strings?.Chat_attachment_count(attachmentCount) ??
+            '$attachmentCount attachment${attachmentCount == 1 ? '' : 's'}',
+      if (failed.isNotEmpty)
+        strings?.Chat_failed_upload_count(failed.length) ??
+            '${failed.length} failed',
+    ].join(' · ');
 
     return Container(
       width: ChatLayout.contentWidthFor(MediaQuery.sizeOf(context).width),
@@ -1732,10 +1750,7 @@ class _ChatScreenState extends State<ChatScreen>
                 const SizedBox(width: 6),
                 Expanded(
                   child: Text(
-                    S
-                            .maybeOf(context)
-                            ?.Chat_attachment_count(attachmentCount) ??
-                        '$attachmentCount attachment${attachmentCount == 1 ? '' : 's'}',
+                    summary,
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
                     style: TextStyle(
@@ -1746,41 +1761,117 @@ class _ChatScreenState extends State<ChatScreen>
                   ),
                 ),
                 if (!viewModel.isSendingMessage &&
-                    viewModel.pendingFiles.isNotEmpty)
+                    (pending.isNotEmpty || failed.isNotEmpty))
                   TextButton(
-                    onPressed: viewModel.clearPendingFiles,
+                    onPressed: viewModel.isUploadingFile
+                        ? null
+                        : viewModel.clearPendingFiles,
                     style: TextButton.styleFrom(
                       visualDensity: VisualDensity.compact,
                       padding: const EdgeInsets.symmetric(horizontal: 8),
                     ),
-                    child: Text(S.maybeOf(context)?.Chat_clear ?? 'Clear'),
+                    child: Text(strings?.Chat_clear ?? 'Clear'),
                   ),
               ],
             ),
           ),
-          if (images.isNotEmpty)
-            SizedBox(
-              height: 90,
-              child: ListView.separated(
-                scrollDirection: Axis.horizontal,
-                itemCount: images.length,
-                separatorBuilder: (_, __) => const SizedBox(width: 8),
-                itemBuilder: (_, i) => _buildPendingImageThumb(images[i]),
+          ConstrainedBox(
+            constraints: BoxConstraints(maxHeight: maxPreviewHeight),
+            child: SingleChildScrollView(
+              primary: false,
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  for (final failure in failed) _buildFailedUpload(failure),
+                  if (images.isNotEmpty)
+                    SizedBox(
+                      height: 90,
+                      child: ListView.separated(
+                        scrollDirection: Axis.horizontal,
+                        itemCount: images.length,
+                        separatorBuilder: (_, __) => const SizedBox(width: 8),
+                        itemBuilder: (_, i) =>
+                            _buildPendingImageThumb(images[i]),
+                      ),
+                    ),
+                  if (images.isNotEmpty && files.isNotEmpty)
+                    const SizedBox(height: 6),
+                  if (files.isNotEmpty || uploading.isNotEmpty)
+                    Wrap(
+                      spacing: 8,
+                      runSpacing: 6,
+                      children: [
+                        ...uploading.map(_buildUploadingAttachmentChip),
+                        ...files.map(_buildPendingFileChip),
+                      ],
+                    ),
+                ],
               ),
             ),
-          if (images.isNotEmpty && files.isNotEmpty) const SizedBox(height: 6),
-          if (files.isNotEmpty || viewModel.uploadingFileNames.isNotEmpty)
-            Wrap(
-              spacing: 8,
-              runSpacing: 6,
-              children: [
-                ...viewModel.uploadingFileNames.map(
-                  _buildUploadingAttachmentChip,
-                ),
-                ...files.map(_buildPendingFileChip),
-              ],
-            ),
+          ),
         ],
+      ),
+    );
+  }
+
+  Widget _buildFailedUpload(FailedChatAttachment upload) {
+    final strings = S.maybeOf(context);
+    final scheme = Theme.of(context).colorScheme;
+    final canEdit = !viewModel.isSendingMessage && !viewModel.isUploadingFile;
+    const actionSize = BoxConstraints.tightFor(width: 48, height: 48);
+    return Padding(
+      key: ObjectKey(upload),
+      padding: const EdgeInsets.only(bottom: 6),
+      child: Material(
+        color: scheme.errorContainer,
+        borderRadius: BorderRadius.circular(AppRadii.sm),
+        child: Padding(
+          padding: const EdgeInsetsDirectional.only(start: 12),
+          child: Row(
+            children: [
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      upload.name,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(color: scheme.onErrorContainer),
+                    ),
+                    Tooltip(
+                      message: upload.failure.message,
+                      child: Text(
+                        strings?.Chat_upload_failed ?? 'Upload failed',
+                        style: TextStyle(color: scheme.onErrorContainer),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              if (upload.failure.retryable)
+                IconButton(
+                  tooltip: strings?.Chat_retry_upload(upload.name) ??
+                      'Retry upload for ${upload.name}',
+                  icon: const Icon(Icons.refresh_rounded),
+                  color: scheme.onErrorContainer,
+                  constraints: actionSize,
+                  onPressed: canEdit
+                      ? () => viewModel.retryAttachmentUpload(upload)
+                      : null,
+                ),
+              IconButton(
+                tooltip: strings?.Chat_remove_attachment(upload.name) ??
+                    'Remove ${upload.name}',
+                icon: const Icon(Icons.close_rounded),
+                color: scheme.onErrorContainer,
+                constraints: actionSize,
+                onPressed:
+                    canEdit ? () => viewModel.removeFailedUpload(upload) : null,
+              ),
+            ],
+          ),
+        ),
       ),
     );
   }

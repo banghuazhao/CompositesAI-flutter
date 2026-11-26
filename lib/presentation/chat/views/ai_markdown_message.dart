@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_math_fork/flutter_math.dart';
+import 'package:gpt_markdown/custom_widgets/markdown_config.dart';
 import 'package:gpt_markdown/gpt_markdown.dart';
 import 'package:swiftcomp/generated/l10n.dart';
 import 'package:url_launcher/url_launcher.dart';
@@ -51,25 +52,16 @@ class AiMarkdownMessage extends StatelessWidget {
           useDollarSignsForLatex: true,
           latexBuilder: _buildLatex,
           codeBuilder: _buildCodeBlock,
-          sourceTagBuilder: _buildCitation,
+          inlineComponents: [
+            for (final component in MarkdownComponent.inlineComponents)
+              if (component is SourceTag)
+                _CitationTag(citations)
+              else
+                component,
+          ],
           onLinkTap: (url, title) => _openLink(context, url, title),
         ),
       ),
-    );
-  }
-
-  Widget _buildCitation(
-    BuildContext context,
-    String content,
-    TextStyle textStyle,
-  ) {
-    final number = int.tryParse(content);
-    final citation =
-        citations.where((item) => item.number == number).firstOrNull;
-    final resolved = citation ?? ChatCitation(number: number ?? 0);
-    return ChatCitationBadge(
-      citation: resolved,
-      onTap: () => ChatCitationSheets.showCitation(context, resolved),
     );
   }
 
@@ -130,6 +122,41 @@ class AiMarkdownMessage extends StatelessWidget {
           : language.trim(),
       code: code,
       isStreaming: !closed,
+    );
+  }
+}
+
+class _CitationTag extends SourceTag {
+  _CitationTag(List<ChatCitation> citations)
+      : _byNumber = {
+          for (final citation in citations) citation.number: citation
+        };
+
+  final Map<int, ChatCitation> _byNumber;
+
+  @override
+  RegExp get exp => _numberedTag;
+
+  static final _numberedTag = RegExp(r'(?<!\\)\[(\d+)\]');
+
+  @override
+  InlineSpan span(
+    BuildContext context,
+    String text,
+    GptMarkdownConfig config,
+  ) {
+    final number = int.tryParse(exp.firstMatch(text)?.group(1) ?? '');
+    final citation = _byNumber[number];
+    if (citation == null) return TextSpan(text: text, style: config.style);
+    return WidgetSpan(
+      alignment: PlaceholderAlignment.middle,
+      child: Padding(
+        padding: const EdgeInsets.all(2),
+        child: ChatCitationBadge(
+          citation: citation,
+          onTap: () => ChatCitationSheets.showCitation(context, citation),
+        ),
+      ),
     );
   }
 }

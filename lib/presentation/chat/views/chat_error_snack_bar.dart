@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../model/chat_error.dart';
+import 'chat_quota_notice.dart';
 
 SnackBar buildChatErrorSnackBar({
   required BuildContext context,
@@ -13,6 +14,10 @@ SnackBar buildChatErrorSnackBar({
       isWarning ? scheme.tertiaryContainer : scheme.errorContainer;
   final foregroundColor =
       isWarning ? scheme.onTertiaryContainer : scheme.onErrorContainer;
+  final quota = notice.failure.quota;
+  final title = quota == null ? notice.title : chatQuotaTitle(context, quota);
+  final message =
+      quota == null ? notice.message : chatQuotaMessage(context, quota);
 
   return SnackBar(
     behavior: SnackBarBehavior.floating,
@@ -23,7 +28,7 @@ SnackBar buildChatErrorSnackBar({
     content: Semantics(
       container: true,
       liveRegion: true,
-      label: '${notice.title}. ${notice.message}',
+      label: '$title. $message',
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
@@ -41,7 +46,7 @@ SnackBar buildChatErrorSnackBar({
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text(
-                  notice.title,
+                  title,
                   style: Theme.of(context).textTheme.labelLarge?.copyWith(
                         color: foregroundColor,
                         fontWeight: FontWeight.w700,
@@ -49,7 +54,7 @@ SnackBar buildChatErrorSnackBar({
                 ),
                 const SizedBox(height: 2),
                 Text(
-                  notice.message,
+                  message,
                   style: Theme.of(context).textTheme.bodySmall?.copyWith(
                         color: foregroundColor,
                       ),

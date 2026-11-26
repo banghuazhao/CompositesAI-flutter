@@ -18,7 +18,8 @@ class LaminaStrengths {
   double? s12;
 
   bool isValid() =>
-      [xt, xc, yt, yc, s12].every((value) => value != null && value > 0);
+      [xt, xc, yt, yc, s12]
+          .every((value) => value != null && value.isFinite && value > 0);
 }
 
 enum FailureCriterion { maxStress, tsaiHill, tsaiWu, hashin }
@@ -246,6 +247,21 @@ class LaminateFailureResult {
   /// κx, κy, κxy.
   final List<double> curvatures;
 
+  /// Index of the lowest strength ratio, if this result has the criterion.
+  int? criticalIndex(FailureCriterion criterion) {
+    int? critical;
+    for (var index = 0; index < points.length; index++) {
+      final outcome = points[index].results[criterion];
+      if (outcome != null &&
+          (critical == null ||
+              outcome.strengthRatio <
+                  points[critical].results[criterion]!.strengthRatio)) {
+        critical = index;
+      }
+    }
+    return critical;
+  }
+
   /// The point with the lowest strength ratio for [criterion].
   PlyStressPoint critical(FailureCriterion criterion) {
     return points.reduce((a, b) {
@@ -266,6 +282,9 @@ class LaminateFailureResult {
 /// (e.g. MPa, mm, N/mm, N·mm/mm). Mechanical loads only.
 class LaminateFailureAnalysis {
   const LaminateFailureAnalysis._();
+
+  /// Bump when a solver change can alter results for the same numeric inputs.
+  static const int version = 1;
 
   static LaminateFailureResult analyze({
     required double e1,

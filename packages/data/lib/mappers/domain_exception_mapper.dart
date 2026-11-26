@@ -1,5 +1,6 @@
 import 'dart:convert';
 
+import 'package:domain/chat/entities/chat_quota.dart';
 import 'package:domain/common/domain_exceptions.dart';
 import 'package:http/http.dart';
 
@@ -10,7 +11,12 @@ DomainException mapServerErrorToDomainException(Response response) {
   try {
     final responseData = jsonDecode(response.body);
     // FastAPI uses 'detail'; fall back to 'message' for other backends.
-    message = (responseData['detail'] ?? responseData['message'])?.toString();
+    final detail = responseData['detail'] ?? responseData['message'];
+    if (statusCode == 429) {
+      final quota = ChatQuotaException.fromPayload(detail);
+      if (quota != null) return quota;
+    }
+    message = detail?.toString();
   } catch (e) {
     // 不是JSON，用原始body或null
     message = null;

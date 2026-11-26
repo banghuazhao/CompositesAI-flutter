@@ -1,5 +1,6 @@
 import 'package:domain/chat/entities/chat_source.dart';
 import 'package:domain/chat/entities/chat_stream_event.dart';
+import 'package:domain/chat/entities/message.dart';
 import 'package:flutter/foundation.dart';
 
 @immutable
@@ -36,13 +37,53 @@ class ChatCitation {
 
   String get copyText {
     final parts = <String>[
-      if (bibliographicText?.trim().isNotEmpty == true) bibliographicText!.trim(),
+      if (bibliographicText?.trim().isNotEmpty == true)
+        bibliographicText!.trim(),
       if (uri != null &&
           !(bibliographicText?.contains(uri.toString()) ?? false))
         uri.toString(),
     ];
     if (parts.isNotEmpty) return parts.join('\n');
     return displayTitle;
+  }
+}
+
+/// Resolves citations using only the active conversation's loaded messages.
+class ChatCitationResolver {
+  ChatCitationResolver(Iterable<Message> messages) {
+    final duplicates = <String>{};
+    for (final message in messages) {
+      final id = message.id;
+      if (id.isEmpty || duplicates.contains(id)) continue;
+      if (_messagesById.containsKey(id)) {
+        _messagesById.remove(id);
+        duplicates.add(id);
+      } else {
+        _messagesById[id] = message;
+      }
+    }
+  }
+
+  final _messagesById = <String, Message>{};
+
+  List<ChatCitation> resolve(Message message) => message.role == 'assistant'
+      ? ChatCitationParser.parse(
+          markdown: message.content,
+          statusHistory: message.statusHistory,
+          sources: message.sources,
+          ancestors: _ancestorsOf(message),
+        )
+      : const [];
+
+  Iterable<Message> _ancestorsOf(Message message) sync* {
+    final seen = {message.id};
+    var parentId = message.parentId;
+    while (parentId != null && seen.add(parentId)) {
+      final parent = _messagesById[parentId];
+      if (parent == null) return;
+      yield parent;
+      parentId = parent.parentId;
+    }
   }
 }
 
@@ -59,101 +100,91 @@ class ChatCitationParser {
   static final RegExp _prefixedCitation = RegExp(
     r'【([^】]+)】\[(\d+)\]',
   );
-  static final RegExp _numberedTag = RegExp(r'\[(\d+)\]');
+  static final RegExp _numberedTag = RegExp(r'(?<!\\)\[(\d+)\]');
   static final RegExp _toolDetails = RegExp(
     r'<details[^>]*type="tool_calls"[\s\S]*?<\/details>',
+  );
+
+  static final RegExp _code = RegExp(
+    r'(`{3,}|~{3,})[\s\S]*?(?:\1|(?![\s\S]))|(`+)[^\n]*?\2',
   );
 
   static List<ChatCitation> parse({
     required String markdown,
     List<ToolStatus> statusHistory = const [],
     List<ChatSource> sources = const [],
+    Iterable<Message> ancestors = const [],
   }) {
+    final prose = markdown.replaceAll(_toolDetails, '').replaceAll(_code, ' ');
     final builders = <int, _CitationBuilder>{};
 
-    _markdownCitationLink.allMatches(markdown).forEach((match) {
-      final number = int.tryParse(match.group(1) ?? '');
+    for (final match in _markdownCitationLink.allMatches(prose)) {
+      final number = int.tryParse(match.group(1)!);
       final uri = _safeHttpUri(match.group(2));
-      if (number == null) return;
-      builders.putIfAbsent(number, () => _CitationBuilder(number)).uri ??= uri;
-    });
-
-    _openAiCitation.allMatches(markdown).forEach((match) {
-      final number = int.tryParse(match.group(1) ?? '');
-      if (number == null) return;
+      if (number == null || number < 1 || uri == null) continue;
+      builders[number] = _CitationBuilder(number)..uri = uri;
+    }
+    for (final match in _openAiCitation.allMatches(prose)) {
+      final number = int.tryParse(match.group(1)!);
+      if (number == null || number < 1) continue;
+      final source = match.group(2);
       final builder =
           builders.putIfAbsent(number, () => _CitationBuilder(number));
-      builder.label ??= _cleanLabel(match.group(2));
-    });
-
-    _prefixedCitation.allMatches(markdown).forEach((match) {
-      final number = int.tryParse(match.group(2) ?? '');
-      if (number == null) return;
-      final source = match.group(1)?.trim();
+      builder.uri ??= _safeHttpUri(source);
+      builder.label ??= _cleanLabel(source);
+    }
+    for (final match in _prefixedCitation.allMatches(prose)) {
+      final number = int.tryParse(match.group(2)!);
+      if (number == null || number < 1) continue;
+      final source = match.group(1);
       final builder =
           builders.putIfAbsent(number, () => _CitationBuilder(number));
       builder.uri ??= _safeHttpUri(source);
       if (builder.uri == null) builder.label ??= _cleanLabel(source);
-    });
+    }
 
-    _numberedTag.allMatches(markdown).forEach((match) {
-      final number = int.tryParse(match.group(1) ?? '');
-      if (number != null) {
-        builders.putIfAbsent(number, () => _CitationBuilder(number));
+    final markers = _markerNumbers(prose)..addAll(builders.keys);
+    final current = _numberSources(sources);
+    for (final entry in current.entries) {
+      if (entry.value.length != 1) continue;
+      final source = entry.value.single;
+      if (source.citationId == null &&
+          markers.isNotEmpty &&
+          !markers.contains(entry.key)) {
+        continue;
       }
-    });
+      builders[entry.key] = _fromSource(entry.key, source);
+    }
 
-    _applyMessageSources(builders, sources);
-
-    final sourceUris = _sourceUris(statusHistory);
-    final context = _sourceContext(statusHistory, sources);
-    if (builders.isEmpty) {
-      for (var index = 0; index < sourceUris.length; index++) {
-        builders[index + 1] = _CitationBuilder(index + 1)
-          ..uri = sourceUris[index];
-      }
-      if (builders.isEmpty) {
-        for (final source in sources) {
-          final number = source.citationId ?? builders.length + 1;
-          builders.putIfAbsent(number, () => _CitationBuilder(number))
-            ..uri ??= source.uri
-            ..label ??= _cleanLabel(source.name)
-            ..bibliographicText ??= source.bibliographicText
-            ..excerpts = source.excerpts.isNotEmpty
-                ? source.excerpts
-                : (source.excerpt == null ? const [] : [source.excerpt!]);
-        }
-      }
-    } else {
-      final assignedUris = builders.values
-          .map((builder) => builder.uri)
-          .whereType<Uri>()
-          .map((uri) => uri.toString())
-          .toSet();
-      final unassignedUris = sourceUris
-          .where((uri) => !assignedUris.contains(uri.toString()))
-          .iterator;
-
-      for (final builder in builders.values.toList()
-        ..sort((a, b) => a.number.compareTo(b.number))) {
-        if (builder.uri == null && unassignedUris.moveNext()) {
-          builder.uri = unassignedUris.current;
-        }
+    final missing = markers
+        .where((number) =>
+            !current.containsKey(number) && !builders.containsKey(number))
+        .toSet();
+    final previous = _findAncestorSources(ancestors, missing);
+    for (final entry in previous.entries) {
+      final candidates = entry.value;
+      final applicable = candidates.length == 1
+          ? candidates
+          : candidates.where((candidate) => candidate.cited).toList();
+      if (applicable.length == 1) {
+        builders[entry.key] = _fromSource(entry.key, applicable.single.source);
       }
     }
 
-    return (builders.values.toList()
+    if (sources.isEmpty) {
+      _applyLegacyStatusLinks(builders, statusHistory, markers, previous.keys);
+    }
+
+    return (builders.values.where((builder) => builder.hasDetails).toList()
           ..sort((a, b) => a.number.compareTo(b.number)))
-        .map(
-          (builder) => ChatCitation(
-            number: builder.number,
-            uri: builder.uri,
-            label: builder.label,
-            context: builder.context ?? context,
-            bibliographicText: builder.bibliographicText,
-            excerpts: List<String>.unmodifiable(builder.excerpts),
-          ),
-        )
+        .map((builder) => ChatCitation(
+              number: builder.number,
+              uri: builder.uri,
+              label: builder.label,
+              context: builder.context,
+              bibliographicText: builder.bibliographicText,
+              excerpts: List<String>.unmodifiable(builder.excerpts),
+            ))
         .toList(growable: false);
   }
 
@@ -161,85 +192,129 @@ class ChatCitationParser {
     return markdown
         .replaceAll('\r\n', '\n')
         .replaceAll(_toolDetails, '')
-        .replaceAllMapped(
-          _markdownCitationLink,
-          (match) => '[${match.group(1)}]',
-        )
-        .replaceAllMapped(
-          _openAiCitation,
-          (match) => '[${match.group(1)}]',
-        )
-        .replaceAllMapped(
-          _prefixedCitation,
-          (match) => '[${match.group(2)}]',
+        .splitMapJoin(
+          _code,
+          onMatch: (match) => match.group(0)!,
+          onNonMatch: (prose) => prose
+              .replaceAllMapped(
+                _markdownCitationLink,
+                (match) => '[${match.group(1)}]',
+              )
+              .replaceAllMapped(
+                _openAiCitation,
+                (match) => '[${match.group(1)}]',
+              )
+              .replaceAllMapped(
+                _prefixedCitation,
+                (match) => '[${match.group(2)}]',
+              ),
         )
         .trimRight();
   }
 
-  static void _applyMessageSources(
-    Map<int, _CitationBuilder> builders,
-    List<ChatSource> sources,
-  ) {
-    if (sources.isEmpty) return;
+  static Set<int> _markerNumbers(String markdown) => _numberedTag
+      .allMatches(markdown)
+      .map((match) => int.tryParse(match.group(1)!))
+      .whereType<int>()
+      .where((number) => number > 0)
+      .toSet();
 
-    final orderedWithoutId = <ChatSource>[];
-
+  static Map<int, List<ChatSource>> _numberSources(List<ChatSource> sources) {
+    final byNumber = <int, List<ChatSource>>{};
     for (final source in sources) {
-      final citationId = source.citationId;
-      if (citationId == null) {
-        orderedWithoutId.add(source);
+      final number = source.citationId;
+      if (number == null || number < 1) continue;
+      final candidates = byNumber.putIfAbsent(number, () => []);
+      if (!candidates.any((candidate) => _sameSource(candidate, source))) {
+        candidates.add(source);
+      }
+    }
+    // Older payloads used the source's array index as its citation number.
+    // Only assume this numbering when the entire payload predates explicit IDs.
+    if (byNumber.isEmpty) {
+      for (var index = 0; index < sources.length; index++) {
+        byNumber[index + 1] = [sources[index]];
+      }
+    }
+    return byNumber;
+  }
+
+  static Map<int, List<({ChatSource source, bool cited})>> _findAncestorSources(
+    Iterable<Message> ancestors,
+    Set<int> missing,
+  ) {
+    final matches = <int, List<({ChatSource source, bool cited})>>{};
+    if (missing.isEmpty) return matches;
+    for (final ancestor in ancestors) {
+      if (ancestor.sources.isEmpty) continue;
+      final cited = _markerNumbers(
+          normalizeMarkdown(ancestor.content).replaceAll(_code, ' '));
+      for (final entry in _numberSources(ancestor.sources).entries) {
+        if (!missing.contains(entry.key)) continue;
+        final wasCited = cited.contains(entry.key);
+        final candidates = matches.putIfAbsent(entry.key, () => []);
+        for (final source in entry.value) {
+          final index = candidates.indexWhere(
+            (candidate) => _sameSource(candidate.source, source),
+          );
+          if (index < 0) {
+            candidates.add((source: source, cited: wasCited));
+          } else if (wasCited && !candidates[index].cited) {
+            candidates[index] = (source: source, cited: true);
+          }
+        }
+      }
+    }
+    return matches;
+  }
+
+  static bool _sameSource(ChatSource left, ChatSource right) =>
+      left.sourceId == right.sourceId &&
+      left.uri == right.uri &&
+      left.name == right.name &&
+      left.bibliographicText == right.bibliographicText &&
+      listEquals(_excerpts(left), _excerpts(right));
+
+  static List<String> _excerpts(ChatSource source) => source.excerpts.isNotEmpty
+      ? source.excerpts
+      : (source.excerpt == null ? const [] : [source.excerpt!]);
+
+  static _CitationBuilder _fromSource(int number, ChatSource source) {
+    final excerpts = _excerpts(source);
+    return _CitationBuilder(number)
+      ..uri = source.uri
+      ..label = _cleanLabel(source.name) ??
+          _titleFromBibliographic(source.bibliographicText)
+      ..bibliographicText =
+          source.bibliographicText ?? _fallbackBibliographic(source)
+      ..excerpts = excerpts
+      ..context = excerpts.firstOrNull;
+  }
+
+  static void _applyLegacyStatusLinks(
+    Map<int, _CitationBuilder> builders,
+    List<ToolStatus> statusHistory,
+    Set<int> markers,
+    Iterable<int> ancestorNumbers,
+  ) {
+    final sourceUris = _sourceUris(statusHistory);
+    final context = _sourceContext(statusHistory);
+    for (var index = 0; index < sourceUris.length; index++) {
+      final number = index + 1;
+      if (ancestorNumbers.contains(number) ||
+          (markers.isNotEmpty && !markers.contains(number))) {
+        continue;
+      }
+      final uri = sourceUris[index];
+      if (builders.values
+          .any((builder) => builder.uri == uri && builder.number != number)) {
         continue;
       }
       final builder =
-          builders.putIfAbsent(citationId, () => _CitationBuilder(citationId));
-      _fillFromSource(builder, source);
+          builders.putIfAbsent(number, () => _CitationBuilder(number));
+      builder.uri ??= uri;
+      builder.context ??= context;
     }
-
-    // Positional fallback for markers that still lack document details.
-    final unresolved = builders.values
-        .where(_needsSourceDetails)
-        .toList()
-      ..sort((a, b) => a.number.compareTo(b.number));
-
-    if (unresolved.isEmpty) return;
-
-    final leftoverSources = List<ChatSource>.from(orderedWithoutId);
-
-    for (final builder in unresolved) {
-      ChatSource? source;
-      if (builder.number >= 1 && builder.number <= sources.length) {
-        final candidate = sources[builder.number - 1];
-        final candidateId = candidate.citationId;
-        if (candidateId == null || candidateId == builder.number) {
-          source = candidate;
-        }
-      }
-      if (source == null && leftoverSources.isNotEmpty) {
-        source = leftoverSources.removeAt(0);
-      }
-      if (source == null) continue;
-      _fillFromSource(builder, source);
-    }
-  }
-
-  static bool _needsSourceDetails(_CitationBuilder builder) {
-    return builder.label == null &&
-        builder.bibliographicText == null &&
-        builder.excerpts.isEmpty;
-  }
-
-  static void _fillFromSource(_CitationBuilder builder, ChatSource source) {
-    builder.uri ??= source.uri;
-    builder.label ??= _cleanLabel(source.name) ??
-        _titleFromBibliographic(source.bibliographicText);
-    builder.bibliographicText ??= source.bibliographicText ??
-        _fallbackBibliographic(source);
-    if (builder.excerpts.isEmpty) {
-      builder.excerpts = source.excerpts.isNotEmpty
-          ? source.excerpts
-          : (source.excerpt == null ? const [] : [source.excerpt!]);
-    }
-    builder.context ??= _excerptContext(source.excerpt);
   }
 
   static String? _titleFromBibliographic(String? bibliographic) {
@@ -272,26 +347,14 @@ class ChatCitationParser {
     return uris;
   }
 
-  static String? _sourceContext(
-    List<ToolStatus> statusHistory,
-    List<ChatSource> sources,
-  ) {
+  static String? _sourceContext(List<ToolStatus> statusHistory) {
     for (final status in statusHistory.reversed) {
       final query = status.query.trim();
       if (query.isNotEmpty) return 'Referenced while researching “$query”.';
       final description = status.description.trim();
       if (description.isNotEmpty) return description;
     }
-    for (final source in sources) {
-      final excerpt = _excerptContext(source.excerpt);
-      if (excerpt != null) return excerpt;
-    }
     return null;
-  }
-
-  static String? _excerptContext(String? excerpt) {
-    final text = excerpt?.trim() ?? '';
-    return text.isEmpty ? null : text;
   }
 
   static Uri? _safeHttpUri(String? value) {
@@ -321,4 +384,10 @@ class _CitationBuilder {
   String? context;
   String? bibliographicText;
   List<String> excerpts = const [];
+
+  bool get hasDetails =>
+      uri != null ||
+      label != null ||
+      bibliographicText?.trim().isNotEmpty == true ||
+      excerpts.isNotEmpty;
 }

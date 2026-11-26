@@ -10,6 +10,7 @@ import 'package:domain/chat/entities/chat_file.dart';
 import 'package:domain/chat/entities/chat_folder.dart';
 import 'package:domain/chat/entities/chat_knowledge.dart';
 import 'package:domain/chat/entities/chat_model.dart';
+import 'package:domain/chat/entities/chat_quota.dart';
 import 'package:domain/chat/entities/chat_stream_event.dart';
 import 'package:domain/chat/entities/chat_tool.dart';
 import 'package:domain/chat/entities/message.dart';
@@ -91,7 +92,9 @@ class FakeChatUseCase extends Fake implements ChatUseCase {
 
   @override
   Future<void> persistMessages(List<Message> messages, Chat chat) async {
-    persistedSnapshots.add(List<Message>.from(messages));
+    persistedSnapshots.add(
+      messages.map((message) => Message.fromJson(message.toJson())).toList(),
+    );
     final error = persistMessagesError;
     if (error != null) throw error;
   }
@@ -196,23 +199,31 @@ void main() {
       expect(viewModel.isLoadingMessages, false);
     });
 
-    test('sendInputMessage blocks when the daily limit is reached', () async {
+    test('old device counters do not block server-authorized chat', () async {
       final today = DateTime.now().toIso8601String().substring(0, 10);
       SharedPreferences.setMockInitialValues({
         'chat_last_reset': today,
         'chat_count': 50,
       });
 
+      chatUseCase.createChatHandler =
+          (_) async => Chat(id: 'quota-upgrade-chat', title: 'Question');
+      chatUseCase.sendMessagesHandler = (
+        messages,
+        chat,
+        id, {
+        List<String> toolIds = const [],
+        ChatModel? model,
+      }) =>
+          Stream.value(const ChatStreamEvent(content: 'Answer'));
+
       await viewModel.sendInputMessage('hello');
 
-      expect(viewModel.messages, isEmpty);
-      expect(viewModel.errorMessage, 'Daily chat limit reached (50/day)');
-      expect(
-        viewModel.activeError?.failure.type,
-        ChatErrorType.limitReached,
-      );
-      expect(chatUseCase.createChatCalls, 0);
-      expect(chatUseCase.sendMessagesCalls, 0);
+      expect(viewModel.messages.last.content, 'Answer');
+      expect(viewModel.activeError, isNull);
+      expect(chatUseCase.createChatCalls, 1);
+      expect(chatUseCase.sendMessagesCalls, 1);
+      expect((await SharedPreferences.getInstance()).getInt('chat_count'), 50);
     });
 
     test('attachment state is bounded and exposed as read-only', () {
@@ -511,6 +522,139 @@ void main() {
       );
     });
 
+    test('prepares branch ancestry without increasing writes on success',
+        () async {
+      final chat = Chat(id: 'branch-chat', title: 'Question');
+      viewModel.selectedChat = chat;
+      chatUseCase.sendMessagesHandler = (
+        messages,
+        chat,
+        id, {
+        List<String> toolIds = const [],
+        ChatModel? model,
+      }) {
+        final saved = chatUseCase.persistedSnapshots.single;
+        expect(saved.last.id, id);
+        expect(saved.last.parentId, messages.last.id);
+        expect(saved.last.content, isEmpty);
+        expect(saved.first.childrenIds, [id]);
+        return Stream.value(const ChatStreamEvent(content: 'Answer'));
+      };
+
+      await viewModel.sendInputMessage('question');
+
+      final snapshots = chatUseCase.persistedSnapshots;
+      expect(snapshots, hasLength(2));
+      expect(snapshots.last.last.id, snapshots.first.last.id);
+      expect(snapshots.last.last.content, 'Answer');
+    });
+
+    test('quota keeps a partial turn and suppresses repeated model calls',
+        () async {
+      final quota = ChatQuotaException(
+        kind: ChatQuotaKind.tokens,
+        resetAt: DateTime.now().add(const Duration(hours: 2)),
+      );
+      viewModel.selectedChat = Chat(id: 'quota-chat', title: 'Question');
+      chatUseCase.sendMessagesHandler = (
+        messages,
+        chat,
+        id, {
+        List<String> toolIds = const [],
+        ChatModel? model,
+      }) async* {
+        yield const ChatStreamEvent(content: 'Partial engineering answer');
+        yield ChatStreamEvent(quotaError: quota);
+      };
+
+      await viewModel.sendInputMessage('question');
+
+      expect(viewModel.messages.last.content, 'Partial engineering answer');
+      expect(viewModel.messages.last.quotaError, same(quota));
+      expect(
+          viewModel.activeError?.failure.technicalCode, 'TOKEN_LIMIT_EXCEEDED');
+      expect(chatUseCase.persistedSnapshots, hasLength(1));
+
+      viewModel.composerTextController.text = 'A follow-up draft';
+      await viewModel.sendComposerMessage();
+      await viewModel.regenerateLastResponse();
+      expect(viewModel.composerTextController.text, 'A follow-up draft');
+      expect(chatUseCase.sendMessagesCalls, 1);
+      expect(chatUseCase.persistedSnapshots, hasLength(1));
+
+      await viewModel.clearChatStateOnLogout();
+      viewModel.selectedChat = Chat(id: 'next-account-chat', title: 'Question');
+      await viewModel.sendInputMessage('another account question');
+      expect(chatUseCase.sendMessagesCalls, 2);
+    });
+
+    test('after quota reset, retry uses the same saved prompt and attachments',
+        () async {
+      final quota = ChatQuotaException(
+        kind: ChatQuotaKind.queries,
+        resetAt: DateTime.now().subtract(const Duration(minutes: 1)),
+      );
+      viewModel.isLoggedIn = true;
+      viewModel.selectedChat = Chat(id: 'retry-chat', title: 'Question');
+      viewModel.toggleKnowledgeCollection(
+        ChatKnowledge(id: 'knowledge-id', name: 'Reference material'),
+      );
+      final requests = <Message>[];
+      chatUseCase.sendMessagesHandler = (
+        messages,
+        chat,
+        id, {
+        List<String> toolIds = const [],
+        ChatModel? model,
+      }) async* {
+        requests.add(messages.single);
+        if (requests.length == 1) {
+          throw quota;
+        }
+        yield const ChatStreamEvent(content: 'Answer');
+      };
+
+      await viewModel.sendInputMessage('question');
+
+      expect(
+        chatUseCase.persistedSnapshots.last.last.quotaError?.kind,
+        ChatQuotaKind.queries,
+      );
+      expect(viewModel.pendingFiles, isEmpty);
+      await viewModel.regenerateLastResponse();
+
+      expect(requests, hasLength(2));
+      expect(requests.last.id, requests.first.id);
+      expect(requests.last.files.single.id, 'knowledge-id');
+      expect(viewModel.messages, hasLength(2));
+      expect(viewModel.messages.last.content, 'Answer');
+      expect(viewModel.messages.last.quotaError, isNull);
+    });
+
+    test('token quota saves the retryable turn when its pre-save failed',
+        () async {
+      viewModel.selectedChat = Chat(id: 'quota-fallback-chat', title: 'Test');
+      chatUseCase.persistMessagesError =
+          StateError('History temporarily unavailable');
+      chatUseCase.sendMessagesHandler = (
+        messages,
+        chat,
+        id, {
+        List<String> toolIds = const [],
+        ChatModel? model,
+      }) async* {
+        chatUseCase.persistMessagesError = null;
+        throw ChatQuotaException(kind: ChatQuotaKind.tokens);
+      };
+
+      await viewModel.sendInputMessage('question');
+
+      expect(chatUseCase.persistedSnapshots, hasLength(2));
+      final saved = chatUseCase.persistedSnapshots.last;
+      expect(saved.last.parentId, saved.first.id);
+      expect(saved.last.quotaError?.kind, ChatQuotaKind.tokens);
+    });
+
     test('stopGenerating keeps and saves the partial answer', () async {
       final chat = Chat(id: 'stop-chat', title: 'Question');
       final responseController = StreamController<ChatStreamEvent>();
@@ -603,7 +747,8 @@ void main() {
 
       viewModel.stopGenerating();
       await cancellationStarted.future;
-      expect(chatUseCase.persistedSnapshots, isEmpty);
+      expect(chatUseCase.persistedSnapshots, hasLength(1));
+      expect(chatUseCase.persistedSnapshots.single.last.content, isEmpty);
       cancellationFinished.complete();
       await sendFuture;
 

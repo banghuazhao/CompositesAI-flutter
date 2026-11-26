@@ -14,11 +14,13 @@ class LaminaStrengthsRow extends StatelessWidget {
     required this.strengths,
     required this.validate,
     this.revision = 0,
+    this.showExactValues = false,
   });
 
   final LaminaStrengths strengths;
   final bool validate;
   final int revision;
+  final bool showExactValues;
 
   @override
   Widget build(BuildContext context) {
@@ -33,6 +35,7 @@ class LaminaStrengthsRow extends StatelessWidget {
         unit: units.stress,
         value: value,
         revision: revision,
+        showExactValue: showExactValues,
         errorText: validate ? validateStrength(value) : null,
         onChanged: onChanged,
       );
@@ -61,9 +64,14 @@ class LaminaStrengthsRow extends StatelessWidget {
 
 /// Force and moment resultants; empty fields count as zero.
 class LaminateLoadsRow extends StatelessWidget {
-  const LaminateLoadsRow({super.key, required this.loads});
+  const LaminateLoadsRow({
+    super.key,
+    required this.loads,
+    this.showExactValues = false,
+  });
 
   final LaminateStress loads;
+  final bool showExactValues;
 
   @override
   Widget build(BuildContext context) {
@@ -79,6 +87,7 @@ class LaminateLoadsRow extends StatelessWidget {
         unit: unit,
         value: value,
         signed: true,
+        showExactValue: showExactValues,
         onChanged: onChanged,
       );
     }

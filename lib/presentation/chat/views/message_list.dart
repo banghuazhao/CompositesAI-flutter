@@ -14,6 +14,7 @@ import 'chat_copy_exchange_button.dart';
 import 'chat_layout.dart';
 import 'chat_message_timestamp.dart';
 import 'chat_progress_indicator.dart';
+import 'chat_quota_notice.dart';
 import 'chat_reading_style.dart';
 import 'chat_use_as_draft_button.dart';
 import 'response_feedback_sheet.dart';
@@ -170,6 +171,7 @@ class _MessageListState extends State<MessageList> {
     _synchronizeAnswers(chatViewModel);
     if (chatViewModel.isDisposed) return const SizedBox.shrink();
     final messages = chatViewModel.messages;
+    final citations = ChatCitationResolver(messages);
 
     return ListView.separated(
       controller: chatViewModel.scrollController,
@@ -191,7 +193,7 @@ class _MessageListState extends State<MessageList> {
           key: ValueKey(message.id),
           child: message.role == 'user'
               ? buildUserMessage(chatViewModel, message)
-              : buildAssistantMessage(chatViewModel, message, index),
+              : buildAssistantMessage(chatViewModel, message, index, citations),
         );
       },
       separatorBuilder: (_, __) => const SizedBox(height: 16),
@@ -620,6 +622,7 @@ class _MessageListState extends State<MessageList> {
     ChatViewModel viewModel,
     Message message,
     int messageIndex,
+    ChatCitationResolver citations,
   ) {
     final isLast =
         viewModel.messages.isNotEmpty && viewModel.messages.last == message;
@@ -636,12 +639,6 @@ class _MessageListState extends State<MessageList> {
       message: message,
       isStreaming: isStreaming,
     );
-    final citations = ChatCitationParser.parse(
-      markdown: message.content,
-      statusHistory: message.statusHistory,
-      sources: message.sources,
-    );
-
     final hasVisibleActivity = isStreaming ||
         message.statusHistory.any(
           (status) =>
@@ -649,7 +646,8 @@ class _MessageListState extends State<MessageList> {
               (status.action == 'response_interrupted' ||
                   status.action == 'response_stopped'),
         );
-    if (message.content.isEmpty && !hasVisibleActivity) {
+    final quota = message.quotaError;
+    if (message.content.isEmpty && !hasVisibleActivity && quota == null) {
       return const SizedBox.shrink();
     }
 
@@ -664,7 +662,15 @@ class _MessageListState extends State<MessageList> {
           crossAxisAlignment: CrossAxisAlignment.start,
           spacing: 4,
           children: [
-            if (hasVisibleActivity) activity,
+            if (quota != null)
+              ChatQuotaNotice(
+                quota: quota,
+                onRetry: isLast && viewModel.canRegenerate
+                    ? viewModel.regenerateLastResponse
+                    : null,
+              )
+            else if (hasVisibleActivity)
+              activity,
             if (canFold)
               buildAnswerToggle(viewModel, message, collapsed: collapsed),
             if (message.content.isNotEmpty)
@@ -682,12 +688,12 @@ class _MessageListState extends State<MessageList> {
                     : AiMarkdownMessage(
                         key: ValueKey((_answerScope(viewModel), message)),
                         markdown: message.content,
-                        citations: citations,
+                        citations: citations.resolve(message),
                       ),
               ),
             if (message.content.isNotEmpty)
               buildMessageTimestamp(viewModel, message),
-            if (!isStreaming)
+            if (!isStreaming && (quota == null || message.content.isNotEmpty))
               Padding(
                 padding: const EdgeInsets.only(top: 2),
                 child: buildAssistantMessageActions(
