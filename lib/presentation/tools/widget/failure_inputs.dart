@@ -67,10 +67,12 @@ class LaminateLoadsRow extends StatelessWidget {
   const LaminateLoadsRow({
     super.key,
     required this.loads,
+    this.revision = 0,
     this.showExactValues = false,
   });
 
   final LaminateStress loads;
+  final int revision;
   final bool showExactValues;
 
   @override
@@ -86,6 +88,7 @@ class LaminateLoadsRow extends StatelessWidget {
         label: label,
         unit: unit,
         value: value,
+        revision: revision,
         signed: true,
         showExactValue: showExactValues,
         onChanged: onChanged,

@@ -102,6 +102,9 @@ class MessageLookup extends MessageLookupByLibrary {
     "Calculator_all_failure_criteria": MessageLookupByLibrary.simpleMessage(
       "所有準則",
     ),
+    "Calculator_analysis_elastic": MessageLookupByLibrary.simpleMessage("彈性"),
+    "Calculator_analysis_thermal": MessageLookupByLibrary.simpleMessage("熱彈性"),
+    "Calculator_analysis_type": MessageLookupByLibrary.simpleMessage("分析類型"),
     "Calculator_apply_material": MessageLookupByLibrary.simpleMessage("套用材料"),
     "Calculator_built_in_materials": MessageLookupByLibrary.simpleMessage(
       "內置材料",
@@ -133,6 +136,8 @@ class MessageLookup extends MessageLookupByLibrary {
     "Calculator_duplicate_failure_run": MessageLookupByLibrary.simpleMessage(
       "複製分析",
     ),
+    "Calculator_effective_in_plane_moduli":
+        MessageLookupByLibrary.simpleMessage("面內有效模量"),
     "Calculator_expanded_angles": m4,
     "Calculator_explain_keep_files": MessageLookupByLibrary.simpleMessage(
       "保留附件",
@@ -185,7 +190,16 @@ class MessageLookup extends MessageLookupByLibrary {
       "請輸入有限數值",
     ),
     "Calculator_focused_surface": m8,
+    "Calculator_group_lamina": MessageLookupByLibrary.simpleMessage("單層板"),
+    "Calculator_group_laminate": MessageLookupByLibrary.simpleMessage("層合板"),
+    "Calculator_group_micromechanics": MessageLookupByLibrary.simpleMessage(
+      "細觀力學",
+    ),
+    "Calculator_laminate_failure": MessageLookupByLibrary.simpleMessage(
+      "層合板失效分析",
+    ),
     "Calculator_library": MessageLookupByLibrary.simpleMessage("材料庫"),
+    "Calculator_load_example": MessageLookupByLibrary.simpleMessage("載入範例"),
     "Calculator_material_alphabetical_order":
         MessageLookupByLibrary.simpleMessage("名稱（A–Z）"),
     "Calculator_material_delete_failed": MessageLookupByLibrary.simpleMessage(
@@ -254,6 +268,14 @@ class MessageLookup extends MessageLookupByLibrary {
     "Calculator_no_saved_failure_runs": MessageLookupByLibrary.simpleMessage(
       "進行一次失效分析並儲存結果，即可開始收集分析記錄。",
     ),
+    "Calculator_no_saved_setups": MessageLookupByLibrary.simpleMessage(
+      "儲存計算器設定後，可在此處重新開啟。",
+    ),
+    "Calculator_plate_bending_stiffness": MessageLookupByLibrary.simpleMessage(
+      "彎曲剛度",
+    ),
+    "Calculator_plate_extension_stiffness":
+        MessageLookupByLibrary.simpleMessage("拉伸剛度"),
     "Calculator_ply_count": m14,
     "Calculator_poisson_range": MessageLookupByLibrary.simpleMessage(
       "必須介於 -1 和 0.5 之間",
@@ -262,11 +284,19 @@ class MessageLookup extends MessageLookupByLibrary {
     "Calculator_positive_thickness": MessageLookupByLibrary.simpleMessage(
       "厚度必須大於零",
     ),
+    "Calculator_replace_inputs_message": MessageLookupByLibrary.simpleMessage(
+      "載入範例會取代此計算器中的輸入。",
+    ),
+    "Calculator_replace_inputs_title": MessageLookupByLibrary.simpleMessage(
+      "取代目前的輸入？",
+    ),
     "Calculator_replace_material": MessageLookupByLibrary.simpleMessage("取代"),
     "Calculator_replace_material_message": m15,
     "Calculator_replace_material_title": MessageLookupByLibrary.simpleMessage(
       "取代已儲存的材料？",
     ),
+    "Calculator_result_details": MessageLookupByLibrary.simpleMessage("詳細結果"),
+    "Calculator_result_summary": MessageLookupByLibrary.simpleMessage("結果摘要"),
     "Calculator_results_copied": MessageLookupByLibrary.simpleMessage(
       "結果已複製到剪貼簿",
     ),
@@ -278,19 +308,37 @@ class MessageLookup extends MessageLookupByLibrary {
     "Calculator_save_material_title": MessageLookupByLibrary.simpleMessage(
       "儲存材料",
     ),
+    "Calculator_save_setup": MessageLookupByLibrary.simpleMessage("儲存設定"),
     "Calculator_saved_failure_runs": MessageLookupByLibrary.simpleMessage(
       "已儲存的分析",
     ),
+    "Calculator_saved_setups": MessageLookupByLibrary.simpleMessage("已儲存的設定"),
     "Calculator_search_materials": MessageLookupByLibrary.simpleMessage("搜尋材料"),
     "Calculator_select_failure_run": m16,
     "Calculator_select_two_failure_runs": MessageLookupByLibrary.simpleMessage(
       "選擇兩次分析進行比較",
+    ),
+    "Calculator_setup_name": MessageLookupByLibrary.simpleMessage("設定名稱"),
+    "Calculator_setup_name_required": MessageLookupByLibrary.simpleMessage(
+      "請輸入此設定的名稱。",
+    ),
+    "Calculator_setup_save_failed": MessageLookupByLibrary.simpleMessage(
+      "無法儲存此設定，請重試。",
+    ),
+    "Calculator_setup_saved": MessageLookupByLibrary.simpleMessage(
+      "設定已儲存至此裝置。",
+    ),
+    "Calculator_setups_load_failed": MessageLookupByLibrary.simpleMessage(
+      "無法載入已儲存的設定。",
     ),
     "Calculator_share_csv": MessageLookupByLibrary.simpleMessage("分享 CSV 檔案"),
     "Calculator_share_pdf": MessageLookupByLibrary.simpleMessage("分享 PDF 檔案"),
     "Calculator_si_name": MessageLookupByLibrary.simpleMessage("國際單位制（SI）"),
     "Calculator_some_failure_runs_unreadable":
         MessageLookupByLibrary.simpleMessage("部分已儲存的分析無法開啟。"),
+    "Calculator_some_setups_unreadable": MessageLookupByLibrary.simpleMessage(
+      "部分已儲存的設定無法開啟。",
+    ),
     "Calculator_surface_bottom": MessageLookupByLibrary.simpleMessage("底面"),
     "Calculator_surface_top": MessageLookupByLibrary.simpleMessage("頂面"),
     "Calculator_thickness": MessageLookupByLibrary.simpleMessage("厚度"),

@@ -18,6 +18,7 @@ import 'package:swiftcomp/presentation/tools/page/laminate_plate_properties_page
 import 'package:swiftcomp/presentation/tools/page/laminate_plate_properties_result_page.dart';
 import 'package:swiftcomp/presentation/tools/page/laminate_stress_strain_page.dart';
 import 'package:swiftcomp/presentation/tools/page/laminate_stress_strain_result_page.dart';
+import 'package:swiftcomp/presentation/tools/widget/laminate_result_summary.dart';
 import 'package:swiftcomp/util/NumberPrecisionHelper.dart';
 import 'package:swiftcomp/util/others.dart';
 
@@ -118,6 +119,86 @@ void main() {
       expect(tester.takeException(), isNull);
     });
   }
+
+  for (final symmetric in [true, false]) {
+    testWidgets(
+      'plate summary uses valid stiffness measures for symmetry $symmetric',
+      (tester) async {
+        await _prepare(tester, const LaminatePlatePropertiesPage());
+        await _enter(
+          tester,
+          '[xx/xx/xx/xx]msn',
+          symmetric ? '[0/90]s' : '[0/90]',
+        );
+        await _enter(tester, 'Thickness (mm)', '0.125');
+        await _tap(tester, find.text('Calculate'));
+
+        final result = tester.widget<LaminatePlatePropertiesResultPage>(
+          find.byType(LaminatePlatePropertiesResultPage),
+        );
+        final summary = tester.widget<LaminateResultSummary>(
+          find.byType(LaminateResultSummary),
+        );
+        final inPlane = result.output.inPlaneProperties;
+        expect(
+          summary.metrics
+              .map((metric) => (metric.symbol, metric.value, metric.unit)),
+          symmetric
+              ? [
+                  ('E1', inPlane.E1, 'GPa'),
+                  ('E2', inPlane.E2, 'GPa'),
+                  ('G12', inPlane.G12, 'GPa')
+                ]
+              : [
+                  ('A11', result.output.A[0][0], 'N/mm'),
+                  ('D11', result.output.D[0][0], 'N·mm')
+                ],
+        );
+        expect(
+          find.text('Total thickness: ${symmetric ? '0.5' : '0.25'} mm'),
+          findsOneWidget,
+        );
+        for (final title in [
+          'A Matrix (N/mm)',
+          'B Matrix (N)',
+          'D Matrix (N·mm)'
+        ]) {
+          final matrix = find.text(title);
+          expect(matrix, findsOneWidget);
+          expect(tester.getTopLeft(find.byType(LaminateResultSummary)).dy,
+              lessThan(tester.getTopLeft(matrix).dy));
+        }
+        expect(tester.takeException(), isNull);
+      },
+    );
+  }
+
+  testWidgets('3D result leads with engineering moduli and US thickness',
+      (tester) async {
+    final settings = UnitSettings();
+    addTearDown(settings.dispose);
+    await settings.setSystem(UnitSystem.us);
+    await _prepare(tester, const Laminate3DPropertiesPage());
+    await _enter(tester, 'Thickness (in)', '0.005');
+    await _tap(tester, find.text('Calculate'));
+
+    final result = tester.widget<Laminate3DPropertiesResultPage>(
+      find.byType(Laminate3DPropertiesResultPage),
+    );
+    final summary = tester.widget<LaminateResultSummary>(
+      find.byType(LaminateResultSummary),
+    );
+    expect(
+      summary.metrics.map((metric) => (metric.value, metric.unit)),
+      [
+        for (final key in ['E1', 'E2', 'E3'])
+          (result.output.engineeringConstants[key], 'Msi'),
+      ],
+    );
+    expect(find.text('Total thickness: 0.02 in'), findsOneWidget);
+    expect(find.text('Effective 3D Stiffness Matrix (Msi)'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
 
   test('stress chart validation rejects overflow from otherwise finite values',
       () {

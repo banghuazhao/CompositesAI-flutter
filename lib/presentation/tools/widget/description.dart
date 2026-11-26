@@ -2,30 +2,29 @@ import 'package:flutter/material.dart';
 import 'package:swiftcomp/generated/l10n.dart';
 
 class DescriptionItem extends StatelessWidget {
-  final Widget content;
+  const DescriptionItem({super.key, required this.content});
 
-  const DescriptionItem({Key? key, required this.content}) : super(key: key);
+  final Widget content;
 
   @override
   Widget build(BuildContext context) {
+    final theme = Theme.of(context);
     return Card(
-        shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(12.0),
+      clipBehavior: Clip.antiAlias,
+      child: ExpansionTile(
+        leading: const Icon(Icons.menu_book_outlined, size: 20),
+        title: Text(
+          S.of(context).Description,
+          style: theme.textTheme.titleMedium,
         ),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            ListTile(
-              title: Text(
-                S.of(context).Description,
-                style: Theme.of(context).textTheme.titleMedium,
-              ),
-            ),
-            Padding(
-              padding: const EdgeInsets.fromLTRB(16, 0, 16, 20),
-              child: content,
-            )
-          ],
-        ));
+        tilePadding: const EdgeInsets.symmetric(horizontal: 14),
+        childrenPadding: const EdgeInsets.fromLTRB(14, 0, 14, 16),
+        expandedAlignment: Alignment.centerLeft,
+        expandedCrossAxisAlignment: CrossAxisAlignment.start,
+        shape: const Border(),
+        collapsedShape: const Border(),
+        children: [content],
+      ),
+    );
   }
 }

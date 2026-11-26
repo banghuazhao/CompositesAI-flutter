@@ -12,14 +12,15 @@ class IsotropicThermalConstantsRow extends StatelessWidget {
   final String title;
   final bool validate;
   final int revision;
+  final bool showExactValues;
 
   const IsotropicThermalConstantsRow(
-      {Key? key,
+      {super.key,
       required this.material,
       this.title = "CTEs",
       required this.validate,
-      this.revision = 0})
-      : super(key: key);
+      this.revision = 0,
+      this.showExactValues = false});
 
   @override
   Widget build(BuildContext context) {
@@ -34,6 +35,7 @@ class IsotropicThermalConstantsRow extends StatelessWidget {
             unit: units.cte,
             value: material.alpha,
             revision: revision,
+            showExactValue: showExactValues,
             signed: true,
             errorText: validate ? validateCTEs(material.alpha) : null,
             onChanged: (value) => material.alpha = value,

@@ -4,6 +4,7 @@ import 'package:domain/chat/entities/chat.dart';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import 'package:swiftcomp/generated/l10n.dart';
+import 'package:swiftcomp/util/app_theme.dart';
 
 import '../viewModels/chat_view_model.dart';
 import 'chat_draft_badge.dart';
@@ -268,19 +269,17 @@ class _ChatListTile extends StatelessWidget {
 
     return ListTile(
       selected: isSelected,
-      selectedTileColor: scheme.primaryContainer.withValues(alpha: 0.45),
-      contentPadding: const EdgeInsets.only(left: 16, right: 4),
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
-      leading: isPinned
-          ? Icon(
-              Icons.push_pin_rounded,
-              size: 16,
-              color: isSelected
-                  ? scheme.onPrimaryContainer
-                  : scheme.onSurfaceVariant,
-            )
-          : null,
-      horizontalTitleGap: isPinned ? 8 : null,
+      selectedTileColor: scheme.primaryContainer,
+      selectedColor: scheme.onPrimaryContainer,
+      contentPadding: const EdgeInsetsDirectional.only(start: 12, end: 4),
+      shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(AppRadii.sm)),
+      leading: Icon(
+        isPinned ? Icons.push_pin_outlined : Icons.chat_bubble_outline_rounded,
+        size: 17,
+        color: isSelected ? scheme.onPrimaryContainer : scheme.onSurfaceVariant,
+      ),
+      horizontalTitleGap: AppSpacing.xs,
       title: Column(
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -301,7 +300,7 @@ class _ChatListTile extends StatelessWidget {
       trailing: PopupMenuButton<String>(
         tooltip: S.maybeOf(context)?.Chat_chat_options ?? 'Chat options',
         padding: EdgeInsets.zero,
-        icon: Icon(Icons.more_vert_rounded, color: scheme.onSurfaceVariant),
+        icon: Icon(Icons.more_horiz_rounded, color: scheme.onSurfaceVariant),
         onSelected: onAction,
         itemBuilder: (context) => [
           PopupMenuItem(
@@ -390,7 +389,8 @@ Widget _chatSection({
     data: Theme.of(context).copyWith(dividerColor: Colors.transparent),
     child: ExpansionTile(
       tilePadding: const EdgeInsets.symmetric(horizontal: 16),
-      childrenPadding: const EdgeInsets.symmetric(horizontal: 8),
+      childrenPadding: const EdgeInsets.symmetric(horizontal: AppSpacing.sm),
+      dense: true,
       collapsedIconColor: scheme.onSurfaceVariant,
       iconColor: scheme.onSurfaceVariant,
       title: Text(
@@ -829,15 +829,10 @@ class _ChatFilterBar extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final folders = viewModel.chatFolders;
-    final showBar = folders.isNotEmpty ||
-        viewModel.hasActiveChatFilter ||
-        viewModel.showingArchivedChats;
-    if (!showBar) {
-      return const SizedBox(height: 4);
-    }
+    final chipHeight = MediaQuery.textScalerOf(context).scale(14) + 24;
 
     return SizedBox(
-      height: 44,
+      height: chipHeight.clamp(48.0, double.infinity),
       child: ListView(
         scrollDirection: Axis.horizontal,
         padding: const EdgeInsets.fromLTRB(12, 4, 12, 4),
@@ -906,10 +901,12 @@ class _ChatDrawerHeader extends StatelessWidget {
     final topInset = MediaQuery.paddingOf(context).top;
     final scheme = Theme.of(context).colorScheme;
 
-    return Material(
-      color: scheme.surfaceContainerHighest,
+    return DecoratedBox(
+      decoration: BoxDecoration(
+        border: Border(bottom: BorderSide(color: scheme.outlineVariant)),
+      ),
       child: Padding(
-        padding: EdgeInsets.fromLTRB(16, topInset + 10, 8, 10),
+        padding: EdgeInsets.fromLTRB(16, topInset + 8, 12, 8),
         child: Row(
           children: [
             Expanded(
@@ -925,11 +922,11 @@ class _ChatDrawerHeader extends StatelessWidget {
             IconButton.filledTonal(
               tooltip: S.maybeOf(context)?.Chat_new_chat ?? 'New chat',
               onPressed: onNewChat,
-              icon: const Icon(Icons.add_rounded, size: 20),
+              icon: const Icon(Icons.edit_square, size: 20),
               style: IconButton.styleFrom(
-                minimumSize: const Size.square(36),
-                padding: EdgeInsets.zero,
-                tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                minimumSize: const Size.square(48),
+                shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(AppRadii.md)),
               ),
             ),
           ],

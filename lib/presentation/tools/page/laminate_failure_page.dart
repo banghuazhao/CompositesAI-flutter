@@ -1,9 +1,10 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import 'package:swiftcomp/generated/l10n.dart';
-import 'package:swiftcomp/presentation/tools/widget/legacy_staggered_grid.dart';
 
+import '../widget/calculator_form.dart';
 import '../model/calc_report.dart';
+import '../model/calculator_examples.dart';
 import '../model/calculator_result_validation.dart';
 import '../model/failure_criteria.dart';
 import '../model/laminate_failure_run.dart';
@@ -58,7 +59,7 @@ class _LaminateFailurePageState extends State<LaminateFailurePage>
   final TransverselyIsotropicMaterial material =
       TransverselyIsotropicMaterial();
   final LaminaStrengths strengths = LaminaStrengths();
-  final LayupSequence layupSequence = LayupSequence();
+  LayupSequence layupSequence = LayupSequence();
   final LayerThickness layerThickness = LayerThickness();
   final LaminateStress loads = LaminateStress();
   bool validate = false;
@@ -104,6 +105,43 @@ class _LaminateFailurePageState extends State<LaminateFailurePage>
     super.dispose();
   }
 
+  bool _hasEditedInputs() =>
+      layupSequence.stringValue.isNotEmpty ||
+      [
+        material.e1,
+        material.e2,
+        material.g12,
+        material.nu12,
+        strengths.xt,
+        strengths.xc,
+        strengths.yt,
+        strengths.yc,
+        strengths.s12,
+        layerThickness.value,
+        loads.N11,
+        loads.N22,
+        loads.N12,
+        loads.M11,
+        loads.M22,
+        loads.M12,
+      ].any((value) => value != null);
+
+  void _loadExample() {
+    setState(() {
+      applyMaterialValues(exampleLamina);
+      layupSequence = LayupSequence()..value = exampleLaminateLayup;
+      layerThickness.value = units.lengthFromMm(examplePlyThicknessMm);
+      loads
+        ..N11 = units.forceResultantFromNPerMm(75)
+        ..N22 = null
+        ..N12 = null
+        ..M11 = null
+        ..M22 = null
+        ..M12 = null;
+      validate = false;
+    });
+  }
+
   @override
   Widget build(BuildContext context) {
     final strings = S.of(context);
@@ -136,57 +174,32 @@ class _LaminateFailurePageState extends State<LaminateFailurePage>
           validate: validate,
           layerThickness: layerThickness),
       LayerThicknessPage(layerThickness: layerThickness, validate: validate),
-      LaminateLoadsRow(loads: loads, showExactValues: run != null),
+      LaminateLoadsRow(
+          loads: loads, revision: inputRevision, showExactValues: run != null),
       DescriptionItem(content: laminateFailureDescription(context)),
     ];
 
-    return Scaffold(
-      appBar: AppBar(
-        leading: IconButton(
-          icon: const Icon(Icons.arrow_back_ios_outlined),
-          onPressed: () => Navigator.of(context).pop(),
-        ),
-        title: Text(
-          run == null
-              ? laminateFailureTitle
-              : widget._duplicate
-                  ? strings.Calculator_failure_run_copy_name(run.name)
-                  : run.name,
-          maxLines: 1,
-          overflow: TextOverflow.ellipsis,
-        ),
-        actions: [
-          if (run == null)
-            IconButton(
-              tooltip: strings.Calculator_saved_failure_runs,
-              icon: const Icon(Icons.bookmarks_outlined),
-              onPressed: _openSavedRuns,
-            ),
-        ],
-      ),
-      floatingActionButton: FloatingActionButton.extended(
-        onPressed: () {
-          setState(() => validate = true);
-          _calculate();
-        },
-        label: Text(strings.Calculate),
-      ),
-      body: GestureDetector(
-        behavior: HitTestBehavior.opaque,
-        onPanDown: (_) => FocusScope.of(context).requestFocus(FocusNode()),
-        child: SafeArea(
-          child: StaggeredGridView.countBuilder(
-            padding: const EdgeInsets.fromLTRB(20, 20, 20, 100),
-            crossAxisCount: 8,
-            itemCount: items.length,
-            staggeredTileBuilder: (int index) => StaggeredTile.fit(
-                MediaQuery.of(context).size.width > 600 ? 4 : 8),
-            mainAxisSpacing: 12,
-            crossAxisSpacing: 12,
-            itemBuilder: (BuildContext context, int index) => items[index],
+    return CalculatorForm(
+      title: run == null
+          ? strings.Calculator_laminate_failure
+          : widget._duplicate
+              ? strings.Calculator_failure_run_copy_name(run.name)
+              : run.name,
+      sections: items,
+      onLoadExample: _loadExample,
+      hasEditedInputs: _hasEditedInputs,
+      actions: [
+        if (run == null)
+          IconButton(
+            tooltip: strings.Calculator_saved_failure_runs,
+            icon: const Icon(Icons.bookmarks_outlined),
+            onPressed: _openSavedRuns,
           ),
-        ),
-      ),
+      ],
+      onCalculate: () {
+        setState(() => validate = true);
+        _calculate();
+      },
     );
   }
 

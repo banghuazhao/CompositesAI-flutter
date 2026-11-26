@@ -14,18 +14,19 @@ class IsotropicMaterialRow extends StatelessWidget {
   final IsotropicMaterial material;
   final bool validate;
   final int revision;
+  final bool showExactValues;
   final ValueChanged<LibraryMaterial>? onMaterialSelected;
   final MaterialFromInputs? saveCurrent;
 
   const IsotropicMaterialRow(
-      {Key? key,
+      {super.key,
       required this.title,
       required this.material,
       required this.validate,
       this.revision = 0,
+      this.showExactValues = false,
       this.onMaterialSelected,
-      this.saveCurrent})
-      : super(key: key);
+      this.saveCurrent});
 
   @override
   Widget build(BuildContext context) {
@@ -48,6 +49,7 @@ class IsotropicMaterialRow extends StatelessWidget {
             unit: units.modulus,
             value: material.e,
             revision: revision,
+            showExactValue: showExactValues,
             errorText: validate ? validateModulusIn(material.e, units) : null,
             onChanged: (value) => material.e = value,
           ),
@@ -55,6 +57,7 @@ class IsotropicMaterialRow extends StatelessWidget {
             label: 'ν',
             value: material.nu,
             revision: revision,
+            showExactValue: showExactValues,
             signed: true,
             errorText:
                 validate ? validateIsotropicPoissonRatio(material.nu) : null,

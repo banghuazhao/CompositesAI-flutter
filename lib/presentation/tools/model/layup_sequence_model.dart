@@ -11,6 +11,19 @@ class LayupSequence {
 
   bool get exceedsLayerLimit => _exceedsLayerLimit;
 
+  bool get isSymmetric {
+    final angles = layups;
+    if (angles == null || angles.isEmpty) return false;
+    for (var index = 0; index < angles.length ~/ 2; index++) {
+      // Unidirectional plies have the same properties after a 180° rotation.
+      final first = angles[index] % 180;
+      final second = angles[angles.length - 1 - index] % 180;
+      final difference = (first - second).abs();
+      if (difference > 1e-9 && 180 - difference > 1e-9) return false;
+    }
+    return true;
+  }
+
   /// Parses `[xx/xx]msn`: repeat m times, mirror if s is present, then repeat n
   /// times. Unbracketed angle lists are also accepted.
   set value(String value) {

@@ -450,10 +450,10 @@ class S {
     );
   }
 
-  /// `Laminar Stress/Strain`
+  /// `Laminate Stress/Strain`
   String get Laminar_stressstrain {
     return Intl.message(
-      'Laminar Stress/Strain',
+      'Laminate Stress/Strain',
       name: 'Laminar_stressstrain',
       desc: '',
       args: [],
@@ -805,6 +805,246 @@ class S {
     return Intl.message(
       'Could not export these results.',
       name: 'Calculator_export_failed',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Elastic`
+  String get Calculator_analysis_elastic {
+    return Intl.message(
+      'Elastic',
+      name: 'Calculator_analysis_elastic',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Thermal elastic`
+  String get Calculator_analysis_thermal {
+    return Intl.message(
+      'Thermal elastic',
+      name: 'Calculator_analysis_thermal',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Analysis type`
+  String get Calculator_analysis_type {
+    return Intl.message(
+      'Analysis type',
+      name: 'Calculator_analysis_type',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Lamina`
+  String get Calculator_group_lamina {
+    return Intl.message(
+      'Lamina',
+      name: 'Calculator_group_lamina',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Laminate`
+  String get Calculator_group_laminate {
+    return Intl.message(
+      'Laminate',
+      name: 'Calculator_group_laminate',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Micromechanics`
+  String get Calculator_group_micromechanics {
+    return Intl.message(
+      'Micromechanics',
+      name: 'Calculator_group_micromechanics',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Laminate Failure Analysis`
+  String get Calculator_laminate_failure {
+    return Intl.message(
+      'Laminate Failure Analysis',
+      name: 'Calculator_laminate_failure',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Load example`
+  String get Calculator_load_example {
+    return Intl.message(
+      'Load example',
+      name: 'Calculator_load_example',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Replace current inputs?`
+  String get Calculator_replace_inputs_title {
+    return Intl.message(
+      'Replace current inputs?',
+      name: 'Calculator_replace_inputs_title',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Loading an example replaces the inputs in this calculator.`
+  String get Calculator_replace_inputs_message {
+    return Intl.message(
+      'Loading an example replaces the inputs in this calculator.',
+      name: 'Calculator_replace_inputs_message',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Save setup`
+  String get Calculator_save_setup {
+    return Intl.message(
+      'Save setup',
+      name: 'Calculator_save_setup',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Saved setups`
+  String get Calculator_saved_setups {
+    return Intl.message(
+      'Saved setups',
+      name: 'Calculator_saved_setups',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Setup name`
+  String get Calculator_setup_name {
+    return Intl.message(
+      'Setup name',
+      name: 'Calculator_setup_name',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Enter a name for this setup.`
+  String get Calculator_setup_name_required {
+    return Intl.message(
+      'Enter a name for this setup.',
+      name: 'Calculator_setup_name_required',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Setup saved on this device.`
+  String get Calculator_setup_saved {
+    return Intl.message(
+      'Setup saved on this device.',
+      name: 'Calculator_setup_saved',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Could not save this setup. Try again.`
+  String get Calculator_setup_save_failed {
+    return Intl.message(
+      'Could not save this setup. Try again.',
+      name: 'Calculator_setup_save_failed',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Save a calculator setup to reopen it here.`
+  String get Calculator_no_saved_setups {
+    return Intl.message(
+      'Save a calculator setup to reopen it here.',
+      name: 'Calculator_no_saved_setups',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Could not load saved setups.`
+  String get Calculator_setups_load_failed {
+    return Intl.message(
+      'Could not load saved setups.',
+      name: 'Calculator_setups_load_failed',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Some saved setups could not be opened.`
+  String get Calculator_some_setups_unreadable {
+    return Intl.message(
+      'Some saved setups could not be opened.',
+      name: 'Calculator_some_setups_unreadable',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Result summary`
+  String get Calculator_result_summary {
+    return Intl.message(
+      'Result summary',
+      name: 'Calculator_result_summary',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Detailed results`
+  String get Calculator_result_details {
+    return Intl.message(
+      'Detailed results',
+      name: 'Calculator_result_details',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Extensional stiffness`
+  String get Calculator_plate_extension_stiffness {
+    return Intl.message(
+      'Extensional stiffness',
+      name: 'Calculator_plate_extension_stiffness',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Bending stiffness`
+  String get Calculator_plate_bending_stiffness {
+    return Intl.message(
+      'Bending stiffness',
+      name: 'Calculator_plate_bending_stiffness',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Effective in-plane moduli`
+  String get Calculator_effective_in_plane_moduli {
+    return Intl.message(
+      'Effective in-plane moduli',
+      name: 'Calculator_effective_in_plane_moduli',
       desc: '',
       args: [],
     );

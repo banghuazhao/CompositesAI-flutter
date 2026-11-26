@@ -3,7 +3,6 @@ import 'package:flutter/material.dart';
 import 'package:swiftcomp/presentation/tools/model/calc_report.dart';
 import 'package:swiftcomp/presentation/tools/model/unit_system.dart';
 import 'package:swiftcomp/presentation/tools/widget/lamina_inputs_mixin.dart';
-import 'package:swiftcomp/presentation/tools/widget/legacy_staggered_grid.dart';
 import 'package:swiftcomp/generated/l10n.dart';
 import 'package:swiftcomp/presentation/tools/model/layer_thickness.dart';
 import 'package:swiftcomp/presentation/tools/model/layup_sequence_model.dart';
@@ -16,12 +15,18 @@ import 'package:swiftcomp/presentation/tools/widget/lamina_constants_row.dart';
 import 'package:swiftcomp/presentation/tools/widget/layer_thickness_row.dart';
 import 'package:swiftcomp/presentation/tools/widget/layup_sequence_row.dart';
 
+import '../widget/calculator_form.dart';
 import '../../tools/model/thermal_model.dart';
+import '../model/calculator_examples.dart';
+import '../model/calculator_input_snapshot.dart';
 import '../model/calculator_result_validation.dart';
+import '../model/calculator_setup.dart';
 import '../widget/transversely_thermal_constants_row.dart';
 
 class LaminatePlatePropertiesPage extends StatefulWidget {
-  const LaminatePlatePropertiesPage({Key? key}) : super(key: key);
+  const LaminatePlatePropertiesPage({super.key, this.initialSetup});
+
+  final CalculatorSetup? initialSetup;
 
   @override
   _LaminatePlatePropertiesPageState createState() =>
@@ -47,6 +52,35 @@ class _LaminatePlatePropertiesPageState
   TransverselyIsotropicCTE? get laminaCte => transverselyIsotropicCTE;
 
   @override
+  void initState() {
+    super.initState();
+    final inputs = widget.initialSetup?.inputs;
+    if (inputs == null) return;
+    analysisType = inputs.inputAnalysisType;
+    transverselyIsotropicMaterial.restoreLaminaInputs(inputs);
+    transverselyIsotropicCTE.restoreCteInputs(inputs);
+    layupSequence.value = inputs.inputText('layup');
+    layerThickness.value = inputs.inputNumber('plyThickness');
+  }
+
+  Map<String, Object?> _captureInputs() => {
+        'analysisType': analysisType.toJson(),
+        ...transverselyIsotropicMaterial.captureLaminaInputs(),
+        ...transverselyIsotropicCTE.captureCteInputs(),
+        'layup': layupSequence.stringValue,
+        'plyThickness': finiteInput(layerThickness.value),
+      };
+
+  void _loadExample() {
+    setState(() {
+      applyMaterialValues(exampleLamina);
+      layupSequence = LayupSequence()..value = exampleLaminateLayup;
+      layerThickness.value = units.lengthFromMm(examplePlyThicknessMm);
+      validate = false;
+    });
+  }
+
+  @override
   void dispose() {
     layerThickness.dispose();
     super.dispose();
@@ -54,41 +88,21 @@ class _LaminatePlatePropertiesPageState
 
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
-        appBar: AppBar(
-          leading: IconButton(
-            icon: const Icon(Icons.arrow_back_ios_outlined),
-            onPressed: () => Navigator.of(context).pop(),
-          ),
-          title: Text(S.of(context).Laminate_plate_properties),
-        ),
-        floatingActionButton: FloatingActionButton.extended(
-          onPressed: () {
-            setState(() {
-              validate = true;
-            });
-            _calculate();
-          },
-          label: Text(S.of(context).Calculate),
-        ),
-        body: GestureDetector(
-          behavior: HitTestBehavior.opaque,
-          onPanDown: (_) {
-            FocusScope.of(context).requestFocus(FocusNode());
-          },
-          child: SafeArea(
-              child: StaggeredGridView.countBuilder(
-                  padding: const EdgeInsets.fromLTRB(20, 20, 20, 100),
-                  crossAxisCount: 8,
-                  itemCount: itemList.length,
-                  staggeredTileBuilder: (int index) => StaggeredTile.fit(
-                      MediaQuery.of(context).size.width > 600 ? 4 : 8),
-                  mainAxisSpacing: 12,
-                  crossAxisSpacing: 12,
-                  itemBuilder: (BuildContext context, int index) {
-                    return itemList[index];
-                  })),
-        ));
+    return CalculatorForm(
+      title: S.of(context).Laminate_plate_properties,
+      sections: itemList,
+      calculator: CalculatorKind.laminatePlateProperties,
+      unitSystem: units.system,
+      onLoadExample: _loadExample,
+      confirmLoadExample: widget.initialSetup != null,
+      captureInputs: _captureInputs,
+      buildSavedEditor: (setup) =>
+          LaminatePlatePropertiesPage(initialSetup: setup),
+      onCalculate: () {
+        setState(() => validate = true);
+        _calculate();
+      },
+    );
   }
 
   List<Widget> get itemList {
@@ -106,6 +120,7 @@ class _LaminatePlatePropertiesPageState
         validate: validate,
         isPlaneStress: true,
         revision: inputRevision,
+        showExactValues: widget.initialSetup != null,
         onMaterialSelected: applyLibraryMaterial,
         saveCurrent: saveCurrentMaterial,
       ),
@@ -114,6 +129,7 @@ class _LaminatePlatePropertiesPageState
           material: transverselyIsotropicCTE,
           validate: validate,
           revision: inputRevision,
+          showExactValues: widget.initialSetup != null,
         ),
       LayupSequenceRow(
           layupSequence: layupSequence,
@@ -176,19 +192,19 @@ class _LaminatePlatePropertiesPageState
         ..G12 /= toStress;
     }
 
-    Navigator.push(
-        context,
-        MaterialPageRoute(
-            builder: (context) => LaminatePlatePropertiesResultPage(
-                  output: output,
-                  inputs: [
-                    ReportInputs.lamina(transverselyIsotropicMaterial, units),
-                    if (analysisType == AnalysisType.thermalElastic)
-                      ReportInputs.cte(transverselyIsotropicCTE, units),
-                    ReportInputs.layup(
-                        layupSequence.stringValue, layerThickness.value, units),
-                  ],
-                )));
+    final resultPage = LaminatePlatePropertiesResultPage(
+      output: output,
+      totalThickness: layupSequence.layups!.length * layerThickness.value!,
+      isSymmetric: layupSequence.isSymmetric,
+      inputs: [
+        ReportInputs.lamina(transverselyIsotropicMaterial, units),
+        if (analysisType == AnalysisType.thermalElastic)
+          ReportInputs.cte(transverselyIsotropicCTE, units),
+        ReportInputs.layup(
+            layupSequence.stringValue, layerThickness.value, units),
+      ],
+    );
+    pushCalculatorResult(context, (_) => resultPage);
   }
 
   void _showCalculationError() {

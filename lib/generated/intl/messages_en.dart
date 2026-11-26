@@ -113,6 +113,15 @@ class MessageLookup extends MessageLookupByLibrary {
     "Calculator_all_failure_criteria": MessageLookupByLibrary.simpleMessage(
       "All criteria",
     ),
+    "Calculator_analysis_elastic": MessageLookupByLibrary.simpleMessage(
+      "Elastic",
+    ),
+    "Calculator_analysis_thermal": MessageLookupByLibrary.simpleMessage(
+      "Thermal elastic",
+    ),
+    "Calculator_analysis_type": MessageLookupByLibrary.simpleMessage(
+      "Analysis type",
+    ),
     "Calculator_apply_material": MessageLookupByLibrary.simpleMessage(
       "Apply material",
     ),
@@ -150,6 +159,8 @@ class MessageLookup extends MessageLookupByLibrary {
     "Calculator_duplicate_failure_run": MessageLookupByLibrary.simpleMessage(
       "Duplicate run",
     ),
+    "Calculator_effective_in_plane_moduli":
+        MessageLookupByLibrary.simpleMessage("Effective in-plane moduli"),
     "Calculator_expanded_angles": m4,
     "Calculator_explain_keep_files": MessageLookupByLibrary.simpleMessage(
       "Keep attachments",
@@ -216,7 +227,20 @@ class MessageLookup extends MessageLookupByLibrary {
       "Enter a finite number",
     ),
     "Calculator_focused_surface": m8,
+    "Calculator_group_lamina": MessageLookupByLibrary.simpleMessage("Lamina"),
+    "Calculator_group_laminate": MessageLookupByLibrary.simpleMessage(
+      "Laminate",
+    ),
+    "Calculator_group_micromechanics": MessageLookupByLibrary.simpleMessage(
+      "Micromechanics",
+    ),
+    "Calculator_laminate_failure": MessageLookupByLibrary.simpleMessage(
+      "Laminate Failure Analysis",
+    ),
     "Calculator_library": MessageLookupByLibrary.simpleMessage("Library"),
+    "Calculator_load_example": MessageLookupByLibrary.simpleMessage(
+      "Load example",
+    ),
     "Calculator_material_alphabetical_order":
         MessageLookupByLibrary.simpleMessage("Name (A–Z)"),
     "Calculator_material_delete_failed": MessageLookupByLibrary.simpleMessage(
@@ -299,6 +323,14 @@ class MessageLookup extends MessageLookupByLibrary {
     "Calculator_no_saved_failure_runs": MessageLookupByLibrary.simpleMessage(
       "Run a failure analysis and save its results to start a collection.",
     ),
+    "Calculator_no_saved_setups": MessageLookupByLibrary.simpleMessage(
+      "Save a calculator setup to reopen it here.",
+    ),
+    "Calculator_plate_bending_stiffness": MessageLookupByLibrary.simpleMessage(
+      "Bending stiffness",
+    ),
+    "Calculator_plate_extension_stiffness":
+        MessageLookupByLibrary.simpleMessage("Extensional stiffness"),
     "Calculator_ply_count": m14,
     "Calculator_poisson_range": MessageLookupByLibrary.simpleMessage(
       "Must be between -1 and 0.5",
@@ -309,12 +341,24 @@ class MessageLookup extends MessageLookupByLibrary {
     "Calculator_positive_thickness": MessageLookupByLibrary.simpleMessage(
       "Thickness must be greater than zero",
     ),
+    "Calculator_replace_inputs_message": MessageLookupByLibrary.simpleMessage(
+      "Loading an example replaces the inputs in this calculator.",
+    ),
+    "Calculator_replace_inputs_title": MessageLookupByLibrary.simpleMessage(
+      "Replace current inputs?",
+    ),
     "Calculator_replace_material": MessageLookupByLibrary.simpleMessage(
       "Replace",
     ),
     "Calculator_replace_material_message": m15,
     "Calculator_replace_material_title": MessageLookupByLibrary.simpleMessage(
       "Replace saved material?",
+    ),
+    "Calculator_result_details": MessageLookupByLibrary.simpleMessage(
+      "Detailed results",
+    ),
+    "Calculator_result_summary": MessageLookupByLibrary.simpleMessage(
+      "Result summary",
     ),
     "Calculator_results_copied": MessageLookupByLibrary.simpleMessage(
       "Results copied to clipboard",
@@ -331,8 +375,12 @@ class MessageLookup extends MessageLookupByLibrary {
     "Calculator_save_material_title": MessageLookupByLibrary.simpleMessage(
       "Save material",
     ),
+    "Calculator_save_setup": MessageLookupByLibrary.simpleMessage("Save setup"),
     "Calculator_saved_failure_runs": MessageLookupByLibrary.simpleMessage(
       "Saved runs",
+    ),
+    "Calculator_saved_setups": MessageLookupByLibrary.simpleMessage(
+      "Saved setups",
     ),
     "Calculator_search_materials": MessageLookupByLibrary.simpleMessage(
       "Search materials",
@@ -340,6 +388,19 @@ class MessageLookup extends MessageLookupByLibrary {
     "Calculator_select_failure_run": m16,
     "Calculator_select_two_failure_runs": MessageLookupByLibrary.simpleMessage(
       "Select two runs to compare",
+    ),
+    "Calculator_setup_name": MessageLookupByLibrary.simpleMessage("Setup name"),
+    "Calculator_setup_name_required": MessageLookupByLibrary.simpleMessage(
+      "Enter a name for this setup.",
+    ),
+    "Calculator_setup_save_failed": MessageLookupByLibrary.simpleMessage(
+      "Could not save this setup. Try again.",
+    ),
+    "Calculator_setup_saved": MessageLookupByLibrary.simpleMessage(
+      "Setup saved on this device.",
+    ),
+    "Calculator_setups_load_failed": MessageLookupByLibrary.simpleMessage(
+      "Could not load saved setups.",
     ),
     "Calculator_share_csv": MessageLookupByLibrary.simpleMessage(
       "Share as CSV",
@@ -352,6 +413,9 @@ class MessageLookup extends MessageLookupByLibrary {
         MessageLookupByLibrary.simpleMessage(
           "Some saved runs could not be opened.",
         ),
+    "Calculator_some_setups_unreadable": MessageLookupByLibrary.simpleMessage(
+      "Some saved setups could not be opened.",
+    ),
     "Calculator_surface_bottom": MessageLookupByLibrary.simpleMessage("Bottom"),
     "Calculator_surface_top": MessageLookupByLibrary.simpleMessage("Top"),
     "Calculator_thickness": MessageLookupByLibrary.simpleMessage("Thickness"),
@@ -812,7 +876,7 @@ class MessageLookup extends MessageLookupByLibrary {
       "Lamina Stress/Strain",
     ),
     "Laminar_stressstrain": MessageLookupByLibrary.simpleMessage(
-      "Laminar Stress/Strain",
+      "Laminate Stress/Strain",
     ),
     "Laminate_3D_properties": MessageLookupByLibrary.simpleMessage(
       "Laminate 3D Properties",

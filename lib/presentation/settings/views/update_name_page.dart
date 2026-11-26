@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
+import 'package:swiftcomp/presentation/auth/widgets/auth_form_body.dart';
 
 import '../viewModels/settings_view_model.dart';
 
@@ -81,44 +82,44 @@ class _UpdateNamePageState extends State<UpdateNamePage> {
   Widget build(BuildContext context) {
     return Scaffold(
       appBar: AppBar(title: const Text('Update Name')),
-      body: SafeArea(
-        child: SingleChildScrollView(
-          padding: const EdgeInsets.all(16),
-          child: Form(
-            key: _formKey,
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                TextFormField(
-                  key: const ValueKey('name_input'),
-                  controller: _nameController,
-                  readOnly: _isLoading,
-                  textCapitalization: TextCapitalization.words,
-                  textInputAction: TextInputAction.done,
-                  autofillHints: const [AutofillHints.name],
-                  decoration: const InputDecoration(labelText: 'Name'),
-                  validator: (value) => value == null || value.trim().isEmpty
-                      ? 'Name cannot be empty'
-                      : null,
-                  onFieldSubmitted: (_) => _saveName(),
+      body: AuthFormBody(
+        child: Form(
+          key: _formKey,
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              TextFormField(
+                key: const ValueKey('name_input'),
+                controller: _nameController,
+                readOnly: _isLoading,
+                textCapitalization: TextCapitalization.words,
+                textInputAction: TextInputAction.done,
+                autofillHints: const [AutofillHints.name],
+                decoration: const InputDecoration(
+                  labelText: 'Name',
+                  prefixIcon: Icon(Icons.person_outline_rounded),
                 ),
-                const SizedBox(height: 20),
-                ElevatedButton(
-                  key: const ValueKey('name_save'),
-                  onPressed: _isLoading ? null : _saveName,
-                  child: _isLoading
-                      ? const SizedBox(
-                          width: 20,
-                          height: 20,
-                          child: CircularProgressIndicator(
-                            strokeWidth: 2,
-                            semanticsLabel: 'Saving name',
-                          ),
-                        )
-                      : const Text('Save'),
-                ),
-              ],
-            ),
+                validator: (value) => value == null || value.trim().isEmpty
+                    ? 'Name cannot be empty'
+                    : null,
+                onFieldSubmitted: (_) => _saveName(),
+              ),
+              const SizedBox(height: 20),
+              ElevatedButton(
+                key: const ValueKey('name_save'),
+                onPressed: _isLoading ? null : _saveName,
+                child: _isLoading
+                    ? const SizedBox(
+                        width: 20,
+                        height: 20,
+                        child: CircularProgressIndicator(
+                          strokeWidth: 2,
+                          semanticsLabel: 'Saving name',
+                        ),
+                      )
+                    : const Text('Save'),
+              ),
+            ],
           ),
         ),
       ),

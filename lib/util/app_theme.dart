@@ -1,4 +1,4 @@
-import 'package:flutter/cupertino.dart';
+import 'package:flutter/cupertino.dart' show CupertinoPageTransitionsBuilder;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
@@ -33,8 +33,23 @@ class AppTheme {
       seedColor: AppColors.primary,
       brightness: Brightness.light,
       primary: AppColors.primary,
+      onPrimary: Colors.white,
+      primaryContainer: const Color(0xFFEAE9FF),
+      onPrimaryContainer: const Color(0xFF322B90),
       secondary: AppColors.secondary,
+      secondaryContainer: const Color(0xFFE8EFF8),
+      onSecondaryContainer: const Color(0xFF314662),
       surface: AppColors.surface,
+      onSurface: AppColors.ink,
+      onSurfaceVariant: const Color(0xFF515970),
+      surfaceContainerLowest: AppColors.surface,
+      surfaceContainerLow: AppColors.background,
+      surfaceContainer: const Color(0xFFEDF0F8),
+      surfaceContainerHigh: const Color(0xFFE7EAF4),
+      surfaceContainerHighest: const Color(0xFFE2E6F1),
+      outline: const Color(0xFF737D96),
+      outlineVariant: AppColors.outline,
+      surfaceTint: Colors.transparent,
       error: AppColors.error,
     );
     return _base(scheme, AppColors.background);
@@ -45,55 +60,86 @@ class AppTheme {
       seedColor: AppColors.primaryDark,
       brightness: Brightness.dark,
       primary: AppColors.primaryDark,
+      onPrimary: const Color(0xFF21196E),
+      primaryContainer: const Color(0xFF363174),
+      onPrimaryContainer: const Color(0xFFE5E3FF),
       secondary: AppColors.secondaryDark,
+      secondaryContainer: const Color(0xFF26364D),
+      onSecondaryContainer: const Color(0xFFD7E6FA),
       surface: AppColors.surfaceDark,
+      onSurface: AppColors.inkDark,
+      onSurfaceVariant: const Color(0xFFB7C0D6),
+      surfaceContainerLowest: const Color(0xFF0D101B),
+      surfaceContainerLow: const Color(0xFF161A28),
+      surfaceContainer: const Color(0xFF202538),
+      surfaceContainerHigh: const Color(0xFF292F43),
+      surfaceContainerHighest: const Color(0xFF32394F),
+      outline: const Color(0xFF838DA6),
+      outlineVariant: AppColors.outlineDark,
+      surfaceTint: Colors.transparent,
       error: const Color(0xFFFFB4AB),
     );
     return _base(scheme, AppColors.backgroundDark);
   }
 
   static ThemeData _base(ColorScheme scheme, Color scaffold) {
-    final textTheme = Typography.material2021().black.apply(
-          bodyColor: scheme.onSurface,
-          displayColor: scheme.onSurface,
-        );
+    final base = ThemeData(useMaterial3: true, colorScheme: scheme);
+    final defaults = base.textTheme.apply(
+      bodyColor: scheme.onSurface,
+      displayColor: scheme.onSurface,
+    );
+    final textTheme = defaults.copyWith(
+      headlineLarge: defaults.headlineLarge?.copyWith(
+        fontWeight: FontWeight.w800,
+        letterSpacing: -1.1,
+        height: 1.12,
+      ),
+      headlineMedium: defaults.headlineMedium?.copyWith(
+        fontWeight: FontWeight.w800,
+        letterSpacing: -0.8,
+        height: 1.14,
+      ),
+      headlineSmall: defaults.headlineSmall?.copyWith(
+        fontWeight: FontWeight.w700,
+        letterSpacing: -0.45,
+        height: 1.2,
+      ),
+      titleLarge: defaults.titleLarge?.copyWith(
+        fontWeight: FontWeight.w700,
+        letterSpacing: -0.35,
+      ),
+      titleMedium: defaults.titleMedium?.copyWith(fontWeight: FontWeight.w700),
+      titleSmall: defaults.titleSmall?.copyWith(fontWeight: FontWeight.w600),
+      bodyLarge: defaults.bodyLarge?.copyWith(height: 1.45),
+      bodyMedium: defaults.bodyMedium?.copyWith(height: 1.4),
+      bodySmall: defaults.bodySmall?.copyWith(height: 1.35),
+      labelLarge: defaults.labelLarge?.copyWith(fontWeight: FontWeight.w700),
+      labelMedium: defaults.labelMedium?.copyWith(fontWeight: FontWeight.w600),
+    );
 
     final radius = BorderRadius.circular(AppRadii.md);
     final outlineInputBorder = OutlineInputBorder(
       borderRadius: radius,
-      borderSide: BorderSide(color: scheme.outlineVariant),
+      borderSide: BorderSide(color: scheme.outline),
     );
 
-    return ThemeData(
-      useMaterial3: true,
-      brightness: scheme.brightness,
-      colorScheme: scheme,
+    return base.copyWith(
       scaffoldBackgroundColor: scaffold,
-      visualDensity: VisualDensity.standard,
-      textTheme: textTheme.copyWith(
-        headlineSmall: textTheme.headlineSmall?.copyWith(
-          fontWeight: FontWeight.w700,
-          height: 1.15,
-        ),
-        titleLarge: textTheme.titleLarge?.copyWith(fontWeight: FontWeight.w700),
-        titleMedium:
-            textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w600),
-        bodyMedium: textTheme.bodyMedium?.copyWith(height: 1.35),
-        labelLarge: textTheme.labelLarge?.copyWith(fontWeight: FontWeight.w700),
-      ),
+      textTheme: textTheme,
       appBarTheme: AppBarTheme(
         centerTitle: true,
         elevation: 0,
-        scrolledUnderElevation: 0.5,
+        scrolledUnderElevation: 0,
         backgroundColor: scheme.surface,
         foregroundColor: scheme.onSurface,
         surfaceTintColor: scheme.surfaceTint,
+        shape: Border(bottom: BorderSide(color: scheme.outlineVariant)),
         systemOverlayStyle: scheme.brightness == Brightness.dark
             ? SystemUiOverlayStyle.light
             : SystemUiOverlayStyle.dark,
         titleTextStyle: textTheme.titleLarge?.copyWith(
+          fontSize: 18,
           color: scheme.onSurface,
-          fontWeight: FontWeight.w700,
         ),
       ),
       cardTheme: CardThemeData(
@@ -114,7 +160,9 @@ class AppTheme {
       ),
       inputDecorationTheme: InputDecorationTheme(
         filled: true,
-        fillColor: scheme.surfaceContainerHighest.withValues(alpha: 0.45),
+        fillColor: scheme.surface,
+        floatingLabelStyle: TextStyle(color: scheme.primary),
+        hintStyle: TextStyle(color: scheme.onSurfaceVariant),
         contentPadding: const EdgeInsets.symmetric(
           horizontal: AppSpacing.md,
           vertical: AppSpacing.sm,

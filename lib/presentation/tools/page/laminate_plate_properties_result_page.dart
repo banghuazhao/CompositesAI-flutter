@@ -1,24 +1,36 @@
 import 'package:composite_calculator/composite_calculator.dart';
 import 'package:composite_calculator/models/in-plane-properties.dart';
 import 'package:flutter/material.dart';
-import 'package:swiftcomp/presentation/tools/widget/legacy_staggered_grid.dart';
 import 'package:provider/provider.dart';
 import 'package:swiftcomp/generated/l10n.dart';
 import 'package:swiftcomp/presentation/tools/widget/result_3by3_matrix.dart';
 import 'package:swiftcomp/presentation/settings/views/result_precision_page.dart';
 import 'package:swiftcomp/util/NumberPrecisionHelper.dart';
 
+import '../widget/calculator_form.dart';
 import '../model/calc_report.dart';
 import '../model/unit_system.dart';
+import '../widget/laminate_result_summary.dart';
+import '../widget/number_field.dart';
 import '../widget/report_export_button.dart';
 
 class LaminatePlatePropertiesResultPage extends StatefulWidget {
   final LaminatePlatePropertiesOutput output;
   final List<ReportSection> inputs;
 
-  const LaminatePlatePropertiesResultPage(
-      {Key? key, required this.output, this.inputs = const []})
-      : super(key: key);
+  /// Full stack thickness in the length unit used for the calculation.
+  final double? totalThickness;
+
+  /// Whether the actual solved stacking sequence is symmetric about its midplane.
+  final bool? isSymmetric;
+
+  const LaminatePlatePropertiesResultPage({
+    super.key,
+    required this.output,
+    this.inputs = const [],
+    this.totalThickness,
+    this.isSymmetric,
+  });
 
   @override
   _LaminatePlatePropertiesResultPageState createState() =>
@@ -29,41 +41,78 @@ class _LaminatePlatePropertiesResultPageState
     extends State<LaminatePlatePropertiesResultPage> {
   @override
   Widget build(BuildContext context) {
-    FocusManager.instance.primaryFocus?.unfocus();
-
+    final strings = S.of(context);
+    final units = context.watch<UnitSettings>().units;
+    final symmetric = widget.isSymmetric == true;
+    final inPlane = widget.output.inPlaneProperties;
     return Scaffold(
-        appBar: AppBar(
-          leading: IconButton(
-            icon: const Icon(Icons.arrow_back_ios_outlined),
-            onPressed: () => Navigator.of(context).pop(),
-          ),
-          actions: [
-            ReportExportButton(buildReport: _buildReport),
-            IconButton(
-              onPressed: () {
-                Navigator.push(
-                    context,
-                    MaterialPageRoute(
-                        builder: (context) => const ResultPrecisionPage()));
-              },
-              icon: const Icon(Icons.settings_rounded),
-            ),
-          ],
-          title: Text(S.of(context).Results),
+      appBar: AppBar(
+        leading: IconButton(
+          tooltip: MaterialLocalizations.of(context).backButtonTooltip,
+          icon: const Icon(Icons.arrow_back_ios_outlined, size: 20),
+          onPressed: () => Navigator.of(context).pop(),
         ),
-        body: SafeArea(
-          child: StaggeredGridView.countBuilder(
-              padding: const EdgeInsets.fromLTRB(20, 20, 20, 100),
-              crossAxisCount: 8,
-              itemCount: resultList.length,
-              staggeredTileBuilder: (int index) => StaggeredTile.fit(
-                  MediaQuery.of(context).size.width > 600 ? 4 : 8),
-              mainAxisSpacing: 12,
-              crossAxisSpacing: 12,
-              itemBuilder: (BuildContext context, int index) {
-                return resultList[index];
-              }),
-        ));
+        actions: [
+          ReportExportButton(buildReport: _buildReport),
+          IconButton(
+            tooltip: strings.Result_Precision,
+            onPressed: () => Navigator.push<void>(
+              context,
+              MaterialPageRoute(
+                builder: (_) => const ResultPrecisionPage(),
+              ),
+            ),
+            icon: const Icon(Icons.tune_rounded),
+          ),
+        ],
+        title: Text(strings.Results),
+      ),
+      body: SafeArea(
+        top: false,
+        child: CalculatorSections(
+          header: LaminateResultSummary(
+            title: strings.Laminate_plate_properties,
+            unitSummary: units.summary,
+            totalThickness: widget.totalThickness,
+            lengthUnit: units.length,
+            metricGroup:
+                symmetric ? strings.Calculator_effective_in_plane_moduli : null,
+            metrics: symmetric
+                ? [
+                    for (final (symbol, value) in [
+                      ('E1', inPlane.E1),
+                      ('E2', inPlane.E2),
+                      ('G12', inPlane.G12),
+                    ])
+                      LaminateResultMetric(
+                        symbol: symbol,
+                        value: value,
+                        unit: units.modulus,
+                      ),
+                  ]
+                : [
+                    if (widget.output.A.firstOrNull?.firstOrNull
+                        case final a11?)
+                      LaminateResultMetric(
+                        symbol: 'A11',
+                        label: strings.Calculator_plate_extension_stiffness,
+                        value: a11,
+                        unit: units.aMatrix,
+                      ),
+                    if (widget.output.D.firstOrNull?.firstOrNull
+                        case final d11?)
+                      LaminateResultMetric(
+                        symbol: 'D11',
+                        label: strings.Calculator_plate_bending_stiffness,
+                        value: d11,
+                        unit: units.dMatrix,
+                      ),
+                  ],
+          ),
+          sections: resultList,
+        ),
+      ),
+    );
   }
 
   CalcReport _buildReport() {
@@ -121,14 +170,12 @@ class _LaminatePlatePropertiesResultPageState
       ),
       InPlanePropertiesWidget(
         title: "In-Plane Properties",
-        explain:
-            "In-Plane properties are only valid for symmetric laminates only.",
+        explain: "In-plane properties are valid for symmetric laminates.",
         inPlaneProperties: widget.output.inPlaneProperties,
       ),
       InPlanePropertiesWidget(
         title: "Flexural Properties",
-        explain:
-            "Flexural properties are only valid for symmetric laminates only.",
+        explain: "Flexural properties are valid for symmetric laminates.",
         inPlaneProperties: widget.output.flexuralProperties,
       )
     ];
@@ -140,126 +187,67 @@ class InPlanePropertiesWidget extends StatelessWidget {
   final String? explain;
   final InPlaneProperties inPlaneProperties;
 
-  const InPlanePropertiesWidget(
-      {Key? key,
-      required this.title,
-      required this.explain,
-      required this.inPlaneProperties})
-      : super(key: key);
-
-  _propertyRow(BuildContext context, String title, double? value) {
-    return Consumer<NumberPrecisionHelper>(builder: (context, precs, child) {
-      return SizedBox(
-        height: 40,
-        child:
-            Row(mainAxisAlignment: MainAxisAlignment.spaceBetween, children: [
-          Text(
-            title,
-            style: Theme.of(context).textTheme.titleMedium,
-          ),
-          Text(
-            getValue(value, precs.precision),
-            style: Theme.of(context).textTheme.bodySmall,
-          )
-        ]),
-      );
-    });
-  }
-
-  String getValue(double? value, int precision) {
-    String valueString = "";
-    if (value != null) {
-      valueString =
-          value == 0 ? "0" : value.toStringAsExponential(precision).toString();
-    }
-    return valueString;
-  }
-
-  double calculateHeight() {
-    if (inPlaneProperties.analysisType == AnalysisType.thermalElastic) {
-      return 40 * 9 + 20;
-    } else {
-      return 40 * 6 + 20;
-    }
-  }
+  const InPlanePropertiesWidget({
+    super.key,
+    required this.title,
+    required this.explain,
+    required this.inPlaneProperties,
+  });
 
   @override
   Widget build(BuildContext context) {
     final units = context.watch<UnitSettings>().units;
-    String modulus(String label) => withUnit(label, units.modulus);
-    String cte(String label) => withUnit(label, units.cte);
-    List<Widget> list = [
-      _propertyRow(context, modulus("E1"), inPlaneProperties.E1),
-      const Divider(height: 1),
-      _propertyRow(context, modulus("E2"), inPlaneProperties.E2),
-      const Divider(height: 1),
-      _propertyRow(context, modulus("G12"), inPlaneProperties.G12),
-      const Divider(height: 1),
-      _propertyRow(context, "ν12", inPlaneProperties.nu12),
-      const Divider(height: 1),
-      _propertyRow(context, "η12,1", inPlaneProperties.eta121),
-      const Divider(height: 1),
-      _propertyRow(context, "η12,2", inPlaneProperties.eta122),
+    final precision =
+        context.select((NumberPrecisionHelper settings) => settings.precision);
+    final theme = Theme.of(context);
+    final values = [
+      (withUnit('E1', units.modulus), inPlaneProperties.E1),
+      (withUnit('E2', units.modulus), inPlaneProperties.E2),
+      (withUnit('G12', units.modulus), inPlaneProperties.G12),
+      ('ν12', inPlaneProperties.nu12),
+      ('η12,1', inPlaneProperties.eta121),
+      ('η12,2', inPlaneProperties.eta122),
+      if (inPlaneProperties.analysisType == AnalysisType.thermalElastic) ...[
+        (withUnit('ɑ11', units.cte), inPlaneProperties.alpha11),
+        (withUnit('ɑ22', units.cte), inPlaneProperties.alpha22),
+        (withUnit('ɑ12', units.cte), inPlaneProperties.alpha12),
+      ],
     ];
-
-    if (inPlaneProperties.analysisType == AnalysisType.thermalElastic) {
-      list.addAll([
-        const Divider(height: 1),
-        _propertyRow(context, cte("ɑ11"), inPlaneProperties.alpha11),
-        const Divider(height: 1),
-        _propertyRow(context, cte("ɑ22"), inPlaneProperties.alpha22),
-        const Divider(height: 1),
-        _propertyRow(context, cte("ɑ12"), inPlaneProperties.alpha12),
-      ]);
-    }
-
-    return Card(
-      shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(12.0),
-      ),
-      child: Column(
-        children: [
-          ListTile(
-            title: Row(
+    final explanation = explain;
+    final valueStyle = theme.textTheme.bodyMedium?.copyWith(
+      fontFeatures: const [FontFeature.tabularFigures()],
+    );
+    return InputCard(
+      title: title,
+      help: explanation == null ? null : Text(explanation),
+      children: [
+        for (final (index, (label, value)) in values.indexed) ...[
+          if (index > 0) const Divider(),
+          Padding(
+            padding: const EdgeInsets.symmetric(vertical: 8),
+            child: Row(
               children: [
-                Text(
-                  title,
-                  style: Theme.of(context).textTheme.titleMedium,
-                ),
-                if (explain != null)
-                  IconButton(
-                    onPressed: () {
-                      Dialog dialog = Dialog(
-                        insetPadding: EdgeInsets.fromLTRB(20, 20, 20, 20),
-                        shape: RoundedRectangleBorder(
-                            borderRadius: BorderRadius.circular(12.0)),
-                        //this right here
-                        child: Container(
-                            padding: EdgeInsets.fromLTRB(12, 20, 12, 20),
-                            child: Text(explain!)),
-                      );
-                      showDialog(
-                          context: context,
-                          builder: (BuildContext context) => dialog);
-                    },
-                    icon: Icon(
-                      Icons.help_outline_rounded,
-                      color: Colors.grey,
+                Expanded(
+                  child: Text(
+                    label,
+                    style: theme.textTheme.bodyMedium?.copyWith(
+                      color: theme.colorScheme.onSurfaceVariant,
                     ),
-                  )
+                  ),
+                ),
+                const SizedBox(width: 8),
+                Flexible(
+                  child: Text(
+                    value == 0 ? '0' : value.toStringAsExponential(precision),
+                    style: valueStyle,
+                    textAlign: TextAlign.end,
+                  ),
+                ),
               ],
             ),
           ),
-          Container(
-            padding: EdgeInsets.fromLTRB(20, 0, 20, 20),
-            height: calculateHeight(),
-            child: ListView(
-              physics: const NeverScrollableScrollPhysics(),
-              children: list,
-            ),
-          ),
         ],
-      ),
+      ],
     );
   }
 }

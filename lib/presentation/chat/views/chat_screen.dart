@@ -30,6 +30,7 @@ import 'chat_clear_draft_button.dart';
 import 'chat_composer_more_menu.dart';
 import 'chat_expanded_composer.dart';
 import 'chat_header_title.dart';
+import 'chat_hero.dart';
 import 'chat_layout.dart';
 import 'chat_reading_style.dart';
 import 'chat_suggested_draft.dart';
@@ -200,6 +201,7 @@ class _ChatScreenState extends State<ChatScreen>
   final FocusNode focusNode = FocusNode();
   final GlobalKey _inputBarKey = GlobalKey();
   double _inputBarHeight = 120;
+  bool _inputBarMeasurementScheduled = false;
   int? _lastPresentedErrorId;
 
   late ChatViewModel viewModel;
@@ -476,148 +478,8 @@ class _ChatScreenState extends State<ChatScreen>
           includeSemantics: false,
           onKeyEvent: _handleChatKeyEvent,
           child: Scaffold(
-            appBar: AppBar(
-              title: ChatHeaderTitle(viewModel: viewModel),
-              actionsPadding: const EdgeInsetsDirectional.only(end: 12),
-              actions: [
-                Builder(
-                  builder: (context) {
-                    if (!viewModel.isLoggedIn) {
-                      return Row(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          IconButton(
-                            icon: const Icon(Icons.manage_accounts),
-                            tooltip:
-                                S.maybeOf(context)?.Chat_sign_in ?? "Sign In",
-                            onPressed: _openLogin,
-                          ),
-                          IconButton(
-                            icon: const Icon(Icons.calculate_outlined),
-                            tooltip: S
-                                    .maybeOf(context)
-                                    ?.Chat_composite_calculators ??
-                                'Composite Calculators',
-                            onPressed: _openCompositeCalculators,
-                          ),
-                        ],
-                      );
-                    } else {
-                      // If the user is logged in, show profile info
-                      return Row(
-                        mainAxisSize: MainAxisSize.min, // Keep it compact
-                        children: [
-                          if (viewModel.selectedChat != null &&
-                              !viewModel.isLoadingMessages &&
-                              viewModel.messages.isNotEmpty)
-                            IconButton(
-                              key: const ValueKey('chat-find-in-chat'),
-                              tooltip: S.maybeOf(context)?.Chat_find_in_chat ??
-                                  'Find in chat',
-                              icon: const Icon(Icons.search_rounded),
-                              onPressed: _openChatSearch,
-                            ),
-                          if (viewModel.selectedChat != null &&
-                              viewModel.messages.isNotEmpty)
-                            _buildExportMenu(),
-                          // Avatar or Profile Button
-                          IconButton(
-                            tooltip:
-                                S.maybeOf(context)?.Chat_account_settings ??
-                                    'Account & settings',
-                            constraints: const BoxConstraints.tightFor(
-                              width: 48,
-                              height: 48,
-                            ),
-                            padding: const EdgeInsets.all(8),
-                            onPressed: () async {
-                              AppHaptics.light();
-                              final result = await Navigator.push<String>(
-                                context,
-                                MaterialPageRoute(
-                                  settings: const RouteSettings(
-                                    name: SettingsPage.routeName,
-                                  ),
-                                  builder: (context) => const SettingsPage(),
-                                ),
-                              );
-                              if (!context.mounted) return;
-                              if (result ==
-                                  SettingsPage.openedCalculatorDraft) {
-                                _scheduleInputBarMeasurement();
-                                return;
-                              }
-                              await viewModel.checkAuthStatus();
-                              if (viewModel.isLoggedIn) {
-                                await Future.wait([
-                                  viewModel.fetchChats(),
-                                  viewModel.fetchTools(),
-                                ]);
-                              }
-                              if (result == "refresh" && mounted) {
-                                setState(() {});
-                              }
-                            },
-                            icon: SizedBox.square(
-                              dimension: 32,
-                              child: Stack(
-                                clipBehavior: Clip.none,
-                                children: [
-                                  Positioned.fill(
-                                    child: (viewModel.user?.avatarUrl ?? '')
-                                            .trim()
-                                            .isNotEmpty
-                                        ? ClipOval(
-                                            child: Base64Image(
-                                              viewModel.user!.avatarUrl!,
-                                            ),
-                                          )
-                                        : const Icon(
-                                            Icons.account_circle,
-                                            size: 32,
-                                          ),
-                                  ),
-                                  if (viewModel.user?.isCompositeExpert == true)
-                                    PositionedDirectional(
-                                      end: -2,
-                                      bottom: -2,
-                                      child: Semantics(
-                                        label: S
-                                                .maybeOf(context)
-                                                ?.Chat_composite_expert ??
-                                            'Composite expert',
-                                        child: Container(
-                                          width: 16,
-                                          height: 16,
-                                          decoration: BoxDecoration(
-                                            color: Theme.of(
-                                              context,
-                                            ).colorScheme.surface,
-                                            shape: BoxShape.circle,
-                                          ),
-                                          alignment: Alignment.center,
-                                          child: Icon(
-                                            Icons.verified,
-                                            color: Theme.of(
-                                              context,
-                                            ).colorScheme.primary,
-                                            size: 14,
-                                          ),
-                                        ),
-                                      ),
-                                    ),
-                                ],
-                              ),
-                            ),
-                          ),
-                        ],
-                      );
-                    }
-                  },
-                ),
-              ],
-            ),
-            drawer: viewModel.isLoggedIn ? ChatList() : null,
+            appBar: _buildAppBar(context),
+            drawer: viewModel.isLoggedIn ? const ChatList() : null,
             body: Stack(
               children: [
                 if (viewModel.isLoggedIn) ...[
@@ -659,6 +521,134 @@ class _ChatScreenState extends State<ChatScreen>
           ),
         );
       },
+    );
+  }
+
+  AppBar _buildAppBar(BuildContext context) {
+    final strings = S.maybeOf(context);
+    final scheme = Theme.of(context).colorScheme;
+    final hasConversation = viewModel.selectedChat != null;
+    final hasMessages = hasConversation && viewModel.messages.isNotEmpty;
+    final isWide = MediaQuery.sizeOf(context).width >= 600;
+    return AppBar(
+      centerTitle: false,
+      titleSpacing: viewModel.isLoggedIn ? AppSpacing.xxs : AppSpacing.md,
+      title: viewModel.isLoggedIn
+          ? ChatHeaderTitle(viewModel: viewModel)
+          : Row(
+              children: [
+                ClipRRect(
+                  borderRadius: BorderRadius.circular(AppRadii.sm),
+                  child: Image.asset(
+                    'images/app_icon.png',
+                    width: 30,
+                    height: 30,
+                    excludeFromSemantics: true,
+                  ),
+                ),
+                const SizedBox(width: AppSpacing.xs),
+                Flexible(child: ChatHeaderTitle(viewModel: viewModel)),
+              ],
+            ),
+      actionsPadding: const EdgeInsetsDirectional.only(end: AppSpacing.sm),
+      shape: Border(bottom: BorderSide(color: scheme.outlineVariant)),
+      actions: [
+        if (viewModel.isLoggedIn) ...[
+          if (hasConversation)
+            IconButton(
+              tooltip: strings?.Chat_new_chat ?? 'New chat',
+              icon: const Icon(Icons.edit_square, size: 21),
+              onPressed: () {
+                AppHaptics.light();
+                viewModel.onTapNewChat();
+              },
+            ),
+          if (!hasConversation || isWide)
+            IconButton(
+              tooltip: strings?.Chat_composite_calculators ??
+                  'Composite Calculators',
+              icon: const Icon(Icons.calculate_outlined, size: 22),
+              onPressed: _openCompositeCalculators,
+            ),
+          if (hasMessages && !viewModel.isLoadingMessages)
+            IconButton(
+              key: const ValueKey('chat-find-in-chat'),
+              tooltip: strings?.Chat_find_in_chat ?? 'Find in chat',
+              icon: const Icon(Icons.search_rounded, size: 22),
+              onPressed: _openChatSearch,
+            ),
+          if (hasMessages) _buildExportMenu(),
+          _buildAccountButton(context),
+        ],
+      ],
+    );
+  }
+
+  Widget _buildAccountButton(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    final strings = S.maybeOf(context);
+    final user = viewModel.user;
+    final avatar = user?.avatarUrl ?? '';
+    return IconButton(
+      tooltip: strings?.Chat_account_settings ?? 'Account & settings',
+      constraints: const BoxConstraints.tightFor(width: 48, height: 48),
+      padding: const EdgeInsets.all(8),
+      onPressed: () async {
+        AppHaptics.light();
+        final result = await Navigator.push<String>(
+          context,
+          MaterialPageRoute(
+            settings: const RouteSettings(name: SettingsPage.routeName),
+            builder: (context) => const SettingsPage(),
+          ),
+        );
+        if (!context.mounted) return;
+        if (result == SettingsPage.openedCalculatorDraft) {
+          _scheduleInputBarMeasurement();
+          return;
+        }
+        await viewModel.checkAuthStatus();
+        if (viewModel.isLoggedIn) {
+          await Future.wait([viewModel.fetchChats(), viewModel.fetchTools()]);
+        }
+        if (result == 'refresh' && mounted) setState(() {});
+      },
+      icon: SizedBox.square(
+        dimension: 32,
+        child: Stack(
+          clipBehavior: Clip.none,
+          children: [
+            Positioned.fill(
+              child: avatar.trim().isNotEmpty
+                  ? ClipOval(child: Base64Image(avatar))
+                  : CircleAvatar(
+                      backgroundColor: scheme.primaryContainer,
+                      foregroundColor: scheme.onPrimaryContainer,
+                      child: const Icon(Icons.person_outline_rounded, size: 19),
+                    ),
+            ),
+            if (user?.isCompositeExpert == true)
+              PositionedDirectional(
+                end: -2,
+                bottom: -2,
+                child: Semantics(
+                  label: strings?.Chat_composite_expert ?? 'Composite expert',
+                  child: Container(
+                    width: 16,
+                    height: 16,
+                    decoration: BoxDecoration(
+                      color: scheme.surface,
+                      shape: BoxShape.circle,
+                    ),
+                    alignment: Alignment.center,
+                    child:
+                        Icon(Icons.verified, color: scheme.primary, size: 14),
+                  ),
+                ),
+              ),
+          ],
+        ),
+      ),
     );
   }
 
@@ -779,7 +769,6 @@ class _ChatScreenState extends State<ChatScreen>
   }
 
   Widget inputBar() {
-    final scheme = Theme.of(context).colorScheme;
     final hPad =
         ChatLayout.horizontalPaddingFor(MediaQuery.sizeOf(context).width);
     final bottomInset = MediaQuery.paddingOf(context).bottom;
@@ -829,13 +818,8 @@ class _ChatScreenState extends State<ChatScreen>
                   const SizedBox(height: AppSpacing.xs),
                 ],
                 _buildPendingFiles(editorHeight.clamp(72.0, 160.0)),
-                Container(
-                  decoration: BoxDecoration(
-                    color: scheme.surface,
-                    borderRadius: BorderRadius.circular(AppRadii.sheet),
-                    border: Border.all(color: scheme.outlineVariant),
-                  ),
-                  padding: const EdgeInsets.fromLTRB(12, 8, 8, 8),
+                _ComposerSurface(
+                  focusNode: focusNode,
                   child: Column(
                     mainAxisSize: MainAxisSize.min,
                     children: [
@@ -862,8 +846,10 @@ class _ChatScreenState extends State<ChatScreen>
                               enabledBorder: InputBorder.none,
                               focusedBorder: InputBorder.none,
                               isDense: true,
-                              contentPadding:
-                                  const EdgeInsets.symmetric(vertical: 8),
+                              contentPadding: const EdgeInsets.symmetric(
+                                vertical: AppSpacing.xs,
+                                horizontal: AppSpacing.xs,
+                              ),
                             ),
                             keyboardType: TextInputType.multiline,
                             textInputAction: TextInputAction.newline,
@@ -876,7 +862,7 @@ class _ChatScreenState extends State<ChatScreen>
                           ),
                         ),
                       ),
-                      const SizedBox(height: AppSpacing.xs),
+                      const SizedBox(height: 2),
                       Row(
                         children: [
                           _buildAttachButton(),
@@ -930,16 +916,13 @@ class _ChatScreenState extends State<ChatScreen>
   }
 
   void _scheduleInputBarMeasurement() {
-    if (!mounted || viewModel.isDisposed) return;
-    final sessionKey = viewModel.chatSessionKey;
-    final conversationId = viewModel.selectedChat?.id;
+    if (!mounted || viewModel.isDisposed || _inputBarMeasurementScheduled) {
+      return;
+    }
+    _inputBarMeasurementScheduled = true;
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (!mounted ||
-          viewModel.isDisposed ||
-          viewModel.chatSessionKey != sessionKey ||
-          viewModel.selectedChat?.id != conversationId) {
-        return;
-      }
+      _inputBarMeasurementScheduled = false;
+      if (!mounted || viewModel.isDisposed) return;
       final renderObject =
           _inputBarKey.currentContext?.findRenderObject() as RenderBox?;
       if (renderObject == null || !renderObject.hasSize) return;
@@ -953,6 +936,8 @@ class _ChatScreenState extends State<ChatScreen>
       setState(() => _inputBarHeight = measuredHeight);
 
       if (shouldKeepLatestMessageVisible) {
+        final sessionKey = viewModel.chatSessionKey;
+        final conversationId = viewModel.selectedChat?.id;
         WidgetsBinding.instance.addPostFrameCallback((_) {
           if (!mounted ||
               viewModel.isDisposed ||
@@ -1243,14 +1228,14 @@ class _ChatScreenState extends State<ChatScreen>
           MediaQuery.maybeOf(context)?.disableAnimations ?? false;
       final stopButton = Pressable(
         haptic: true,
-        borderRadius: BorderRadius.circular(AppRadii.sheet),
+        borderRadius: BorderRadius.circular(AppRadii.md),
         onTap: _stopListening,
         child: Container(
           width: 48,
           height: 48,
           decoration: BoxDecoration(
             color: scheme.error,
-            shape: BoxShape.circle,
+            borderRadius: BorderRadius.circular(AppRadii.md),
           ),
           child: Icon(Icons.stop_rounded, color: scheme.onError, size: 20),
         ),
@@ -1279,14 +1264,14 @@ class _ChatScreenState extends State<ChatScreen>
           label: S.maybeOf(context)?.Chat_send_message ?? 'Send message',
           child: Pressable(
             haptic: true,
-            borderRadius: BorderRadius.circular(AppRadii.sheet),
+            borderRadius: BorderRadius.circular(AppRadii.md),
             onTap: _sendComposerMessage,
             child: Container(
               width: 48,
               height: 48,
               decoration: BoxDecoration(
                 color: scheme.primary,
-                shape: BoxShape.circle,
+                borderRadius: BorderRadius.circular(AppRadii.md),
               ),
               child: Icon(
                 Icons.arrow_upward_rounded,
@@ -1306,20 +1291,20 @@ class _ChatScreenState extends State<ChatScreen>
         label:
             S.maybeOf(context)?.Chat_start_voice_input ?? 'Start voice input',
         child: Pressable(
-          borderRadius: BorderRadius.circular(AppRadii.sheet),
+          borderRadius: BorderRadius.circular(AppRadii.md),
           haptic: true,
           onTap: viewModel.isUploadingFile ? null : _startListening,
           child: Container(
             width: 48,
             height: 48,
             decoration: BoxDecoration(
-              shape: BoxShape.circle,
-              border: Border.all(color: scheme.outline, width: 1.5),
+              color: scheme.primaryContainer,
+              borderRadius: BorderRadius.circular(AppRadii.md),
             ),
             child: Icon(
-              Icons.mic_none,
+              Icons.mic_none_rounded,
               size: 20,
-              color: scheme.onSurfaceVariant,
+              color: scheme.onPrimaryContainer,
             ),
           ),
         ),
@@ -1335,24 +1320,21 @@ class _ChatScreenState extends State<ChatScreen>
         button: true,
         label: S.maybeOf(context)?.Chat_add_attachment ?? 'Add attachment',
         child: Pressable(
-          borderRadius: BorderRadius.circular(AppRadii.sheet),
+          borderRadius: BorderRadius.circular(AppRadii.md),
           haptic: true,
           onTap: viewModel.isUploadingFile || viewModel.isSendingMessage
               ? null
               : _showAttachmentSheet,
-          child: Container(
+          child: SizedBox(
             width: 48,
             height: 48,
-            decoration: BoxDecoration(
-              shape: BoxShape.circle,
-              border: Border.all(color: scheme.outline, width: 1.5),
-            ),
             child: viewModel.isUploadingFile
                 ? const Padding(
-                    padding: EdgeInsets.all(8),
+                    padding: EdgeInsets.all(14),
                     child: CircularProgressIndicator(strokeWidth: 2),
                   )
-                : Icon(Icons.add, size: 22, color: scheme.onSurfaceVariant),
+                : Icon(Icons.add_rounded,
+                    size: 23, color: scheme.onSurfaceVariant),
           ),
         ),
       ),
@@ -1966,50 +1948,60 @@ class _ChatScreenState extends State<ChatScreen>
   }
 
   Widget noLoginView() {
-    return Center(
-      child: SingleChildScrollView(
-        keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
-        padding: const EdgeInsets.all(AppSpacing.lg),
-        child: Column(
-          mainAxisAlignment: MainAxisAlignment.center,
-          crossAxisAlignment: CrossAxisAlignment.center,
-          children: [
-            ClipRRect(
-              borderRadius: BorderRadius.circular(12),
-              child: Image.asset('images/app_icon.png', width: 60, height: 60),
-            ),
-            const SizedBox(height: 20),
-            Padding(
-              padding: const EdgeInsets.all(8.0),
-              child: Text(
-                S.maybeOf(context)?.Chat_sign_in_description ??
-                    "Sign in to access chat, or use the composite calculators without signing in.",
-                textAlign: TextAlign.center,
-                style: const TextStyle(
-                  fontSize: 15,
-                  fontWeight: FontWeight.w600,
+    final strings = S.maybeOf(context);
+    final theme = Theme.of(context);
+    return SafeArea(
+      child: Center(
+        child: SingleChildScrollView(
+          padding: const EdgeInsets.all(AppSpacing.lg),
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 430),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                ChatHero(
+                  title: 'CompositesAI',
+                  description: strings?.Chat_welcome_description ??
+                      'Ask about materials, laminate design, failure analysis, manufacturing, or engineering calculations.',
+                  expanded: true,
                 ),
-              ),
+                const SizedBox(height: AppSpacing.lg),
+                Text(
+                  strings?.Chat_sign_in_description ??
+                      'Sign in to access chat, or use the composite calculators without signing in.',
+                  style: theme.textTheme.bodyMedium?.copyWith(
+                    color: theme.colorScheme.onSurfaceVariant,
+                  ),
+                ),
+                const SizedBox(height: AppSpacing.md),
+                Tooltip(
+                  message: strings?.Chat_sign_in ?? 'Sign In',
+                  excludeFromSemantics: true,
+                  child: FilledButton.icon(
+                    onPressed: _openLogin,
+                    icon: const Icon(Icons.login_rounded, size: 20),
+                    label: Text(
+                        strings?.Chat_sign_in_to_chat ?? 'Sign In to Chat'),
+                  ),
+                ),
+                const SizedBox(height: AppSpacing.xs),
+                Tooltip(
+                  message: strings?.Chat_composite_calculators ??
+                      'Composite Calculators',
+                  excludeFromSemantics: true,
+                  child: OutlinedButton.icon(
+                    onPressed: _openCompositeCalculators,
+                    style: OutlinedButton.styleFrom(
+                      backgroundColor: theme.colorScheme.surface,
+                    ),
+                    icon: const Icon(Icons.calculate_outlined, size: 20),
+                    label: Text(strings?.Chat_open_calculators ??
+                        'Open Composite Calculators'),
+                  ),
+                ),
+              ],
             ),
-            const SizedBox(height: 30),
-            FilledButton.icon(
-              onPressed: _openLogin,
-              icon: const Icon(Icons.manage_accounts, size: 22),
-              label: Text(
-                S.maybeOf(context)?.Chat_sign_in_to_chat ?? 'Sign In to Chat',
-                style: const TextStyle(fontSize: 16),
-              ),
-            ),
-            const SizedBox(height: 12),
-            OutlinedButton.icon(
-              onPressed: _openCompositeCalculators,
-              icon: const Icon(Icons.calculate_outlined, size: 22),
-              label: Text(
-                S.maybeOf(context)?.Chat_open_calculators ??
-                    'Open Composite Calculators',
-              ),
-            ),
-          ],
+          ),
         ),
       ),
     );
@@ -2034,5 +2026,44 @@ class _ChatScreenState extends State<ChatScreen>
     await viewModel.checkAuthStatus();
     if (!mounted || !viewModel.isLoggedIn) return;
     await Future.wait([viewModel.fetchChats(), viewModel.fetchTools()]);
+  }
+}
+
+class _ComposerSurface extends StatelessWidget {
+  const _ComposerSurface({required this.focusNode, required this.child});
+
+  final FocusNode focusNode;
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    return ListenableBuilder(
+      listenable: focusNode,
+      child: Padding(
+        padding: const EdgeInsets.all(6),
+        child: child,
+      ),
+      builder: (context, child) => AnimatedContainer(
+        duration: MediaQuery.disableAnimationsOf(context)
+            ? Duration.zero
+            : const Duration(milliseconds: 150),
+        decoration: BoxDecoration(
+          color: scheme.surface,
+          borderRadius: BorderRadius.circular(AppRadii.lg),
+          border: Border.all(
+            color: focusNode.hasFocus ? scheme.primary : scheme.outlineVariant,
+          ),
+          boxShadow: [
+            BoxShadow(
+              color: scheme.shadow.withValues(alpha: 0.06),
+              offset: const Offset(0, 3),
+              blurRadius: 14,
+            ),
+          ],
+        ),
+        child: child,
+      ),
+    );
   }
 }

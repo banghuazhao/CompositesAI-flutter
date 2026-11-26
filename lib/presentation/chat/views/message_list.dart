@@ -172,14 +172,16 @@ class _MessageListState extends State<MessageList> {
     if (chatViewModel.isDisposed) return const SizedBox.shrink();
     final messages = chatViewModel.messages;
     final citations = ChatCitationResolver(messages);
+    final horizontalPadding =
+        ChatLayout.horizontalPaddingFor(MediaQuery.sizeOf(context).width);
 
     return ListView.separated(
       controller: chatViewModel.scrollController,
       keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
       padding: EdgeInsets.fromLTRB(
-        ChatLayout.horizontalPaddingFor(MediaQuery.sizeOf(context).width),
-        20,
-        ChatLayout.horizontalPaddingFor(MediaQuery.sizeOf(context).width),
+        horizontalPadding,
+        16,
+        horizontalPadding,
         widget.bottomContentPadding,
       ),
       itemCount: messages.length + 1,
@@ -202,32 +204,32 @@ class _MessageListState extends State<MessageList> {
 
   Widget buildUserMessage(ChatViewModel viewModel, Message message) {
     final scheme = Theme.of(context).colorScheme;
+    final maxWidth =
+        ChatLayout.contentWidthFor(MediaQuery.sizeOf(context).width)
+            .clamp(0.0, 620.0);
     return Column(
       crossAxisAlignment: CrossAxisAlignment.end,
       children: [
         if (message.files.isNotEmpty) buildAttachedFiles(viewModel, message),
         if (message.content.isNotEmpty)
           Align(
-            alignment: Alignment.centerRight,
+            alignment: AlignmentDirectional.centerEnd,
             child: Container(
-              constraints: BoxConstraints(
-                maxWidth: ChatLayout.contentWidthFor(
-                    MediaQuery.sizeOf(context).width),
-              ),
-              padding: const EdgeInsets.symmetric(vertical: 10, horizontal: 16),
+              constraints: BoxConstraints(maxWidth: maxWidth),
+              padding: const EdgeInsets.symmetric(vertical: 10, horizontal: 14),
               decoration: BoxDecoration(
-                color: scheme.secondaryContainer,
-                borderRadius: const BorderRadius.only(
-                  topLeft: Radius.circular(ChatReadingStyle.messageRadius),
-                  topRight: Radius.circular(ChatReadingStyle.messageRadius),
-                  bottomLeft: Radius.circular(ChatReadingStyle.messageRadius),
-                  bottomRight: Radius.circular(4),
+                color: scheme.primaryContainer,
+                borderRadius: const BorderRadiusDirectional.only(
+                  topStart: Radius.circular(ChatReadingStyle.messageRadius),
+                  topEnd: Radius.circular(ChatReadingStyle.messageRadius),
+                  bottomStart: Radius.circular(ChatReadingStyle.messageRadius),
+                  bottomEnd: Radius.circular(5),
                 ),
               ),
               child: SelectableText(
                 message.content,
                 style: ChatReadingStyle.body(context,
-                    color: scheme.onSecondaryContainer),
+                    color: scheme.onPrimaryContainer),
               ),
             ),
           ),

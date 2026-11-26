@@ -17,15 +17,21 @@ Future<LibraryMaterial?> showMaterialLibrary(
   required MaterialKind kind,
   MaterialFromInputs? saveCurrent,
 }) {
+  final settings = context.read<UnitSettings?>();
   return showModalBottomSheet<LibraryMaterial>(
     context: context,
     isScrollControlled: true,
     useSafeArea: true,
     showDragHandle: true,
-    builder: (context) => _MaterialLibrarySheet(
-      kind: kind,
-      saveCurrent: saveCurrent,
-    ),
+    constraints: const BoxConstraints(maxWidth: 640),
+    builder: (context) {
+      final sheet = _MaterialLibrarySheet(kind: kind, saveCurrent: saveCurrent);
+      if (settings == null) return sheet;
+      return ChangeNotifierProvider<UnitSettings>.value(
+        value: settings,
+        child: sheet,
+      );
+    },
   );
 }
 
@@ -44,7 +50,11 @@ class MaterialLibraryButton extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return TextButton.icon(
+    return FilledButton.tonalIcon(
+      style: FilledButton.styleFrom(
+        minimumSize: const Size(48, 44),
+        padding: const EdgeInsets.symmetric(horizontal: 12),
+      ),
       onPressed: () async {
         final material = await showMaterialLibrary(
           context,
@@ -53,7 +63,7 @@ class MaterialLibraryButton extends StatelessWidget {
         );
         if (context.mounted && material != null) onSelected(material);
       },
-      icon: const Icon(Icons.inventory_2_outlined, size: 18),
+      icon: const Icon(Icons.inventory_2_outlined, size: 16),
       label: Text(S.maybeOf(context)?.Calculator_library ?? 'Library'),
     );
   }
@@ -126,23 +136,26 @@ class _MaterialLibrarySheetState extends State<_MaterialLibrarySheet> {
 
         return DraggableScrollableSheet(
           expand: false,
-          initialChildSize: 0.75,
+          initialChildSize: 0.85,
           maxChildSize: 0.95,
           builder: (context, scrollController) => ListView(
             controller: scrollController,
+            keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
             padding: const EdgeInsets.fromLTRB(16, 0, 16, 24),
             children: [
               Text(
                 strings?.Calculator_material_library_title(kind) ??
                     '$kind library',
-                style: theme.textTheme.titleLarge,
+                style: theme.textTheme.headlineSmall,
               ),
               const SizedBox(height: 4),
               Text(
                 strings?.Calculator_material_library_help(units.summary) ??
                     'Values fill in as ${units.summary}. Typical published data '
                         'for preliminary design; check your supplier data sheets.',
-                style: theme.textTheme.bodySmall,
+                style: theme.textTheme.bodySmall?.copyWith(
+                  color: theme.colorScheme.onSurfaceVariant,
+                ),
               ),
               const SizedBox(height: 12),
               TextField(
@@ -153,7 +166,6 @@ class _MaterialLibrarySheetState extends State<_MaterialLibrarySheet> {
                   prefixIcon: const Icon(Icons.search_rounded),
                   hintText: strings?.Calculator_search_materials ??
                       'Search materials',
-                  border: const OutlineInputBorder(),
                   suffixIcon: _query.isEmpty
                       ? null
                       : IconButton(
@@ -165,44 +177,68 @@ class _MaterialLibrarySheetState extends State<_MaterialLibrarySheet> {
                 ),
               ),
               const SizedBox(height: 8),
-              Text(strings?.Calculator_material_order ?? 'Order'),
-              DropdownButton<_MaterialOrder>(
-                key: const ValueKey('material-library-order'),
-                value: _order,
-                isExpanded: true,
-                itemHeight: null,
-                items: [
-                  DropdownMenuItem(
-                    value: _MaterialOrder.original,
-                    child: Text(strings?.Calculator_material_original_order ??
-                        'Original order'),
+              Row(
+                children: [
+                  Icon(
+                    Icons.sort_rounded,
+                    size: 20,
+                    color: theme.colorScheme.onSurfaceVariant,
                   ),
-                  DropdownMenuItem(
-                    value: _MaterialOrder.name,
+                  const SizedBox(width: 8),
+                  Flexible(
                     child: Text(
-                        strings?.Calculator_material_alphabetical_order ??
-                            'Name (A–Z)'),
+                      strings?.Calculator_material_order ?? 'Order',
+                      style: theme.textTheme.labelLarge,
+                    ),
+                  ),
+                  const SizedBox(width: 12),
+                  Expanded(
+                    flex: 2,
+                    child: DropdownButtonHideUnderline(
+                      child: DropdownButton<_MaterialOrder>(
+                        key: const ValueKey('material-library-order'),
+                        value: _order,
+                        isExpanded: true,
+                        itemHeight: null,
+                        borderRadius: BorderRadius.circular(12),
+                        icon: const Icon(Icons.expand_more_rounded, size: 20),
+                        items: [
+                          DropdownMenuItem(
+                            value: _MaterialOrder.original,
+                            child: Text(
+                              strings?.Calculator_material_original_order ??
+                                  'Original order',
+                            ),
+                          ),
+                          DropdownMenuItem(
+                            value: _MaterialOrder.name,
+                            child: Text(
+                              strings?.Calculator_material_alphabetical_order ??
+                                  'Name (A–Z)',
+                            ),
+                          ),
+                        ],
+                        onChanged: (order) {
+                          if (order != null && order != _order) {
+                            setState(() => _order = order);
+                          }
+                        },
+                      ),
+                    ),
                   ),
                 ],
-                onChanged: (order) {
-                  if (order != null && order != _order) {
-                    setState(() => _order = order);
-                  }
-                },
               ),
-              if (widget.saveCurrent != null) ...[
-                const SizedBox(height: 8),
+              const Divider(),
+              if (widget.saveCurrent != null)
                 Align(
                   alignment: Alignment.centerLeft,
                   child: TextButton.icon(
                     onPressed: _saving ? null : _saveCurrent,
-                    icon: const Icon(Icons.bookmark_add_outlined),
+                    icon: const Icon(Icons.bookmark_add_outlined, size: 18),
                     label: Text(strings?.Calculator_save_current_material ??
                         'Save current inputs as a material'),
                   ),
                 ),
-              ],
-              const SizedBox(height: 8),
               const MaterialLibraryExportButton(),
               if (custom.isNotEmpty) ...[
                 _sectionLabel(context,
@@ -254,15 +290,23 @@ class _MaterialLibrarySheetState extends State<_MaterialLibrarySheet> {
   }
 
   Widget _tile(BuildContext context, LibraryMaterial material, Units units) {
-    final details = [
-      material.summary(units),
-      if (material.source.isNotEmpty) material.source,
-    ].join('\n');
+    final theme = Theme.of(context);
+    final detailStyle = theme.textTheme.bodySmall?.copyWith(
+      color: theme.colorScheme.onSurfaceVariant,
+    );
     return Card(
       margin: const EdgeInsets.symmetric(vertical: 4),
       child: ListTile(
-        title: Text(material.name),
-        subtitle: Text(details),
+        title: Text(material.name, style: theme.textTheme.titleMedium),
+        subtitle: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(material.summary(units), style: detailStyle),
+            if (material.source.isNotEmpty)
+              Text(material.source, style: detailStyle),
+          ],
+        ),
         isThreeLine: material.source.isNotEmpty,
         onTap: () => _selectMaterial(material),
         trailing: Row(

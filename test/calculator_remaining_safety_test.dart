@@ -277,6 +277,39 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
+  testWidgets('mixture example calculates and presets retain hidden CTEs',
+      (tester) async {
+    await _prepare(tester, const RulesOfMixturePage());
+    await _tap(tester, find.text('Load example'));
+    expect(_fieldText(tester, 'Volume Fraction (0.0 ~ 1.0)'), '0.6');
+    const matrixCte = '0.000045123456789012';
+    await _enter(tester, 'ɑ (1/°C)', matrixCte);
+    await _enter(tester, 'Volume Fraction (0.0 ~ 1.0)', '0.6000');
+    await _tap(tester, find.byType(DropdownButton<AnalysisType>));
+    await _tap(tester, find.text('Elastic').last);
+    expect(_field('ɑ (1/°C)'), findsNothing);
+
+    await _tap(tester, find.text('Save setup'));
+    final dialog = find.byType(AlertDialog);
+    await tester.enterText(
+      find.descendant(of: dialog, matching: find.byType(TextFormField)),
+      'Carbon and epoxy',
+    );
+    await _tap(
+        tester, find.descendant(of: dialog, matching: find.text('Save')));
+    await _tap(tester, find.text('Saved setups'));
+    await _tap(tester, find.text('Carbon and epoxy'));
+
+    expect(_field('ɑ (1/°C)'), findsNothing);
+    expect(_fieldText(tester, 'Volume Fraction (0.0 ~ 1.0)'), '0.6000');
+    await _thermal(tester);
+    expect(
+        double.parse(_fieldText(tester, 'ɑ (1/°C)')), double.parse(matrixCte));
+    await _tap(tester, find.text('Calculate'));
+    expect(find.byType(RulesOfMixtureResultPage), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
+
   for (final matrixCte in ['0', '-2e-6']) {
     testWidgets(
         'thermal mixture accepts matrix CTE $matrixCte without hidden fiber shear CTE',

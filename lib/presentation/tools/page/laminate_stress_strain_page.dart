@@ -1,9 +1,9 @@
 import 'package:composite_calculator/composite_calculator.dart';
 import 'package:flutter/material.dart';
+import 'package:provider/provider.dart';
 import 'package:swiftcomp/presentation/tools/model/calc_report.dart';
 import 'package:swiftcomp/presentation/tools/model/unit_system.dart';
 import 'package:swiftcomp/presentation/tools/widget/lamina_inputs_mixin.dart';
-import 'package:swiftcomp/presentation/tools/widget/legacy_staggered_grid.dart';
 import 'package:linalg/linalg.dart';
 import 'package:swiftcomp/generated/l10n.dart';
 import 'package:swiftcomp/presentation/tools/model/layer_thickness.dart';
@@ -18,10 +18,17 @@ import 'package:swiftcomp/presentation/tools/widget/layer_thickness_row.dart';
 import 'package:swiftcomp/presentation/tools/widget/layup_sequence_row.dart';
 
 import 'laminate_stress_strain_result_page.dart';
+import '../widget/calculator_form.dart';
+import '../widget/numeric_input_draft.dart';
+import '../model/calculator_examples.dart';
+import '../model/calculator_input_snapshot.dart';
 import '../model/calculator_result_validation.dart';
+import '../model/calculator_setup.dart';
 
 class LaminateStressStrainPage extends StatefulWidget {
-  const LaminateStressStrainPage({Key? key}) : super(key: key);
+  const LaminateStressStrainPage({super.key, this.initialSetup});
+
+  final CalculatorSetup? initialSetup;
 
   @override
   _LaminateStressStrainPageState createState() =>
@@ -34,8 +41,8 @@ class _LaminateStressStrainPageState extends State<LaminateStressStrainPage>
       TransverselyIsotropicMaterial();
   LayupSequence layupSequence = LayupSequence();
   LayerThickness layerThickness = LayerThickness();
-  final LaminateStress _stressDraft = LaminateStress();
-  final LaminateStrain _strainDraft = LaminateStrain();
+  LaminateStress _stressDraft = LaminateStress();
+  LaminateStrain _strainDraft = LaminateStrain();
   final List<TextEditingController> _stressControllers =
       List.generate(6, (_) => TextEditingController());
   final List<TextEditingController> _strainControllers =
@@ -50,6 +57,77 @@ class _LaminateStressStrainPageState extends State<LaminateStressStrainPage>
       transverselyIsotropicMaterial;
 
   @override
+  void initState() {
+    super.initState();
+    final inputs = widget.initialSetup?.inputs;
+    if (inputs == null) return;
+    _stressMode = inputs['stressMode'] != false;
+    laminaMaterial.restoreLaminaInputs(inputs);
+    final layup = inputs['layup'];
+    if (layup is String) layupSequence.value = layup;
+    layerThickness.value = inputs.inputNumber('thickness');
+    _restoreLoadDrafts(inputs['stress'], inputs['strain']);
+  }
+
+  Map<String, Object?> _captureInputs() => {
+        'stressMode': _stressMode,
+        ...laminaMaterial.captureLaminaInputs(),
+        'layup': layupSequence.stringValue,
+        'thickness': finiteInput(layerThickness.value),
+        'stress': [
+          for (final controller in _stressControllers) controller.text
+        ],
+        'strain': [
+          for (final controller in _strainControllers) controller.text
+        ],
+      };
+
+  void _restoreLoadDrafts(Object? stress, Object? strain) {
+    final stressValues = restoreNumericInputDrafts(_stressControllers, stress);
+    _stressDraft = LaminateStress.from(
+      stressValues[0],
+      stressValues[1],
+      stressValues[2],
+      stressValues[3],
+      stressValues[4],
+      stressValues[5],
+    );
+    final strainValues = restoreNumericInputDrafts(_strainControllers, strain);
+    _strainDraft = LaminateStrain.from(
+      strainValues[0],
+      strainValues[1],
+      strainValues[2],
+      strainValues[3],
+      strainValues[4],
+      strainValues[5],
+    );
+  }
+
+  void _loadExample() {
+    final units = this.units;
+    setState(() {
+      _stressMode = true;
+      transverselyIsotropicMaterial = TransverselyIsotropicMaterial();
+      exampleLamina.applyToLamina(laminaMaterial, units);
+      layupSequence = LayupSequence()..value = exampleLaminateLayup;
+      layerThickness.value = units.lengthFromMm(examplePlyThicknessMm);
+      _restoreLoadDrafts(
+        [
+          units.forceResultantFromNPerMm(80),
+          units.forceResultantFromNPerMm(15),
+          units.forceResultantFromNPerMm(5),
+          units.momentResultantFromN(2),
+          0,
+          0,
+        ],
+        [.001, -.0002, .0001, units.curvatureFromPerMm(.0005), 0, 0],
+      );
+      validate = false;
+      inputRevision++;
+    });
+  }
+
+  @override
   void dispose() {
     for (final controller in [..._stressControllers, ..._strainControllers]) {
       controller.dispose();
@@ -60,41 +138,22 @@ class _LaminateStressStrainPageState extends State<LaminateStressStrainPage>
 
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
-        appBar: AppBar(
-          leading: IconButton(
-            icon: const Icon(Icons.arrow_back_ios_outlined),
-            onPressed: () => Navigator.of(context).pop(),
-          ),
-          title: Text(S.of(context).Laminar_stressstrain),
-        ),
-        floatingActionButton: FloatingActionButton.extended(
-          onPressed: () {
-            setState(() {
-              validate = true;
-            });
-            _calculate();
-          },
-          label: Text(S.of(context).Calculate),
-        ),
-        body: GestureDetector(
-          behavior: HitTestBehavior.opaque,
-          onPanDown: (_) {
-            FocusScope.of(context).requestFocus(FocusNode());
-          },
-          child: SafeArea(
-              child: StaggeredGridView.countBuilder(
-                  padding: const EdgeInsets.fromLTRB(20, 20, 20, 100),
-                  crossAxisCount: 8,
-                  itemCount: itemList.length,
-                  staggeredTileBuilder: (int index) => StaggeredTile.fit(
-                      MediaQuery.of(context).size.width > 600 ? 4 : 8),
-                  mainAxisSpacing: 12,
-                  crossAxisSpacing: 12,
-                  itemBuilder: (BuildContext context, int index) {
-                    return itemList[index];
-                  })),
-        ));
+    return CalculatorForm(
+      title: S.of(context).Laminar_stressstrain,
+      calculator: CalculatorKind.laminateStressStrain,
+      unitSystem: context
+          .select<UnitSettings, UnitSystem>((settings) => settings.system),
+      onLoadExample: _loadExample,
+      captureInputs: _captureInputs,
+      buildSavedEditor: (setup) =>
+          LaminateStressStrainPage(initialSetup: setup),
+      confirmLoadExample: widget.initialSetup != null,
+      sections: itemList,
+      onCalculate: () {
+        setState(() => validate = true);
+        _calculate();
+      },
+    );
   }
 
   List<Widget> get itemList {
@@ -104,6 +163,7 @@ class _LaminateStressStrainPageState extends State<LaminateStressStrainPage>
         validate: validate,
         isPlaneStress: true,
         revision: inputRevision,
+        showExactValues: widget.initialSetup != null,
         onMaterialSelected: applyLibraryMaterial,
         saveCurrent: saveCurrentMaterial,
       ),
@@ -184,40 +244,36 @@ class _LaminateStressStrainPageState extends State<LaminateStressStrainPage>
       return;
     }
 
-    Navigator.push(
+    pushCalculatorResult(
         context,
-        MaterialPageRoute(
-            builder: (context) => LaminateStressStrainResultPage(
-                  inputTensor: mechanicalTensor,
-                  output: output,
-                  thickness: input.layerThickness,
-                  Q: QMatrices,
-                  inputs: [
-                    ReportInputs.lamina(transverselyIsotropicMaterial, units),
-                    ReportInputs.layup(
-                        layupSequence.stringValue, layerThickness.value, units),
-                    input.tensorType == TensorType.stress
-                        ? ValuesSection('Applied stress resultants', [
-                            ReportEntry('N11', input.N11, units.forceResultant),
-                            ReportEntry('N22', input.N22, units.forceResultant),
-                            ReportEntry('N12', input.N12, units.forceResultant),
-                            ReportEntry(
-                                'M11', input.M11, units.momentResultant),
-                            ReportEntry(
-                                'M22', input.M22, units.momentResultant),
-                            ReportEntry(
-                                'M12', input.M12, units.momentResultant),
-                          ])
-                        : ValuesSection('Applied midplane strains', [
-                            ReportEntry('ε11', input.epsilon11),
-                            ReportEntry('ε22', input.epsilon22),
-                            ReportEntry('ε12', input.epsilon12),
-                            ReportEntry('κ11', input.kappa11, units.curvature),
-                            ReportEntry('κ22', input.kappa22, units.curvature),
-                            ReportEntry('κ12', input.kappa12, units.curvature),
-                          ]),
-                  ],
-                )));
+        (context) => LaminateStressStrainResultPage(
+              inputTensor: mechanicalTensor,
+              output: output,
+              thickness: input.layerThickness,
+              Q: QMatrices,
+              inputs: [
+                ReportInputs.lamina(transverselyIsotropicMaterial, units),
+                ReportInputs.layup(
+                    layupSequence.stringValue, layerThickness.value, units),
+                input.tensorType == TensorType.stress
+                    ? ValuesSection('Applied stress resultants', [
+                        ReportEntry('N11', input.N11, units.forceResultant),
+                        ReportEntry('N22', input.N22, units.forceResultant),
+                        ReportEntry('N12', input.N12, units.forceResultant),
+                        ReportEntry('M11', input.M11, units.momentResultant),
+                        ReportEntry('M22', input.M22, units.momentResultant),
+                        ReportEntry('M12', input.M12, units.momentResultant),
+                      ])
+                    : ValuesSection('Applied midplane strains', [
+                        ReportEntry('ε11', input.epsilon11),
+                        ReportEntry('ε22', input.epsilon22),
+                        ReportEntry('ε12', input.epsilon12),
+                        ReportEntry('κ11', input.kappa11, units.curvature),
+                        ReportEntry('κ22', input.kappa22, units.curvature),
+                        ReportEntry('κ12', input.kappa12, units.curvature),
+                      ]),
+              ],
+            ));
   }
 
   void _showCalculationError() {

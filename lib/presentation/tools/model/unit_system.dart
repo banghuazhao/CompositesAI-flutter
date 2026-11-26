@@ -61,11 +61,20 @@ class Units {
   // Conversions from SI (GPa, MPa, mm, 1/°C) into this system.
   static const double _gpaPerMsi = 6.894757293168361;
   static const double _mpaPerKsi = 6.894757293168361;
+  static const double _mmPerInch = 25.4;
 
   double modulusFromGPa(double gpa) => isSI ? gpa : gpa / _gpaPerMsi;
   double stressFromMPa(double mpa) => isSI ? mpa : mpa / _mpaPerKsi;
-  double lengthFromMm(double mm) => isSI ? mm : mm / 25.4;
+  double lengthFromMm(double mm) => isSI ? mm : mm / _mmPerInch;
   double cteFromPerC(double perC) => isSI ? perC : perC / 1.8;
+  double temperatureDifferenceFromC(double difference) =>
+      isSI ? difference : difference * 1.8;
+  double forceResultantFromNPerMm(double force) =>
+      isSI ? force : force / (_mpaPerKsi * _mmPerInch);
+  double momentResultantFromN(double moment) =>
+      isSI ? moment : moment / (_mpaPerKsi * _mmPerInch * _mmPerInch);
+  double curvatureFromPerMm(double curvature) =>
+      isSI ? curvature : curvature * _mmPerInch;
 
   double modulusToGPa(double value) => isSI ? value : value * _gpaPerMsi;
   double stressToMPa(double value) => isSI ? value : value * _mpaPerKsi;

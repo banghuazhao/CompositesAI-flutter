@@ -23,16 +23,19 @@ mixin LaminaInputsMixin<T extends StatefulWidget> on State<T> {
 
   Units get units => context.read<UnitSettings>().units;
 
-  void applyLibraryMaterial(LibraryMaterial material) {
+  /// Applies the values without rebuilding so callers can set other inputs too.
+  void applyMaterialValues(LibraryMaterial material) {
     final units = this.units;
-    setState(() {
-      material.applyToLamina(laminaMaterial, units);
-      final cte = laminaCte;
-      if (cte != null) material.applyCte(cte, units);
-      final strengths = laminaStrengths;
-      if (strengths != null) material.applyStrengths(strengths, units);
-      inputRevision++;
-    });
+    material.applyToLamina(laminaMaterial, units);
+    final cte = laminaCte;
+    if (cte != null) material.applyCte(cte, units);
+    final strengths = laminaStrengths;
+    if (strengths != null) material.applyStrengths(strengths, units);
+    inputRevision++;
+  }
+
+  void applyLibraryMaterial(LibraryMaterial material) {
+    setState(() => applyMaterialValues(material));
     final missing = [
       if (laminaStrengths != null && !material.hasStrengths) 'strengths',
     ];

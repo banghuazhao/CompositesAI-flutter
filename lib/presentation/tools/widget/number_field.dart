@@ -1,4 +1,7 @@
+import 'dart:ui' show FontFeature;
+
 import 'package:flutter/material.dart';
+import 'package:swiftcomp/generated/l10n.dart';
 
 import '../model/unit_system.dart';
 import 'calculator_validation_localization.dart';
@@ -37,6 +40,9 @@ class NumberField extends StatelessWidget {
       initialValue: showExactValue
           ? value?.toString().replaceFirst(RegExp(r'\.0$'), '')
           : formatInputNumber(value),
+      style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+        fontFeatures: const [FontFeature.tabularFigures()],
+      ),
       keyboardType: TextInputType.numberWithOptions(
         decimal: true,
         signed: signed,
@@ -44,7 +50,6 @@ class NumberField extends StatelessWidget {
       decoration: InputDecoration(
         isDense: true,
         contentPadding: const EdgeInsets.all(12),
-        border: const OutlineInputBorder(),
         labelText: withUnit(label, unit),
         errorText: localizeCalculatorValidation(context, errorText),
         errorMaxLines: 2,
@@ -96,59 +101,79 @@ class InputCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Card(
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12.0)),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          ListTile(
-            title: Row(
-              children: [
-                Flexible(
-                  child: Text(
-                    title,
-                    style: Theme.of(context).textTheme.titleMedium,
+    final theme = Theme.of(context);
+    final strings = S.maybeOf(context);
+    final information = help == null
+        ? null
+        : IconButton(
+            tooltip: '${strings?.Description ?? 'Description'} · $title',
+            onPressed: () => showDialog<void>(
+              context: context,
+              builder: (context) => AlertDialog(
+                title: Text(title),
+                scrollable: true,
+                content: help,
+                actions: [
+                  TextButton(
+                    onPressed: () => Navigator.of(context).pop(),
+                    child: Text(
+                      MaterialLocalizations.of(context).closeButtonLabel,
+                    ),
                   ),
-                ),
-                if (help != null)
-                  IconButton(
-                    tooltip: 'About $title',
-                    onPressed: () => showDialog<void>(
-                      context: context,
-                      builder: (context) => Dialog(
-                        insetPadding: const EdgeInsets.all(20),
-                        shape: RoundedRectangleBorder(
-                          borderRadius: BorderRadius.circular(12.0),
-                        ),
-                        child: Padding(
-                          padding: const EdgeInsets.fromLTRB(12, 20, 12, 20),
-                          child: help,
-                        ),
+                ],
+              ),
+            ),
+            icon: const Icon(Icons.info_outline_rounded, size: 18),
+            color: theme.colorScheme.onSurfaceVariant,
+          );
+    final action = this.action;
+    return Card(
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(14, 4, 14, 14),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            LayoutBuilder(
+              builder: (context, constraints) {
+                final stackAction = action != null &&
+                    constraints.maxWidth <
+                        MediaQuery.textScalerOf(context).scale(240);
+                return Column(
+                  crossAxisAlignment: CrossAxisAlignment.end,
+                  children: [
+                    ConstrainedBox(
+                      constraints: const BoxConstraints(minHeight: 48),
+                      child: Row(
+                        children: [
+                          Expanded(
+                            child: Semantics(
+                              header: true,
+                              child: Text(
+                                title,
+                                style: theme.textTheme.titleMedium,
+                              ),
+                            ),
+                          ),
+                          if (information != null) information,
+                          if (action != null && !stackAction) action,
+                        ],
                       ),
                     ),
-                    icon: const Icon(
-                      Icons.help_outline_rounded,
-                      color: Colors.grey,
-                    ),
-                  ),
-              ],
+                    if (stackAction) action,
+                  ],
+                );
+              },
             ),
-            trailing: action,
-          ),
-          Padding(
-            padding: const EdgeInsets.fromLTRB(16, 0, 16, 20),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: children,
-            ),
-          ),
-        ],
+            const SizedBox(height: 4),
+            ...children,
+          ],
+        ),
       ),
     );
   }
 }
 
-/// Lays out fields two per row, padding an odd last row with a spacer.
+/// Pairs input fields when there is room for their labels and values.
 class FieldGrid extends StatelessWidget {
   const FieldGrid({super.key, required this.fields});
 
@@ -156,23 +181,19 @@ class FieldGrid extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final rows = <Widget>[];
-    for (var i = 0; i < fields.length; i += 2) {
-      if (rows.isNotEmpty) rows.add(const SizedBox(height: 12));
-      rows.add(Row(
-        crossAxisAlignment: CrossAxisAlignment.start,
+    return LayoutBuilder(builder: (context, constraints) {
+      const gap = 10.0;
+      final pair =
+          constraints.maxWidth >= MediaQuery.textScalerOf(context).scale(238);
+      final fieldWidth =
+          pair ? (constraints.maxWidth - gap) / 2 : constraints.maxWidth;
+      return Wrap(
+        spacing: gap,
+        runSpacing: gap,
         children: [
-          Expanded(child: fields[i]),
-          const SizedBox(width: 12),
-          Expanded(
-            child: i + 1 < fields.length ? fields[i + 1] : const SizedBox(),
-          ),
+          for (final field in fields) SizedBox(width: fieldWidth, child: field),
         ],
-      ));
-    }
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: rows,
-    );
+      );
+    });
   }
 }

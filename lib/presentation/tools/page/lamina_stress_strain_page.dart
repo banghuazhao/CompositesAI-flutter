@@ -1,6 +1,6 @@
 import 'package:composite_calculator/composite_calculator.dart';
 import 'package:flutter/material.dart';
-import 'package:swiftcomp/presentation/tools/widget/legacy_staggered_grid.dart';
+import 'package:provider/provider.dart';
 import 'package:swiftcomp/generated/l10n.dart';
 import 'package:swiftcomp/presentation/tools/model/angle_model.dart';
 import 'package:swiftcomp/presentation/tools/model/delta_t.dart';
@@ -15,15 +15,22 @@ import 'package:swiftcomp/presentation/tools/widget/lamina_constants_row.dart';
 import 'package:swiftcomp/presentation/tools/widget/layup_angle_row.dart';
 import 'package:swiftcomp/presentation/tools/widget/plane_stress_strain_row.dart';
 
+import '../widget/calculator_form.dart';
 import '../../tools/widget/delta_temperature_row.dart';
 import '../model/calc_report.dart';
+import '../model/calculator_examples.dart';
+import '../model/calculator_input_snapshot.dart';
 import '../model/calculator_result_validation.dart';
+import '../model/calculator_setup.dart';
 import '../model/unit_system.dart';
 import '../widget/lamina_inputs_mixin.dart';
+import '../widget/numeric_input_draft.dart';
 import '../widget/transversely_thermal_constants_row.dart';
 
 class LaminaStressStrainPage extends StatefulWidget {
-  LaminaStressStrainPage({Key? key}) : super(key: key);
+  const LaminaStressStrainPage({super.key, this.initialSetup});
+
+  final CalculatorSetup? initialSetup;
 
   @override
   _LaminaStressStrainPageState createState() => _LaminaStressStrainPageState();
@@ -38,12 +45,14 @@ class _LaminaStressStrainPageState extends State<LaminaStressStrainPage>
       TransverselyIsotropicCTE();
   LayupAngle layupAngle = LayupAngle();
   DeltaTemperature deltaTemperature = DeltaTemperature();
-  final PlaneStress _stressDraft = PlaneStress();
-  final PlaneStrain _strainDraft = PlaneStrain();
+  PlaneStress _stressDraft = PlaneStress();
+  PlaneStrain _strainDraft = PlaneStrain();
   final List<TextEditingController> _stressControllers =
       List.generate(3, (_) => TextEditingController());
   final List<TextEditingController> _strainControllers =
       List.generate(3, (_) => TextEditingController());
+  final _angleController = TextEditingController();
+  final _temperatureController = TextEditingController();
   bool _stressMode = true;
   MechanicalTensor get mechanicalTensor =>
       _stressMode ? _stressDraft : _strainDraft;
@@ -57,52 +66,104 @@ class _LaminaStressStrainPageState extends State<LaminaStressStrainPage>
   TransverselyIsotropicCTE? get laminaCte => transverselyIsotropicCTE;
 
   @override
+  void initState() {
+    super.initState();
+    final inputs = widget.initialSetup?.inputs;
+    if (inputs == null) return;
+    analysisType = inputs.inputAnalysisType;
+    _stressMode = inputs['stressMode'] != false;
+    laminaMaterial.restoreLaminaInputs(inputs);
+    transverselyIsotropicCTE.restoreCteInputs(inputs);
+    layupAngle.value =
+        restoreNumericInputDraft(_angleController, inputs['angle']);
+    deltaTemperature.value =
+        restoreNumericInputDraft(_temperatureController, inputs['deltaT']);
+    _restoreLoadDrafts(inputs['stress'], inputs['strain']);
+  }
+
+  Map<String, Object?> _captureInputs() => {
+        'analysisType': analysisType.toJson(),
+        'stressMode': _stressMode,
+        ...laminaMaterial.captureLaminaInputs(),
+        ...transverselyIsotropicCTE.captureCteInputs(),
+        'angle': _angleController.text,
+        'deltaT': _temperatureController.text,
+        'stress': [
+          for (final controller in _stressControllers) controller.text
+        ],
+        'strain': [
+          for (final controller in _strainControllers) controller.text
+        ],
+      };
+
+  void _restoreLoadDrafts(Object? stress, Object? strain) {
+    final stressValues = restoreNumericInputDrafts(_stressControllers, stress);
+    _stressDraft = PlaneStress.from(
+      stressValues[0],
+      stressValues[1],
+      stressValues[2],
+    );
+    final strainValues = restoreNumericInputDrafts(_strainControllers, strain);
+    _strainDraft = PlaneStrain.from(
+      strainValues[0],
+      strainValues[1],
+      strainValues[2],
+    );
+  }
+
+  void _loadExample() {
+    final units = this.units;
+    setState(() {
+      analysisType = AnalysisType.thermalElastic;
+      _stressMode = true;
+      transverselyIsotropicMaterial = TransverselyIsotropicMaterial();
+      transverselyIsotropicCTE = TransverselyIsotropicCTE();
+      exampleLamina.applyToLamina(laminaMaterial, units);
+      exampleLamina.applyCte(transverselyIsotropicCTE, units);
+      layupAngle.value = restoreNumericInputDraft(_angleController, 30);
+      deltaTemperature.value = restoreNumericInputDraft(
+        _temperatureController,
+        units.temperatureDifferenceFromC(-55),
+      );
+      _restoreLoadDrafts(
+        [
+          units.stressFromMPa(100),
+          units.stressFromMPa(15),
+          units.stressFromMPa(8)
+        ],
+        [.001, -.0002, .0004],
+      );
+      validate = false;
+      inputRevision++;
+    });
+  }
+
+  @override
   void dispose() {
     for (final controller in [..._stressControllers, ..._strainControllers]) {
       controller.dispose();
     }
+    _angleController.dispose();
+    _temperatureController.dispose();
     super.dispose();
   }
 
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
-      appBar: AppBar(
-        leading: IconButton(
-          icon: const Icon(Icons.arrow_back_ios_outlined),
-          onPressed: () => Navigator.of(context).pop(),
-        ),
-        title: Text(S.of(context).Lamina_stressstrain),
-      ),
-      floatingActionButton: FloatingActionButton.extended(
-        onPressed: () {
-          setState(() {
-            validate = true;
-          });
-          _calculate();
-        },
-        label: Text(S.of(context).Calculate),
-      ),
-      body: GestureDetector(
-        behavior: HitTestBehavior.opaque,
-        onPanDown: (_) {
-          FocusScope.of(context).requestFocus(FocusNode());
-        },
-        child: SafeArea(
-          child: StaggeredGridView.countBuilder(
-            padding: const EdgeInsets.fromLTRB(20, 20, 20, 100),
-            crossAxisCount: 8,
-            itemCount: itemList.length,
-            staggeredTileBuilder: (int index) => StaggeredTile.fit(
-                MediaQuery.of(context).size.width > 600 ? 4 : 8),
-            mainAxisSpacing: 12,
-            crossAxisSpacing: 12,
-            itemBuilder: (BuildContext context, int index) {
-              return itemList[index];
-            },
-          ),
-        ),
-      ),
+    return CalculatorForm(
+      title: S.of(context).Lamina_stressstrain,
+      calculator: CalculatorKind.laminaStressStrain,
+      unitSystem: context
+          .select<UnitSettings, UnitSystem>((settings) => settings.system),
+      onLoadExample: _loadExample,
+      captureInputs: _captureInputs,
+      buildSavedEditor: (setup) => LaminaStressStrainPage(initialSetup: setup),
+      confirmLoadExample: widget.initialSetup != null,
+      sections: itemList,
+      onCalculate: () {
+        setState(() => validate = true);
+        _calculate();
+      },
     );
   }
 
@@ -121,6 +182,7 @@ class _LaminaStressStrainPageState extends State<LaminaStressStrainPage>
         validate: validate,
         isPlaneStress: true,
         revision: inputRevision,
+        showExactValues: widget.initialSetup != null,
         onMaterialSelected: applyLibraryMaterial,
         saveCurrent: saveCurrentMaterial,
       ),
@@ -129,15 +191,18 @@ class _LaminaStressStrainPageState extends State<LaminaStressStrainPage>
           material: transverselyIsotropicCTE,
           validate: validate,
           revision: inputRevision,
+          showExactValues: widget.initialSetup != null,
         ),
       if (analysisType == AnalysisType.thermalElastic)
         DeltaTemperatureRow(
           deltaTemperature: deltaTemperature,
           validate: validate,
+          controller: _temperatureController,
         ),
       LayupAngleRow(
         layupAngle: layupAngle,
         validate: validate,
+        controller: _angleController,
       ),
       PlaneStressStrainRow(
         mechanicalTensor: mechanicalTensor,
@@ -235,11 +300,10 @@ class _LaminaStressStrainPageState extends State<LaminaStressStrainPage>
         applied,
       ];
 
-      Navigator.push(
+      pushCalculatorResult(
           context,
-          MaterialPageRoute(
-              builder: (context) =>
-                  LaminaStressStrainResult(output: output, inputs: inputs)));
+          (context) =>
+              LaminaStressStrainResult(output: output, inputs: inputs));
     }
   }
 

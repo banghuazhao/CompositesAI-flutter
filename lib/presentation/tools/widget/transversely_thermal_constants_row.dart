@@ -13,6 +13,7 @@ class TransverselyThermalConstantsRow extends StatelessWidget {
   final bool shouldConsider12;
   final bool validate;
   final int revision;
+  final bool showExactValues;
 
   const TransverselyThermalConstantsRow(
       {Key? key,
@@ -20,7 +21,8 @@ class TransverselyThermalConstantsRow extends StatelessWidget {
       this.title = "CTEs",
       this.shouldConsider12 = true,
       required this.validate,
-      this.revision = 0})
+      this.revision = 0,
+      this.showExactValues = false})
       : super(key: key);
 
   @override
@@ -36,6 +38,7 @@ class TransverselyThermalConstantsRow extends StatelessWidget {
             unit: units.cte,
             value: material.alpha11,
             revision: revision,
+            showExactValue: showExactValues,
             signed: true,
             errorText: validate ? validateCTEs(material.alpha11) : null,
             onChanged: (value) => material.alpha11 = value,
@@ -45,6 +48,7 @@ class TransverselyThermalConstantsRow extends StatelessWidget {
             unit: units.cte,
             value: material.alpha22,
             revision: revision,
+            showExactValue: showExactValues,
             signed: true,
             errorText: validate ? validateCTEs(material.alpha22) : null,
             onChanged: (value) => material.alpha22 = value,
@@ -55,6 +59,7 @@ class TransverselyThermalConstantsRow extends StatelessWidget {
               unit: units.cte,
               value: material.alpha12,
               revision: revision,
+              showExactValue: showExactValues,
               signed: true,
               errorText: validate ? validateCTEs(material.alpha12) : null,
               onChanged: (value) => material.alpha12 = value,

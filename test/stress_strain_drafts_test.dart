@@ -183,6 +183,83 @@ void main() {
       await _switch(tester, laminate, strain: false);
       expect(_text(tester, _stressLabels(laminate).first), '100');
     });
+
+    testWidgets('$name example converts loading and calculates in US units',
+        (tester) async {
+      final settings = UnitSettings();
+      addTearDown(settings.dispose);
+      await settings.setSystem(UnitSystem.us);
+      await _open(tester, laminate, settings: settings);
+      await _tap(tester, find.text('Load example'));
+
+      final stress =
+          double.parse(_text(tester, _stressLabels(laminate, us: true).first));
+      if (laminate) {
+        expect(stress, closeTo(80 / 175.126835, 1e-8));
+        expect(
+          double.parse(_text(tester, 'M11 (kip·in/in)')),
+          closeTo(2 / (175.126835 * 25.4), 1e-9),
+        );
+        expect(double.parse(_text(tester, 'Thickness (in)')),
+            closeTo(.125 / 25.4, 1e-12));
+        await _switch(tester, true, strain: true);
+        expect(double.parse(_text(tester, '𝞳11 (1/in)')),
+            closeTo(.0005 * 25.4, 1e-12));
+      } else {
+        expect(stress, closeTo(14.5037738, 1e-6));
+        expect(double.parse(_text(tester, 'ΔT (°F)')), -99);
+      }
+
+      await _tap(tester, find.text('Calculate'));
+      expect(
+        find.byType(laminate
+            ? LaminateStressStrainResultPage
+            : LaminaStressStrainResult),
+        findsOneWidget,
+      );
+      expect(tester.takeException(), isNull);
+    });
+
+    testWidgets('$name saved setup restores precision, raw drafts and units',
+        (tester) async {
+      final settings = UnitSettings();
+      addTearDown(settings.dispose);
+      await _open(tester, laminate, settings: settings);
+      await _tap(tester, find.text('Load example'));
+      const preciseModulus = '126.123456789012';
+      await _enter(tester, 'E1 (GPa)', preciseModulus);
+      await _enter(tester, _stressLabels(laminate).first, '1e-');
+      await _switch(tester, laminate, strain: true);
+      await _enter(tester, _strainLabels(laminate).first, '.0010');
+
+      await _tap(tester, find.text('Save setup'));
+      final dialog = find.byType(AlertDialog);
+      await tester.enterText(
+        find.descendant(of: dialog, matching: find.byType(TextFormField)),
+        'Design draft',
+      );
+      await _tap(
+          tester, find.descendant(of: dialog, matching: find.text('Save')));
+      await settings.setSystem(UnitSystem.us);
+      await tester.pumpAndSettle();
+      await _tap(tester, find.text('Saved setups'));
+      await _tap(tester, find.text('Design draft'));
+
+      expect(settings.system, UnitSystem.us);
+      expect(_text(tester, 'E1 (GPa)'), preciseModulus);
+      expect(_text(tester, _strainLabels(laminate).first), '.0010');
+      await _switch(tester, laminate, strain: false);
+      expect(_text(tester, _stressLabels(laminate).first), '1e-');
+      expect(_tensor(tester, laminate).isValid(), isFalse);
+      await _switch(tester, laminate, strain: true);
+      await _tap(tester, find.text('Calculate'));
+      final result = find.byType(
+          laminate ? LaminateStressStrainResultPage : LaminaStressStrainResult);
+      expect(result, findsOneWidget);
+      expect(tester.element(result).read<UnitSettings>().system, UnitSystem.si);
+      expect(settings.system, UnitSystem.us);
+      expect(tester.takeException(), isNull);
+    });
   }
 
   testWidgets(

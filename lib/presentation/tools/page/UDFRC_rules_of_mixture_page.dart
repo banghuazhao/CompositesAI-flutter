@@ -1,6 +1,5 @@
 import 'package:composite_calculator/composite_calculator.dart';
 import 'package:flutter/material.dart';
-import 'package:swiftcomp/presentation/tools/widget/legacy_staggered_grid.dart';
 import 'package:swiftcomp/generated/l10n.dart';
 import 'package:swiftcomp/presentation/tools/model/material_model.dart';
 import 'package:swiftcomp/presentation/tools/model/volume_fraction_model.dart';
@@ -12,18 +11,25 @@ import 'package:swiftcomp/presentation/tools/widget/isotropic_thermal_constants_
 import 'package:swiftcomp/presentation/tools/widget/transversely_isotropic_row.dart';
 import 'package:swiftcomp/presentation/tools/widget/volume_fraction_row.dart';
 
+import '../widget/calculator_form.dart';
+import '../widget/numeric_input_draft.dart';
 import '../../tools/model/thermal_model.dart';
 import '../../tools/widget/analysis_type_row.dart';
 import '../widget/transversely_thermal_constants_row.dart';
 import 'package:provider/provider.dart';
 
 import '../model/calc_report.dart';
+import '../model/calculator_examples.dart';
+import '../model/calculator_input_snapshot.dart';
 import '../model/calculator_result_validation.dart';
+import '../model/calculator_setup.dart';
 import '../model/material_library.dart';
 import '../model/unit_system.dart';
 
 class RulesOfMixturePage extends StatefulWidget {
-  const RulesOfMixturePage({Key? key}) : super(key: key);
+  const RulesOfMixturePage({super.key, this.initialSetup});
+
+  final CalculatorSetup? initialSetup;
 
   @override
   _RulesOfMixturePageState createState() => _RulesOfMixturePageState();
@@ -34,16 +40,68 @@ class _RulesOfMixturePageState extends State<RulesOfMixturePage> {
   TransverselyIsotropicMaterial fiberMaterial = TransverselyIsotropicMaterial();
   IsotropicMaterial matrixMaterial = IsotropicMaterial();
   VolumeFraction fiberVolumeFraction = VolumeFraction();
+  final _fractionController = TextEditingController();
   bool validate = false;
-  int _inputRevision = 0;
+  int _fiberRevision = 0;
+  int _matrixRevision = 0;
 
   Units get _units => context.read<UnitSettings>().units;
+
+  @override
+  void initState() {
+    super.initState();
+    final inputs = widget.initialSetup?.inputs;
+    if (inputs == null) return;
+    analysisType = inputs.inputAnalysisType;
+    fiberMaterial.restoreLaminaInputs(inputs);
+    transverselyIsotropicCTE.restoreCteInputs(inputs);
+    matrixMaterial
+      ..e = inputs.inputNumber('matrixE')
+      ..nu = inputs.inputNumber('matrixNu');
+    isotropicCTE.alpha = inputs.inputNumber('matrixAlpha');
+    fiberVolumeFraction.value = restoreNumericInputDraft(
+      _fractionController,
+      inputs['fraction'],
+    );
+  }
+
+  @override
+  void dispose() {
+    _fractionController.dispose();
+    super.dispose();
+  }
+
+  Map<String, Object?> _captureInputs() => {
+        'analysisType': analysisType.toJson(),
+        ...fiberMaterial.captureLaminaInputs(),
+        ...transverselyIsotropicCTE.captureCteInputs(),
+        'matrixE': finiteInput(matrixMaterial.e),
+        'matrixNu': finiteInput(matrixMaterial.nu),
+        'matrixAlpha': finiteInput(isotropicCTE.alpha),
+        'fraction': _fractionController.text,
+      };
+
+  void _loadExample() {
+    final units = _units;
+    setState(() {
+      analysisType = AnalysisType.thermalElastic;
+      exampleFiber.applyToLamina(fiberMaterial, units);
+      exampleFiber.applyCte(transverselyIsotropicCTE, units);
+      exampleMatrix.applyToIsotropic(matrixMaterial, units);
+      exampleMatrix.applyIsotropicCte(isotropicCTE, units);
+      fiberVolumeFraction.value =
+          restoreNumericInputDraft(_fractionController, .6);
+      validate = false;
+      _fiberRevision++;
+      _matrixRevision++;
+    });
+  }
 
   void _applyFiber(LibraryMaterial material) {
     setState(() {
       material.applyToLamina(fiberMaterial, _units);
       material.applyCte(transverselyIsotropicCTE, _units);
-      _inputRevision++;
+      _fiberRevision++;
     });
   }
 
@@ -51,7 +109,7 @@ class _RulesOfMixturePageState extends State<RulesOfMixturePage> {
     setState(() {
       material.applyToIsotropic(matrixMaterial, _units);
       material.applyIsotropicCte(isotropicCTE, _units);
-      _inputRevision++;
+      _matrixRevision++;
     });
   }
 
@@ -72,41 +130,21 @@ class _RulesOfMixturePageState extends State<RulesOfMixturePage> {
 
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
-        appBar: AppBar(
-          leading: IconButton(
-            icon: const Icon(Icons.arrow_back_ios_outlined),
-            onPressed: () => Navigator.of(context).pop(),
-          ),
-          title: Text(S.of(context).UDFRC_Properties),
-        ),
-        floatingActionButton: FloatingActionButton.extended(
-          onPressed: () {
-            setState(() {
-              validate = true;
-            });
-            _calculate();
-          },
-          label: Text(S.of(context).Calculate),
-        ),
-        body: GestureDetector(
-          behavior: HitTestBehavior.opaque,
-          onPanDown: (_) {
-            FocusScope.of(context).requestFocus(FocusNode());
-          },
-          child: SafeArea(
-              child: StaggeredGridView.countBuilder(
-                  padding: const EdgeInsets.fromLTRB(20, 20, 20, 100),
-                  crossAxisCount: 8,
-                  itemCount: itemList.length,
-                  staggeredTileBuilder: (int index) => StaggeredTile.fit(
-                      MediaQuery.of(context).size.width > 600 ? 4 : 8),
-                  mainAxisSpacing: 12,
-                  crossAxisSpacing: 12,
-                  itemBuilder: (BuildContext context, int index) {
-                    return itemList[index];
-                  })),
-        ));
+    return CalculatorForm(
+      title: S.of(context).UDFRC_Properties,
+      calculator: CalculatorKind.rulesOfMixture,
+      unitSystem: context
+          .select<UnitSettings, UnitSystem>((settings) => settings.system),
+      onLoadExample: _loadExample,
+      captureInputs: _captureInputs,
+      buildSavedEditor: (setup) => RulesOfMixturePage(initialSetup: setup),
+      confirmLoadExample: widget.initialSetup != null,
+      sections: itemList,
+      onCalculate: () {
+        setState(() => validate = true);
+        _calculate();
+      },
+    );
   }
 
   List<Widget> get itemList {
@@ -122,7 +160,8 @@ class _RulesOfMixturePageState extends State<RulesOfMixturePage> {
       TransverselyIsotropicRow(
         material: fiberMaterial,
         validate: validate,
-        revision: _inputRevision,
+        revision: _fiberRevision,
+        showExactValues: widget.initialSetup != null,
         onMaterialSelected: _applyFiber,
         saveCurrent: (name) => LibraryMaterial.fromLaminaInputs(
           name: name,
@@ -138,12 +177,14 @@ class _RulesOfMixturePageState extends State<RulesOfMixturePage> {
             title: "Fiber CTEs",
             shouldConsider12: false,
             validate: validate,
-            revision: _inputRevision),
+            revision: _fiberRevision,
+            showExactValues: widget.initialSetup != null),
       IsotropicMaterialRow(
         title: "Matrix Properties",
         material: matrixMaterial,
         validate: validate,
-        revision: _inputRevision,
+        revision: _matrixRevision,
+        showExactValues: widget.initialSetup != null,
         onMaterialSelected: _applyMatrix,
         saveCurrent: (name) => LibraryMaterial.fromIsotropicInputs(
           name: name,
@@ -157,9 +198,13 @@ class _RulesOfMixturePageState extends State<RulesOfMixturePage> {
             material: isotropicCTE,
             title: "Matrix CTE",
             validate: validate,
-            revision: _inputRevision),
+            revision: _matrixRevision,
+            showExactValues: widget.initialSetup != null),
       VolumeFractionRow(
-          volumeFraction: fiberVolumeFraction, validate: validate),
+        volumeFraction: fiberVolumeFraction,
+        controller: _fractionController,
+        validate: validate,
+      ),
       DescriptionItem(
           content: DescriptionModels.getDescription(
               DescriptionType.UDFRC_rules_of_mixtures, context))
@@ -204,13 +249,11 @@ class _RulesOfMixturePageState extends State<RulesOfMixturePage> {
         return;
       }
 
-      Navigator.push(
-          context,
-          MaterialPageRoute(
-              builder: (context) => RulesOfMixtureResultPage(
-                    output: output,
-                    inputs: _reportInputs(),
-                  )));
+      final inputs = _reportInputs();
+      pushCalculatorResult(
+        context,
+        (context) => RulesOfMixtureResultPage(output: output, inputs: inputs),
+      );
     }
   }
 

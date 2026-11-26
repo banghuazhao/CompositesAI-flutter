@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import 'package:swiftcomp/generated/l10n.dart';
 import '../model/unit_system.dart';
+import 'number_field.dart';
 import 'package:swiftcomp/presentation/tools/model/layer_thickness.dart';
 
 class LayerThicknessPage extends StatefulWidget {
@@ -81,42 +82,27 @@ class _LayerThicknessPageState extends State<LayerThicknessPage> {
   Widget build(BuildContext context) {
     final units = context.watch<UnitSettings>().units;
     final strings = S.maybeOf(context);
-    return Card(
-      shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(12.0),
-      ),
-      child: Column(
-        children: [
-          ListTile(
-            title: Text(
-              strings?.Layer_Thickness ?? 'Layer Thickness',
-              style: Theme.of(context).textTheme.titleMedium,
-            ),
-          ),
-          Padding(
-            padding: const EdgeInsets.fromLTRB(16, 0, 16, 20),
-            child: ListenableBuilder(
-              listenable: widget.layerThickness,
-              builder: (context, child) => TextField(
-                controller: _controller,
-                keyboardType:
-                    const TextInputType.numberWithOptions(decimal: true),
-                decoration: InputDecoration(
-                  isDense: true,
-                  contentPadding: const EdgeInsets.all(12),
-                  border: const OutlineInputBorder(),
-                  labelText: withUnit(
-                      strings?.Calculator_thickness ?? 'Thickness',
-                      units.length),
-                  errorText: _validationError(strings),
-                  errorMaxLines: 2,
-                ),
-                onChanged: _updateModel,
+    return InputCard(
+      title: strings?.Layer_Thickness ?? 'Layer Thickness',
+      children: [
+        ListenableBuilder(
+          listenable: widget.layerThickness,
+          builder: (context, child) => TextField(
+            controller: _controller,
+            keyboardType: const TextInputType.numberWithOptions(decimal: true),
+            decoration: InputDecoration(
+              isDense: true,
+              labelText: withUnit(
+                strings?.Calculator_thickness ?? 'Thickness',
+                units.length,
               ),
+              errorText: _validationError(strings),
+              errorMaxLines: 2,
             ),
-          )
-        ],
-      ),
+            onChanged: _updateModel,
+          ),
+        ),
+      ],
     );
   }
 }

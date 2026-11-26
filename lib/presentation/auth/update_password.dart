@@ -4,6 +4,7 @@ import 'package:provider/provider.dart';
 import 'package:swiftcomp/presentation/auth/update_password_view_model.dart';
 
 import '../../app/injection_container.dart';
+import 'widgets/auth_form_body.dart';
 
 class UpdatePasswordPage extends StatefulWidget {
   const UpdatePasswordPage({super.key, this.email});
@@ -66,183 +67,159 @@ class _UpdatePasswordPageState extends State<UpdatePasswordPage> {
             Consumer<UpdatePasswordViewModel>(builder: (context, viewModel, _) {
           return Scaffold(
             appBar: AppBar(title: Text('Update Password')),
-            body: SafeArea(
-              child: SingleChildScrollView(
-                keyboardDismissBehavior:
-                    ScrollViewKeyboardDismissBehavior.onDrag,
-                padding: const EdgeInsets.all(16.0),
-                child: AutofillGroup(
-                  onDisposeAction: AutofillContextAction.cancel,
-                  child: Form(
-                    key: _formKey,
-                    autovalidateMode: AutovalidateMode.onUserInteraction,
-                    child: Column(
-                      children: [
-                        if (_emailController.text.isNotEmpty) ...[
-                          TextFormField(
-                            controller: _emailController,
-                            readOnly: true,
-                            canRequestFocus: false,
-                            autofillHints: const [
-                              AutofillHints.username,
-                              AutofillHints.email,
-                            ],
-                            keyboardType: TextInputType.emailAddress,
-                            autocorrect: false,
-                            enableSuggestions: false,
-                            decoration:
-                                const InputDecoration(labelText: 'Email'),
-                          ),
-                          const SizedBox(height: 16),
-                        ],
+            body: AuthFormBody(
+              child: AutofillGroup(
+                onDisposeAction: AutofillContextAction.cancel,
+                child: Form(
+                  key: _formKey,
+                  autovalidateMode: AutovalidateMode.onUserInteraction,
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      if (_emailController.text.isNotEmpty) ...[
                         TextFormField(
-                          controller: _currentPassWordController,
-                          readOnly: viewModel.isLoading,
-                          focusNode: _currentPasswordFocus,
-                          autofillHints: const [AutofillHints.password],
-                          keyboardType: TextInputType.visiblePassword,
+                          controller: _emailController,
+                          readOnly: true,
+                          canRequestFocus: false,
+                          autofillHints: const [
+                            AutofillHints.username,
+                            AutofillHints.email,
+                          ],
+                          keyboardType: TextInputType.emailAddress,
                           autocorrect: false,
                           enableSuggestions: false,
-                          textInputAction: TextInputAction.next,
-                          onEditingComplete: _newPasswordFocus.requestFocus,
-                          decoration: InputDecoration(
-                            labelText: 'Current Password',
-                            hintText: "Enter Current Password",
-                            suffixIcon: IconButton(
-                              icon: Icon(
-                                viewModel.obscureCurrentPassword
-                                    ? Icons.visibility_off
-                                    : Icons.visibility,
-                              ),
-                              onPressed:
-                                  viewModel.toggleCurrentPasswordVisibility,
-                            ),
-                          ),
-                          obscureText: viewModel.obscureCurrentPassword,
-                          onChanged: (text) {
-                            currentPassword = text;
-                            setState(() {
-                              isCurrentPasswordValid =
-                                  currentPassword!.isNotEmpty;
-                            });
-                            checkConfirmInput();
-                          },
+                          decoration: const InputDecoration(labelText: 'Email'),
                         ),
-
-                        SizedBox(height: 16.0),
-                        TextFormField(
-                          controller: _newPasswordController,
-                          readOnly: viewModel.isLoading,
-                          focusNode: _newPasswordFocus,
-                          autofillHints: const [AutofillHints.newPassword],
-                          keyboardType: TextInputType.visiblePassword,
-                          autocorrect: false,
-                          enableSuggestions: false,
-                          textInputAction: TextInputAction.next,
-                          onEditingComplete: _confirmPasswordFocus.requestFocus,
-                          decoration: InputDecoration(
-                            labelText: 'New Password',
-                            hintText: "Enter new password",
-                            suffixIcon: IconButton(
-                              icon: Icon(
-                                viewModel.obscureTextNewPassword
-                                    ? Icons.visibility_off
-                                    : Icons.visibility,
-                              ),
-                              onPressed: viewModel.toggleNewPasswordVisibility,
-                            ),
-                          ),
-                          obscureText: viewModel.obscureTextNewPassword,
-                          onChanged: (text) {
-                            newPassword = text;
-                            setState(() {
-                              isNewPasswordValid = newPassword!.length >= 6;
-                            });
-                            checkConfirmInput();
-                          },
-                        ),
-                        SizedBox(height: 4.0),
-
-                        // Message aligned with the New Password input field
-                        Align(
-                          alignment: Alignment.centerLeft,
-                          child: Padding(
-                            padding: const EdgeInsets.only(left: 3.0),
-                            child: Text(
-                              isNewPasswordValid
-                                  ? ''
-                                  : 'Password must be at least 6 characters long',
-                              style: TextStyle(
-                                color: isNewPasswordValid
-                                    ? Colors.transparent
-                                    : Theme.of(context)
-                                        .colorScheme
-                                        .onSurfaceVariant,
-                                fontSize: 14.0,
-                              ),
-                            ),
-                          ),
-                        ),
-
-                        SizedBox(height: 16.0),
-                        TextFormField(
-                          controller: _confirmPasswordController,
-                          readOnly: viewModel.isLoading,
-                          focusNode: _confirmPasswordFocus,
-                          autofillHints: const [AutofillHints.newPassword],
-                          keyboardType: TextInputType.visiblePassword,
-                          autocorrect: false,
-                          enableSuggestions: false,
-                          textInputAction: TextInputAction.done,
-                          onFieldSubmitted: (_) => _updatePassword(viewModel),
-                          decoration: InputDecoration(
-                              labelText: 'Confirm New Password',
-                              hintText: "Re-enter your password",
-                              border: UnderlineInputBorder(),
-                              errorBorder: UnderlineInputBorder(
-                                borderSide: BorderSide(
-                                    color: Theme.of(context).colorScheme.error),
-                              ),
-                              focusedErrorBorder: UnderlineInputBorder(
-                                borderSide: BorderSide(
-                                    color: Theme.of(context).colorScheme.error),
-                              ),
-                              errorStyle: TextStyle(
-                                  color: Theme.of(context).colorScheme.error),
-                              suffixIcon: IconButton(
-                                icon: Icon(
-                                  viewModel.obscureTextConfirmPassword
-                                      ? Icons.visibility_off
-                                      : Icons.visibility,
-                                ),
-                                onPressed:
-                                    viewModel.toggleConfirmPasswordVisibility,
-                              )),
-                          obscureText: viewModel.obscureTextConfirmPassword,
-                          onChanged: (text) {
-                            checkConfirmInput(); // Call this to update button state
-                          },
-                          validator: (value) {
-                            if (value == null || value.isEmpty) {
-                              return 'Please confirm your password';
-                            }
-                            if (value != _newPasswordController.text) {
-                              return "The passwords do not match";
-                            }
-                            return null;
-                          },
-                        ),
-                        SizedBox(height: 24.0),
-                        viewModel.isLoading
-                            ? CircularProgressIndicator()
-                            : ElevatedButton(
-                                onPressed: confirmEnable
-                                    ? () => _updatePassword(viewModel)
-                                    : null, // Disable button if confirmEnable is false
-                                child: Text('Update Password'),
-                              ),
+                        const SizedBox(height: 16),
                       ],
-                    ),
+                      TextFormField(
+                        controller: _currentPassWordController,
+                        readOnly: viewModel.isLoading,
+                        focusNode: _currentPasswordFocus,
+                        autofillHints: const [AutofillHints.password],
+                        keyboardType: TextInputType.visiblePassword,
+                        autocorrect: false,
+                        enableSuggestions: false,
+                        textInputAction: TextInputAction.next,
+                        onEditingComplete: _newPasswordFocus.requestFocus,
+                        decoration: InputDecoration(
+                          labelText: 'Current Password',
+                          hintText: "Enter Current Password",
+                          suffixIcon: PasswordVisibilityButton(
+                            isObscured: viewModel.obscureCurrentPassword,
+                            onPressed: viewModel.isLoading
+                                ? null
+                                : viewModel.toggleCurrentPasswordVisibility,
+                          ),
+                        ),
+                        obscureText: viewModel.obscureCurrentPassword,
+                        onChanged: (text) {
+                          currentPassword = text;
+                          setState(() {
+                            isCurrentPasswordValid =
+                                currentPassword!.isNotEmpty;
+                          });
+                          checkConfirmInput();
+                        },
+                      ),
+
+                      SizedBox(height: 16.0),
+                      TextFormField(
+                        controller: _newPasswordController,
+                        readOnly: viewModel.isLoading,
+                        focusNode: _newPasswordFocus,
+                        autofillHints: const [AutofillHints.newPassword],
+                        keyboardType: TextInputType.visiblePassword,
+                        autocorrect: false,
+                        enableSuggestions: false,
+                        textInputAction: TextInputAction.next,
+                        onEditingComplete: _confirmPasswordFocus.requestFocus,
+                        decoration: InputDecoration(
+                          labelText: 'New Password',
+                          hintText: "Enter new password",
+                          suffixIcon: PasswordVisibilityButton(
+                            isObscured: viewModel.obscureTextNewPassword,
+                            onPressed: viewModel.isLoading
+                                ? null
+                                : viewModel.toggleNewPasswordVisibility,
+                          ),
+                        ),
+                        obscureText: viewModel.obscureTextNewPassword,
+                        onChanged: (text) {
+                          newPassword = text;
+                          setState(() {
+                            isNewPasswordValid = newPassword!.length >= 6;
+                          });
+                          checkConfirmInput();
+                        },
+                      ),
+                      SizedBox(height: 4.0),
+
+                      // Message aligned with the New Password input field
+                      Align(
+                        alignment: Alignment.centerLeft,
+                        child: Padding(
+                          padding: const EdgeInsets.only(left: 3.0),
+                          child: Text(
+                            isNewPasswordValid
+                                ? ''
+                                : 'Password must be at least 6 characters long',
+                            style: TextStyle(
+                              color: isNewPasswordValid
+                                  ? Colors.transparent
+                                  : Theme.of(context)
+                                      .colorScheme
+                                      .onSurfaceVariant,
+                              fontSize: 14.0,
+                            ),
+                          ),
+                        ),
+                      ),
+
+                      SizedBox(height: 16.0),
+                      TextFormField(
+                        controller: _confirmPasswordController,
+                        readOnly: viewModel.isLoading,
+                        focusNode: _confirmPasswordFocus,
+                        autofillHints: const [AutofillHints.newPassword],
+                        keyboardType: TextInputType.visiblePassword,
+                        autocorrect: false,
+                        enableSuggestions: false,
+                        textInputAction: TextInputAction.done,
+                        onFieldSubmitted: (_) => _updatePassword(viewModel),
+                        decoration: InputDecoration(
+                            labelText: 'Confirm New Password',
+                            hintText: "Re-enter your password",
+                            suffixIcon: PasswordVisibilityButton(
+                              isObscured: viewModel.obscureTextConfirmPassword,
+                              onPressed: viewModel.isLoading
+                                  ? null
+                                  : viewModel.toggleConfirmPasswordVisibility,
+                            )),
+                        obscureText: viewModel.obscureTextConfirmPassword,
+                        onChanged: (text) {
+                          checkConfirmInput(); // Call this to update button state
+                        },
+                        validator: (value) {
+                          if (value == null || value.isEmpty) {
+                            return 'Please confirm your password';
+                          }
+                          if (value != _newPasswordController.text) {
+                            return "The passwords do not match";
+                          }
+                          return null;
+                        },
+                      ),
+                      SizedBox(height: 24.0),
+                      viewModel.isLoading
+                          ? const Center(child: CircularProgressIndicator())
+                          : ElevatedButton(
+                              onPressed: confirmEnable
+                                  ? () => _updatePassword(viewModel)
+                                  : null, // Disable button if confirmEnable is false
+                              child: Text('Update Password'),
+                            ),
+                    ],
                   ),
                 ),
               ),

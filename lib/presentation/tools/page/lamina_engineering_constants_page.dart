@@ -1,7 +1,6 @@
 import 'package:composite_calculator/composite_calculator.dart';
 import 'package:flutter/material.dart';
 import 'package:swiftcomp/presentation/tools/widget/lamina_inputs_mixin.dart';
-import 'package:swiftcomp/presentation/tools/widget/legacy_staggered_grid.dart';
 import 'package:swiftcomp/generated/l10n.dart';
 import 'package:swiftcomp/presentation/tools/model/material_model.dart';
 import 'package:swiftcomp/presentation/tools/page/lamina_engineering_constants_result_page.dart';
@@ -10,12 +9,18 @@ import 'package:swiftcomp/presentation/tools/widget/analysis_type_row.dart';
 import 'package:swiftcomp/presentation/tools/widget/description.dart';
 import 'package:swiftcomp/presentation/tools/widget/lamina_constants_row.dart';
 
+import '../widget/calculator_form.dart';
 import '../../tools/model/thermal_model.dart';
+import '../model/calculator_examples.dart';
+import '../model/calculator_input_snapshot.dart';
+import '../model/calculator_setup.dart';
 import '../model/lamina_engineering_sweep.dart';
 import '../widget/transversely_thermal_constants_row.dart';
 
 class LaminaEngineeringConstantsPage extends StatefulWidget {
-  const LaminaEngineeringConstantsPage({Key? key}) : super(key: key);
+  const LaminaEngineeringConstantsPage({super.key, this.initialSetup});
+
+  final CalculatorSetup? initialSetup;
 
   @override
   _LaminaEngineeringConstantsPageState createState() =>
@@ -39,42 +44,45 @@ class _LaminaEngineeringConstantsPageState
   TransverselyIsotropicCTE? get laminaCte => transverselyIsotropicCTE;
 
   @override
+  void initState() {
+    super.initState();
+    final inputs = widget.initialSetup?.inputs;
+    if (inputs == null) return;
+    analysisType = inputs.inputAnalysisType;
+    transverselyIsotropicMaterial.restoreLaminaInputs(inputs);
+    transverselyIsotropicCTE.restoreCteInputs(inputs);
+  }
+
+  Map<String, Object?> _captureInputs() => {
+        'analysisType': analysisType.toJson(),
+        ...transverselyIsotropicMaterial.captureLaminaInputs(),
+        ...transverselyIsotropicCTE.captureCteInputs(),
+      };
+
+  void _loadExample() {
+    setState(() {
+      applyMaterialValues(exampleLamina);
+      validate = false;
+    });
+  }
+
+  @override
   Widget build(BuildContext context) {
-    return Scaffold(
-        appBar: AppBar(
-          leading: IconButton(
-            icon: const Icon(Icons.arrow_back_ios_outlined),
-            onPressed: () => Navigator.of(context).pop(),
-          ),
-          title: Text(S.of(context).Lamina_engineering_constants),
-        ),
-        floatingActionButton: FloatingActionButton.extended(
-          onPressed: () {
-            setState(() {
-              validate = true;
-            });
-            _calculate();
-          },
-          label: Text(S.of(context).Calculate),
-        ),
-        body: GestureDetector(
-          behavior: HitTestBehavior.opaque,
-          onPanDown: (_) {
-            FocusScope.of(context).requestFocus(FocusNode());
-          },
-          child: SafeArea(
-              child: StaggeredGridView.countBuilder(
-                  padding: const EdgeInsets.fromLTRB(20, 20, 20, 100),
-                  crossAxisCount: 8,
-                  itemCount: itemList.length,
-                  staggeredTileBuilder: (int index) => StaggeredTile.fit(
-                      MediaQuery.of(context).size.width > 600 ? 4 : 8),
-                  mainAxisSpacing: 12,
-                  crossAxisSpacing: 12,
-                  itemBuilder: (BuildContext context, int index) {
-                    return itemList[index];
-                  })),
-        ));
+    return CalculatorForm(
+      title: S.of(context).Lamina_engineering_constants,
+      sections: itemList,
+      calculator: CalculatorKind.laminaEngineeringConstants,
+      unitSystem: units.system,
+      onLoadExample: _loadExample,
+      confirmLoadExample: widget.initialSetup != null,
+      captureInputs: _captureInputs,
+      buildSavedEditor: (setup) =>
+          LaminaEngineeringConstantsPage(initialSetup: setup),
+      onCalculate: () {
+        setState(() => validate = true);
+        _calculate();
+      },
+    );
   }
 
   List<Widget> get itemList {
@@ -92,6 +100,7 @@ class _LaminaEngineeringConstantsPageState
           validate: validate,
           isPlaneStress: true,
           revision: inputRevision,
+          showExactValues: widget.initialSetup != null,
           onMaterialSelected: applyLibraryMaterial,
           saveCurrent: saveCurrentMaterial),
       if (analysisType == AnalysisType.thermalElastic)
@@ -99,6 +108,7 @@ class _LaminaEngineeringConstantsPageState
           material: transverselyIsotropicCTE,
           validate: validate,
           revision: inputRevision,
+          showExactValues: widget.initialSetup != null,
         ),
       DescriptionItem(
           content: DescriptionModels.getDescription(
@@ -134,8 +144,7 @@ class _LaminaEngineeringConstantsPageState
         sweep: sweep,
       );
 
-      Navigator.push(
-          context, MaterialPageRoute(builder: (context) => resultPage));
+      pushCalculatorResult(context, (_) => resultPage);
     }
   }
 }

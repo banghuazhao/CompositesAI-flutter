@@ -7,17 +7,20 @@ import 'calculator_validation_localization.dart';
 class DeltaTemperatureRow extends StatefulWidget {
   final DeltaTemperature deltaTemperature;
   final bool validate;
+  final TextEditingController? controller;
 
   const DeltaTemperatureRow(
-      {Key? key, required this.deltaTemperature, required this.validate})
-      : super(key: key);
+      {super.key,
+      required this.deltaTemperature,
+      required this.validate,
+      this.controller});
 
   @override
   _DeltaTemperatureRowState createState() => _DeltaTemperatureRowState();
 }
 
 class _DeltaTemperatureRowState extends State<DeltaTemperatureRow> {
-  validateLayupAngle(double? value) {
+  String? _validationError(double? value) {
     if (value == null || !value.isFinite) {
       return localizeCalculatorValidation(context, 'Enter a finite number');
     } else {
@@ -43,6 +46,7 @@ class _DeltaTemperatureRowState extends State<DeltaTemperatureRow> {
           Padding(
             padding: const EdgeInsets.fromLTRB(16, 0, 16, 20),
             child: TextField(
+              controller: widget.controller,
               keyboardType:
                   TextInputType.numberWithOptions(decimal: true, signed: true),
               decoration: InputDecoration(
@@ -51,7 +55,7 @@ class _DeltaTemperatureRowState extends State<DeltaTemperatureRow> {
                   border: OutlineInputBorder(),
                   labelText: withUnit("ΔT", units.temperature),
                   errorText: widget.validate
-                      ? validateLayupAngle(widget.deltaTemperature.value)
+                      ? _validationError(widget.deltaTemperature.value)
                       : null),
               onChanged: (value) {
                 setState(() {

@@ -1,6 +1,5 @@
 import 'package:composite_calculator/composite_calculator.dart';
 import 'package:flutter/material.dart';
-import 'package:swiftcomp/presentation/tools/widget/legacy_staggered_grid.dart';
 import 'package:swiftcomp/generated/l10n.dart';
 import 'package:swiftcomp/presentation/tools/model/material_model.dart';
 import 'package:swiftcomp/presentation/tools/widget/orthotropic_properties_widget.dart';
@@ -10,15 +9,23 @@ import 'package:provider/provider.dart';
 
 import '../model/calc_report.dart';
 import '../model/unit_system.dart';
+import '../widget/calculator_form.dart';
+import '../widget/laminate_result_summary.dart';
 import '../widget/report_export_button.dart';
 
 class Laminate3DPropertiesResultPage extends StatefulWidget {
   final Laminate3DPropertiesOutput output;
   final List<ReportSection> inputs;
 
-  const Laminate3DPropertiesResultPage(
-      {Key? key, required this.output, this.inputs = const []})
-      : super(key: key);
+  /// Full stack thickness in the length unit used for the calculation.
+  final double? totalThickness;
+
+  const Laminate3DPropertiesResultPage({
+    super.key,
+    required this.output,
+    this.inputs = const [],
+    this.totalThickness,
+  });
 
   @override
   _Laminate3DPropertiesResultPageState createState() =>
@@ -29,41 +36,52 @@ class _Laminate3DPropertiesResultPageState
     extends State<Laminate3DPropertiesResultPage> {
   @override
   Widget build(BuildContext context) {
-    FocusManager.instance.primaryFocus?.unfocus();
-
+    final strings = S.of(context);
+    final units = context.watch<UnitSettings>().units;
+    final constants = widget.output.engineeringConstants;
     return Scaffold(
-        appBar: AppBar(
-          leading: IconButton(
-            icon: const Icon(Icons.arrow_back_ios_outlined),
-            onPressed: () => Navigator.of(context).pop(),
-          ),
-          actions: [
-            ReportExportButton(buildReport: _buildReport),
-            IconButton(
-              onPressed: () {
-                Navigator.push(
-                    context,
-                    MaterialPageRoute(
-                        builder: (context) => const ResultPrecisionPage()));
-              },
-              icon: const Icon(Icons.settings_rounded),
-            ),
-          ],
-          title: Text(S.of(context).Results),
+      appBar: AppBar(
+        leading: IconButton(
+          tooltip: MaterialLocalizations.of(context).backButtonTooltip,
+          icon: const Icon(Icons.arrow_back_ios_outlined, size: 20),
+          onPressed: () => Navigator.of(context).pop(),
         ),
-        body: SafeArea(
-          child: StaggeredGridView.countBuilder(
-              padding: const EdgeInsets.fromLTRB(20, 20, 20, 100),
-              crossAxisCount: 8,
-              itemCount: resultList.length,
-              staggeredTileBuilder: (int index) => StaggeredTile.fit(
-                  MediaQuery.of(context).size.width > 600 ? 4 : 8),
-              mainAxisSpacing: 12,
-              crossAxisSpacing: 12,
-              itemBuilder: (BuildContext context, int index) {
-                return resultList[index];
-              }),
-        ));
+        actions: [
+          ReportExportButton(buildReport: _buildReport),
+          IconButton(
+            tooltip: strings.Result_Precision,
+            onPressed: () => Navigator.push<void>(
+              context,
+              MaterialPageRoute(builder: (_) => const ResultPrecisionPage()),
+            ),
+            icon: const Icon(Icons.tune_rounded),
+          ),
+        ],
+        title: Text(strings.Results),
+      ),
+      body: SafeArea(
+        top: false,
+        child: CalculatorSections(
+          header: LaminateResultSummary(
+            title: strings.Laminate_3D_properties,
+            unitSummary: units.summary,
+            totalThickness: widget.totalThickness,
+            lengthUnit: units.length,
+            metricGroup: strings.Engineering_Constants,
+            metrics: [
+              for (final name in ['E1', 'E2', 'E3'])
+                if (constants[name] case final value?)
+                  LaminateResultMetric(
+                    symbol: name,
+                    value: value,
+                    unit: units.modulus,
+                  ),
+            ],
+          ),
+          sections: resultList,
+        ),
+      ),
+    );
   }
 
   CalcReport _buildReport() {

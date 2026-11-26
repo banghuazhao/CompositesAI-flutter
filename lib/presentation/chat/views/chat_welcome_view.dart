@@ -5,6 +5,7 @@ import 'package:swiftcomp/generated/l10n.dart';
 
 import '../../../util/app_interactions.dart';
 import '../../../util/app_theme.dart';
+import 'chat_hero.dart';
 import 'chat_layout.dart';
 
 class ChatWelcomeView extends StatefulWidget {
@@ -126,24 +127,10 @@ class _ChatWelcomeViewState extends State<ChatWelcomeView> {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  Text(
-                    greeting,
-                    style: theme.textTheme.bodyMedium?.copyWith(
-                      color: scheme.onSurfaceVariant,
-                    ),
-                  ),
-                  const SizedBox(height: AppSpacing.xs),
-                  Text(
-                    strings?.Chat_working_on ?? 'What are you working on?',
-                    style: theme.textTheme.headlineSmall,
-                  ),
-                  const SizedBox(height: AppSpacing.sm),
-                  Text(
-                    strings?.Chat_starter_review_hint ??
-                        'Choose a starting point, then review your draft before sending.',
-                    style: theme.textTheme.bodyMedium?.copyWith(
-                      color: scheme.onSurfaceVariant,
-                    ),
+                  ChatHero(
+                    eyebrow: greeting,
+                    title:
+                        strings?.Chat_working_on ?? 'What are you working on?',
                   ),
                   const SizedBox(height: AppSpacing.lg),
                   if (_questions.isEmpty)
@@ -151,7 +138,26 @@ class _ChatWelcomeViewState extends State<ChatWelcomeView> {
                       strings?.Chat_starter_empty ??
                           'Write your question below to begin.',
                       style: theme.textTheme.bodyMedium,
+                    )
+                  else ...[
+                    Semantics(
+                      header: true,
+                      child: Text(
+                        strings?.Chat_suggested_questions ??
+                            'Suggested questions',
+                        style: theme.textTheme.titleMedium,
+                      ),
                     ),
+                    const SizedBox(height: AppSpacing.xxs),
+                    Text(
+                      strings?.Chat_starter_review_hint ??
+                          'Choose a starting point, then review your draft before sending.',
+                      style: theme.textTheme.bodyMedium?.copyWith(
+                        color: scheme.onSurfaceVariant,
+                      ),
+                    ),
+                    const SizedBox(height: AppSpacing.sm),
+                  ],
                 ],
               ),
             ),
@@ -292,7 +298,6 @@ class _StarterCard extends StatelessWidget {
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           Row(
-            crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               Expanded(
                 child: Semantics(
@@ -305,28 +310,36 @@ class _StarterCard extends StatelessWidget {
                     key: ValueKey('chat-starter-$index'),
                     onTap: question.trim().isEmpty ? null : onSelect,
                     child: Padding(
-                      padding: const EdgeInsets.all(AppSpacing.md),
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
+                      padding: const EdgeInsetsDirectional.fromSTEB(
+                          AppSpacing.sm, AppSpacing.sm, 0, AppSpacing.sm),
+                      child: Row(
                         children: [
-                          Row(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              Icon(icon, size: 24, color: scheme.primary),
-                              const SizedBox(width: AppSpacing.sm),
-                              Expanded(
-                                child: Text(title,
-                                    style: theme.textTheme.titleMedium),
-                              ),
-                            ],
+                          Container(
+                            width: 40,
+                            height: 40,
+                            decoration: BoxDecoration(
+                              color: scheme.primaryContainer,
+                              borderRadius: BorderRadius.circular(AppRadii.sm),
+                            ),
+                            child: Icon(icon,
+                                size: 20, color: scheme.onPrimaryContainer),
                           ),
-                          const SizedBox(height: AppSpacing.xs),
-                          Text(
-                            question,
-                            maxLines: 2,
-                            overflow: TextOverflow.ellipsis,
-                            style: theme.textTheme.bodyMedium?.copyWith(
-                              color: scheme.onSurfaceVariant,
+                          const SizedBox(width: AppSpacing.sm),
+                          Expanded(
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Text(title, style: theme.textTheme.titleSmall),
+                                const SizedBox(height: 2),
+                                Text(
+                                  question,
+                                  maxLines: 2,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: theme.textTheme.bodySmall?.copyWith(
+                                    color: scheme.onSurfaceVariant,
+                                  ),
+                                ),
+                              ],
                             ),
                           ),
                         ],
@@ -336,8 +349,7 @@ class _StarterCard extends StatelessWidget {
                 ),
               ),
               Padding(
-                padding: const EdgeInsets.only(
-                    top: AppSpacing.xs, right: AppSpacing.xs),
+                padding: const EdgeInsetsDirectional.only(end: AppSpacing.xxs),
                 child: IconButton(
                   key: ValueKey('chat-starter-preview-$index'),
                   tooltip: previewLabel,
@@ -346,20 +358,23 @@ class _StarterCard extends StatelessWidget {
                     tapTargetSize: MaterialTapTargetSize.padded,
                   ),
                   onPressed: onPreview,
-                  icon: Icon(previewing
-                      ? Icons.unfold_less_rounded
-                      : Icons.unfold_more_rounded),
+                  icon: Icon(
+                      previewing
+                          ? Icons.expand_less_rounded
+                          : Icons.expand_more_rounded,
+                      size: 20),
                 ),
               ),
             ],
           ),
           if (previewing) ...[
             const Divider(height: 1),
-            Padding(
-              padding: const EdgeInsets.all(AppSpacing.md),
+            ColoredBox(
+              color: scheme.surfaceContainerLowest,
               child: ConstrainedBox(
                 constraints: const BoxConstraints(maxHeight: 240),
                 child: SingleChildScrollView(
+                  padding: const EdgeInsets.all(AppSpacing.md),
                   child: SelectableText(
                     question,
                     key: ValueKey('chat-starter-full-question-$index'),

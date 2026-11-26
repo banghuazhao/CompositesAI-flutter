@@ -5,6 +5,7 @@ import 'package:swiftcomp/presentation/tools/model/layup_sequence_model.dart';
 import 'package:swiftcomp/presentation/tools/model/explain.dart';
 
 import 'layup_preview.dart';
+import 'number_field.dart';
 
 class LayupSequenceRow extends StatefulWidget {
   final LayupSequence layupSequence;
@@ -81,92 +82,55 @@ class _LayupSequenceRowState extends State<LayupSequenceRow> {
 
   @override
   Widget build(BuildContext context) {
-    return Card(
-      shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(12.0),
-      ),
-      child: Column(
-        children: [
-          ListTile(
-            title: Row(
-              children: [
-                Flexible(
-                    child: Text(
-                  S.maybeOf(context)?.Layup_Sequence ?? 'Layup Sequence',
-                  style: Theme.of(context).textTheme.titleMedium,
-                )),
-                IconButton(
-                  onPressed: () {
-                    Dialog dialog = Dialog(
-                      insetPadding: EdgeInsets.fromLTRB(20, 20, 20, 20),
-                      shape: RoundedRectangleBorder(
-                          borderRadius: BorderRadius.circular(12.0)),
-                      //this right here
-                      child: Container(
-                          padding: EdgeInsets.fromLTRB(12, 20, 12, 20),
-                          child: Explain.getExplain(
-                              ExplainType.layup_sequence, context)),
-                    );
-                    showDialog(
-                        context: context,
-                        builder: (BuildContext context) => dialog);
-                  },
-                  icon: Icon(
-                    Icons.help_outline_rounded,
-                    color: Colors.grey,
-                  ),
-                )
-              ],
-            ),
+    final strings = S.maybeOf(context);
+    final colorScheme = Theme.of(context).colorScheme;
+    return InputCard(
+      title: strings?.Layup_Sequence ?? 'Layup Sequence',
+      help: Explain.getExplain(ExplainType.layup_sequence, context),
+      children: [
+        TextField(
+          keyboardType: const TextInputType.numberWithOptions(
+            decimal: true,
+            signed: true,
           ),
-          Padding(
-              padding: const EdgeInsets.fromLTRB(16, 0, 16, 10),
-              child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
-                    TextField(
-                      keyboardType: TextInputType.numberWithOptions(
-                          decimal: true, signed: true),
-                      controller: _textEditingController,
-                      decoration: InputDecoration(
-                          isDense: true,
-                          contentPadding: const EdgeInsets.all(12),
-                          border: const OutlineInputBorder(),
-                          labelText: "[xx/xx/xx/xx]msn",
-                          errorText: widget.validate ? _validationError : null,
-                          suffixIcon: _textEditingController.text.isNotEmpty
-                              ? IconButton(
-                                  tooltip: S
-                                          .maybeOf(context)
-                                          ?.Calculator_clear_layup ??
-                                      'Clear layup sequence',
-                                  onPressed: _textEditingController.clear,
-                                  icon: Icon(Icons.cancel, color: Colors.grey))
-                              : null),
-                    ),
-                    const SizedBox(height: 6),
-                    Row(
-                      children: [
-                        ElevatedButton(
-                            onPressed: () => _appendSymbol('/'),
-                            child: Text("/")),
-                        const SizedBox(width: 6),
-                        ElevatedButton(
-                            onPressed: () => _appendSymbol('['),
-                            child: Text("[")),
-                        const SizedBox(width: 6),
-                        ElevatedButton(
-                            onPressed: () => _appendSymbol(']'),
-                            child: Text("]")),
-                      ],
-                    ),
-                    LayupPreview(
-                      layups: widget.layupSequence.layups,
-                      layerThickness: widget.layerThickness,
-                    ),
-                  ]))
-        ],
-      ),
+          controller: _textEditingController,
+          decoration: InputDecoration(
+            isDense: true,
+            labelText: '[xx/xx/xx/xx]msn',
+            errorText: widget.validate ? _validationError : null,
+            suffixIcon: _textEditingController.text.isNotEmpty
+                ? IconButton(
+                    tooltip: strings?.Calculator_clear_layup ??
+                        'Clear layup sequence',
+                    onPressed: _textEditingController.clear,
+                    icon: const Icon(Icons.cancel, size: 18),
+                  )
+                : null,
+          ),
+        ),
+        const SizedBox(height: 6),
+        Wrap(
+          spacing: 6,
+          children: [
+            for (final symbol in ['[', '/', ']'])
+              ElevatedButton(
+                style: ElevatedButton.styleFrom(
+                  backgroundColor: colorScheme.surfaceContainerHigh,
+                  foregroundColor: colorScheme.onSurface,
+                  minimumSize: const Size(44, 44),
+                  padding: EdgeInsets.zero,
+                  elevation: 0,
+                ),
+                onPressed: () => _appendSymbol(symbol),
+                child: Text(symbol),
+              ),
+          ],
+        ),
+        LayupPreview(
+          layups: widget.layupSequence.layups,
+          layerThickness: widget.layerThickness,
+        ),
+      ],
     );
   }
 }

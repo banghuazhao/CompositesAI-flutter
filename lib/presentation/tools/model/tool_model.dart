@@ -1,10 +1,15 @@
-import 'package:flutter/cupertino.dart';
+import 'package:flutter/material.dart';
 
 class Tool {
-  final AssetImage image;
-  final String title;
-  final Widget descriptionWidget;
-  final Function(BuildContext) action;
+  const Tool({
+    required this.icon,
+    required this.title,
+    required this.description,
+    required this.page,
+  });
 
-  Tool(this.image, this.title, this.descriptionWidget, this.action);
+  final IconData icon;
+  final String title;
+  final WidgetBuilder description;
+  final WidgetBuilder page;
 }

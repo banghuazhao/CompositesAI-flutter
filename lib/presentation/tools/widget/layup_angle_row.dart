@@ -5,17 +5,20 @@ import 'calculator_validation_localization.dart';
 class LayupAngleRow extends StatefulWidget {
   final LayupAngle layupAngle;
   final bool validate;
+  final TextEditingController? controller;
 
   const LayupAngleRow(
-      {Key? key, required this.layupAngle, required this.validate})
-      : super(key: key);
+      {super.key,
+      required this.layupAngle,
+      required this.validate,
+      this.controller});
 
   @override
   _LayupAngleRowState createState() => _LayupAngleRowState();
 }
 
 class _LayupAngleRowState extends State<LayupAngleRow> {
-  validateLayupAngle(double? value) {
+  String? _validationError(double? value) {
     if (value == null || !value.isFinite) {
       return localizeCalculatorValidation(context, 'Enter a finite number');
     } else {
@@ -40,6 +43,7 @@ class _LayupAngleRowState extends State<LayupAngleRow> {
           Padding(
             padding: const EdgeInsets.fromLTRB(16, 0, 16, 20),
             child: TextField(
+              controller: widget.controller,
               keyboardType:
                   TextInputType.numberWithOptions(decimal: true, signed: true),
               decoration: InputDecoration(
@@ -48,7 +52,7 @@ class _LayupAngleRowState extends State<LayupAngleRow> {
                   border: OutlineInputBorder(),
                   labelText: "(-90 <= Angle <= 90)",
                   errorText: widget.validate
-                      ? validateLayupAngle(widget.layupAngle.value)
+                      ? _validationError(widget.layupAngle.value)
                       : null),
               onChanged: (value) {
                 setState(() {

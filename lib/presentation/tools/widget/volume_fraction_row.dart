@@ -6,17 +6,20 @@ import 'calculator_validation_localization.dart';
 class VolumeFractionRow extends StatefulWidget {
   final VolumeFraction volumeFraction;
   final bool validate;
+  final TextEditingController? controller;
 
   const VolumeFractionRow(
-      {Key? key, required this.volumeFraction, required this.validate})
-      : super(key: key);
+      {super.key,
+      required this.volumeFraction,
+      required this.validate,
+      this.controller});
 
   @override
   _VolumeFractionRowState createState() => _VolumeFractionRowState();
 }
 
 class _VolumeFractionRowState extends State<VolumeFractionRow> {
-  validateLayupAngle(double? value) {
+  String? _validationError(double? value) {
     if (value == null) {
       return localizeCalculatorValidation(context, 'Not a number');
     } else if (value < 0 || value > 1) {
@@ -37,9 +40,11 @@ class _VolumeFractionRowState extends State<VolumeFractionRow> {
           ListTile(
             title: Row(
               children: [
-                Text(
-                  "Fiber Volume Fraction",
-                  style: Theme.of(context).textTheme.titleMedium,
+                Expanded(
+                  child: Text(
+                    "Fiber Volume Fraction",
+                    style: Theme.of(context).textTheme.titleMedium,
+                  ),
                 ),
                 IconButton(
                   onPressed: () {
@@ -68,6 +73,7 @@ class _VolumeFractionRowState extends State<VolumeFractionRow> {
           Padding(
             padding: const EdgeInsets.fromLTRB(16, 0, 16, 20),
             child: TextField(
+              controller: widget.controller,
               keyboardType: TextInputType.numberWithOptions(decimal: true),
               decoration: InputDecoration(
                   isDense: true,
@@ -75,7 +81,7 @@ class _VolumeFractionRowState extends State<VolumeFractionRow> {
                   border: OutlineInputBorder(),
                   labelText: "Volume Fraction (0.0 ~ 1.0)",
                   errorText: widget.validate
-                      ? validateLayupAngle(widget.volumeFraction.value)
+                      ? _validationError(widget.volumeFraction.value)
                       : null),
               onChanged: (value) {
                 widget.volumeFraction.value = double.tryParse(value);

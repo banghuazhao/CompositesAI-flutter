@@ -2,10 +2,11 @@ import 'package:domain/auth/entities/user.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
-import 'package:swiftcomp/util/context_extension_screen_width.dart';
 
 import '../../app/injection_container.dart';
 import 'signup_view_model.dart';
+import 'widgets/auth_form_body.dart';
+import 'widgets/login_button.dart';
 
 class SignupPage extends StatelessWidget {
   const SignupPage({super.key});
@@ -125,15 +126,10 @@ class _SignupFormState extends State<SignupForm> {
       canPop: !submitting,
       child: Scaffold(
         appBar: AppBar(
-          title: const Text('Signup'),
+          title: const Text('Sign up'),
           automaticallyImplyLeading: !submitting,
         ),
-        body: SingleChildScrollView(
-          keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
-          padding: EdgeInsets.symmetric(
-            horizontal: context.horizontalSidePaddingForContentWidth,
-            vertical: 20,
-          ),
+        body: AuthFormBody(
           child: AutofillGroup(
             onDisposeAction: AutofillContextAction.cancel,
             child: Form(
@@ -146,12 +142,16 @@ class _SignupFormState extends State<SignupForm> {
                     children: [
                       CircleAvatar(
                         radius: 26,
-                        backgroundColor: Colors.grey.shade200,
+                        backgroundColor:
+                            Theme.of(context).colorScheme.primaryContainer,
                         backgroundImage: viewModel.profileImageBytes == null
                             ? null
                             : MemoryImage(viewModel.profileImageBytes!),
                         child: viewModel.profileImageBytes == null
-                            ? const Icon(Icons.person, color: Colors.black54)
+                            ? Icon(Icons.person_outline_rounded,
+                                color: Theme.of(context)
+                                    .colorScheme
+                                    .onPrimaryContainer)
                             : null,
                       ),
                       const SizedBox(width: 12),
@@ -214,20 +214,7 @@ class _SignupFormState extends State<SignupForm> {
                     onFieldSubmitted: (_) => _nameFocus.requestFocus(),
                     decoration: InputDecoration(
                       labelText: 'Email',
-                      hintText: "Input Email",
-                      errorBorder: UnderlineInputBorder(
-                        borderSide: BorderSide(
-                          color: Theme.of(context).colorScheme.error,
-                        ),
-                      ),
-                      focusedErrorBorder: UnderlineInputBorder(
-                        borderSide: BorderSide(
-                          color: Theme.of(context).colorScheme.error,
-                        ),
-                      ),
-                      errorStyle: TextStyle(
-                        color: Theme.of(context).colorScheme.error,
-                      ),
+                      prefixIcon: const Icon(Icons.mail_outline_rounded),
                     ),
                     onChanged: (value) {
                       email = value.trim();
@@ -258,7 +245,7 @@ class _SignupFormState extends State<SignupForm> {
                     onFieldSubmitted: (_) => _passwordFocus.requestFocus(),
                     decoration: const InputDecoration(
                       labelText: 'Name',
-                      hintText: 'Enter your name',
+                      prefixIcon: Icon(Icons.person_outline_rounded),
                     ),
                     onChanged: (value) {
                       name = value.trim();
@@ -290,13 +277,12 @@ class _SignupFormState extends State<SignupForm> {
                             _confirmPasswordFocus.requestFocus(),
                         decoration: InputDecoration(
                           labelText: 'Password',
-                          suffixIcon: IconButton(
-                            icon: Icon(
-                              viewModel.obscureTextNewPassword
-                                  ? Icons.visibility_off
-                                  : Icons.visibility,
-                            ),
-                            onPressed: viewModel.toggleNewPasswordVisibility,
+                          prefixIcon: const Icon(Icons.lock_outline_rounded),
+                          suffixIcon: PasswordVisibilityButton(
+                            isObscured: viewModel.obscureTextNewPassword,
+                            onPressed: viewModel.isLoading
+                                ? null
+                                : viewModel.toggleNewPasswordVisibility,
                           ),
                         ),
                         obscureText: viewModel.obscureTextNewPassword,
@@ -348,26 +334,11 @@ class _SignupFormState extends State<SignupForm> {
                       errorText: confirmPassword == password
                           ? null
                           : 'Passwords do not match',
-                      errorBorder: UnderlineInputBorder(
-                        borderSide: BorderSide(
-                          color: Theme.of(context).colorScheme.error,
-                        ),
-                      ),
-                      focusedErrorBorder: UnderlineInputBorder(
-                        borderSide: BorderSide(
-                          color: Theme.of(context).colorScheme.error,
-                        ),
-                      ),
-                      errorStyle: TextStyle(
-                        color: Theme.of(context).colorScheme.error,
-                      ),
-                      suffixIcon: IconButton(
-                        icon: Icon(
-                          viewModel.obscureTextConfirmPassword
-                              ? Icons.visibility_off
-                              : Icons.visibility,
-                        ),
-                        onPressed: viewModel.toggleConfirmPasswordVisibility,
+                      suffixIcon: PasswordVisibilityButton(
+                        isObscured: viewModel.obscureTextConfirmPassword,
+                        onPressed: viewModel.isLoading
+                            ? null
+                            : viewModel.toggleConfirmPasswordVisibility,
                       ),
                     ),
                     obscureText: viewModel.obscureTextConfirmPassword,
@@ -380,26 +351,13 @@ class _SignupFormState extends State<SignupForm> {
                   ),
                   SizedBox(height: 16.0),
 
-                  // Signup Button
-                  viewModel.isLoading || isLoading
-                      ? CircularProgressIndicator()
-                      : MaterialButton(
-                          onPressed:
-                              isButtonEnabled ? () => _signup(viewModel) : null,
-                          height: 45,
-                          minWidth: double.infinity,
-                          color: isButtonEnabled
-                              ? Color.fromRGBO(51, 66, 78, 1)
-                              : Color.fromRGBO(180, 180, 180, 1),
-                          disabledColor: Color.fromRGBO(140, 150, 153, 1),
-                          shape: RoundedRectangleBorder(
-                            borderRadius: BorderRadius.circular(6),
-                          ),
-                          child: const Text(
-                            'Create account',
-                            style: TextStyle(color: Colors.white, fontSize: 16),
-                          ),
-                        ),
+                  LoginButton(
+                    'Create account',
+                    enable: isButtonEnabled,
+                    isLoading: submitting,
+                    progressLabel: 'Creating account',
+                    onPressed: () => _signup(viewModel),
+                  ),
                 ],
               ),
             ),
