@@ -1,0 +1,4 @@
+- Guarde e reabra configurações de cálculo e compare offline as análises guardadas no Laminate Failure Analysis.
+- Veja os principais resultados de cálculo num relance e peça ao Chat que explique os resultados da análise de rotura.
+- Volte a enviar cada anexo que falhou, veja quando são repostos os limites do Chat e abra as fontes citadas nas respostas seguintes.
+- Conheça os novos ecrãs de início de sessão, Chat e Definições.

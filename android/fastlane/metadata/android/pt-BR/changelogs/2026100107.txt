@@ -1,0 +1,4 @@
+- Salve e reabra configurações de cálculo e compare offline as análises salvas no Laminate Failure Analysis.
+- Veja os principais resultados de cálculo de relance e peça ao Chat para explicar os resultados da análise de falha.
+- Reenvie separadamente os anexos que falharam, veja quando os limites do Chat são redefinidos e abra as fontes citadas nas respostas seguintes.
+- Confira as telas renovadas de login, Chat e Configurações.

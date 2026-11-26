@@ -1,0 +1,4 @@
+- Save and reopen calculator setups, and compare saved Laminate Failure Analysis runs offline.
+- See key calculator results at a glance and ask Chat to explain failure results.
+- Retry failed attachments individually, see when Chat limits reset, and open citations in follow-up answers.
+- Use refreshed sign-in, Chat, and Settings screens.

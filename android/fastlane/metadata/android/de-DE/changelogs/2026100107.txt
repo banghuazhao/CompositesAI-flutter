@@ -1,0 +1,4 @@
+- Berechnungseinstellungen speichern, erneut öffnen und gespeicherte Berechnungen aus Laminate Failure Analysis offline vergleichen.
+- Die wichtigsten Ergebnisse auf einen Blick sehen und sich Versagensanalysen von Chat erklären lassen.
+- Anhänge bei Uploadfehlern einzeln erneut hochladen, die Rücksetzzeit für Chat-Limits sehen und Quellen in Folgeantworten öffnen.
+- Neue Ansichten für die Anmeldung, Chat und Einstellungen nutzen.

@@ -1,3 +1,4 @@
-- More reliable Google and Microsoft sign-in.
-- Clearer feedback when sharing CompositesAI or opening its store page fails.
-- Smoother startup when rating prompts are unavailable.
+- Save and reopen calculator setups, and compare saved Laminate Failure Analysis runs offline.
+- See key calculator results at a glance and ask Chat to explain failure results.
+- Retry failed attachments individually, see when Chat limits reset, and open citations in follow-up answers.
+- Use refreshed sign-in, Chat, and Settings screens.

@@ -1,4 +1,4 @@
-- Meet the refreshed CompositesAI app for Mac, with engineering chat and composite calculators.
-- Keep drafts, reuse questions, search loaded messages, and review prompts in an expanded editor.
-- Explore charts, layup previews, failure filters, and easier result copying.
-- Preview, sort, export, and recover custom materials.
+- Save and reopen calculator setups, and compare saved Laminate Failure Analysis runs offline.
+- See key calculator results at a glance and ask Chat to explain failure results.
+- Retry failed attachments individually, see when Chat limits reset, and open citations in follow-up answers.
+- Use refreshed sign-in, Chat, and Settings screens.
