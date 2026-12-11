@@ -2,19 +2,25 @@ import 'dart:typed_data';
 
 import 'package:domain/chat/chat_use_case.dart';
 import 'package:domain/chat/entities/chat_file.dart';
+import 'package:domain/chat/entities/chat_source.dart';
 import 'package:domain/chat/entities/knowledge_document.dart';
 import 'package:flutter/material.dart';
 import 'package:gpt_markdown/gpt_markdown.dart';
+import 'package:swiftcomp/generated/l10n.dart';
 
 class KnowledgeDocumentPage extends StatefulWidget {
   const KnowledgeDocumentPage({
     super.key,
     required this.file,
     required this.useCase,
+    this.citedExcerpt,
+    this.citedLocation,
   });
 
   final ChatFile file;
   final ChatUseCase useCase;
+  final String? citedExcerpt;
+  final ChatSourceLocation? citedLocation;
 
   @override
   State<KnowledgeDocumentPage> createState() => _KnowledgeDocumentPageState();
@@ -23,6 +29,7 @@ class KnowledgeDocumentPage extends StatefulWidget {
 class _KnowledgeDocumentPageState extends State<KnowledgeDocumentPage> {
   static const int _previewLimit = 80000;
   static const int _maxCachedImages = 8;
+  static const _passageKey = ValueKey('cited-document-passage');
   late Future<KnowledgeDocument> _documentFuture;
   Future<String>? _versionFuture;
   final Map<String, Future<Uint8List>> _images = {};
@@ -184,15 +191,28 @@ class _KnowledgeDocumentPageState extends State<KnowledgeDocumentPage> {
       return const Center(child: Text('No extracted text available.'));
     }
     if (!_preview) {
-      final chunks = _textChunks(content);
-      return ListView.builder(
-        padding: const EdgeInsets.all(16),
-        itemCount: chunks.length,
-        itemBuilder: (context, index) => SelectableText(
-          chunks[index],
-          style: Theme.of(context).textTheme.bodyMedium?.copyWith(height: 1.5),
-        ),
-      );
+      final location = widget.citedLocation;
+      if (widget.citedExcerpt != null ||
+          location?.section != null ||
+          location?.table != null ||
+          location?.row != null) {
+        final passage = _findPassage(content, location);
+        if (passage != null) return _buildCitedText(content, passage);
+        return Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Padding(
+              padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
+              child: Text(
+                S.maybeOf(context)?.Chat_citation_passage_unavailable ??
+                    'The cited passage could not be located in this version.',
+              ),
+            ),
+            Expanded(child: _buildText(content)),
+          ],
+        );
+      }
+      return _buildText(content);
     }
 
     final previewText = content.length > _previewLimit
@@ -215,6 +235,136 @@ class _KnowledgeDocumentPageState extends State<KnowledgeDocumentPage> {
         ),
       ],
     );
+  }
+
+  Widget _buildText(String content) {
+    final chunks = _textChunks(content);
+    return ListView.builder(
+      padding: const EdgeInsets.all(16),
+      itemCount: chunks.length,
+      itemBuilder: (context, index) => SelectableText(
+        chunks[index],
+        style: Theme.of(context).textTheme.bodyMedium?.copyWith(height: 1.5),
+      ),
+    );
+  }
+
+  Widget _buildCitedText(String content, Match passage) {
+    final theme = Theme.of(context);
+    final style = theme.textTheme.bodyMedium?.copyWith(height: 1.5);
+    final before = _textChunks(content.substring(0, passage.start));
+    final after = _textChunks(content.substring(passage.end));
+    return CustomScrollView(
+      center: _passageKey,
+      slivers: [
+        SliverPadding(
+          padding: const EdgeInsets.fromLTRB(16, 16, 16, 0),
+          sliver: SliverList.builder(
+            itemCount: before.length,
+            itemBuilder: (context, index) => SelectableText(
+              before[before.length - index - 1],
+              style: style,
+            ),
+          ),
+        ),
+        SliverPadding(
+          key: _passageKey,
+          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+          sliver: SliverToBoxAdapter(
+            child: SelectableText(
+              passage.group(0)!,
+              style: style?.copyWith(
+                backgroundColor: theme.colorScheme.primaryContainer,
+                color: theme.colorScheme.onPrimaryContainer,
+              ),
+            ),
+          ),
+        ),
+        SliverPadding(
+          padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
+          sliver: SliverList.builder(
+            itemCount: after.length,
+            itemBuilder: (context, index) =>
+                SelectableText(after[index], style: style),
+          ),
+        ),
+      ],
+    );
+  }
+
+  Match? _findPassage(String content, ChatSourceLocation? location) {
+    var excerpt = widget.citedExcerpt?.trim() ?? '';
+    if (excerpt.length == 1201 && excerpt.endsWith('…')) {
+      excerpt = excerpt.substring(0, 1200).trimRight();
+    }
+    if (excerpt.isNotEmpty) {
+      final pattern =
+          excerpt.split(RegExp(r'\s+')).map(RegExp.escape).join(r'\s+');
+      final match = _uniqueMatch(
+        RegExp(pattern, caseSensitive: false),
+        content,
+      );
+      if (match != null) return match;
+    }
+
+    final table = location?.table?.trim();
+    if (table != null && table.isNotEmpty) {
+      final tableLabel =
+          table.toLowerCase().startsWith('table ') ? table : 'Table $table';
+      final caption = _uniqueMatch(
+        RegExp(
+          r'^(?:#{1,6}[ \t]+)?(?:\*\*)?' +
+              RegExp.escape(tableLabel) +
+              r'(?=[ \t:*\.\-—]|\r?$)[^\r\n]*',
+          caseSensitive: false,
+          multiLine: true,
+        ),
+        content,
+      );
+      if (caption != null) {
+        final row = location?.row?.trim();
+        return row == null || row.isEmpty
+            ? caption
+            : _tableRow(content, caption.end, row);
+      }
+    }
+
+    final section = location?.section?.trim();
+    if (section == null || section.isEmpty || location?.row != null) {
+      return null;
+    }
+    return _uniqueMatch(
+      RegExp(
+        r'^#{1,6}[ \t]+' + RegExp.escape(section) + r'[ \t]*#*[ \t]*\r?$',
+        caseSensitive: false,
+        multiLine: true,
+      ),
+      content,
+    );
+  }
+
+  static Match? _tableRow(String content, int start, String row) {
+    final table = RegExp(
+      r'(?:[ \t]*\r?\n)+((?:[ \t]*\|[^\r\n]*(?:\r?\n|$))+)',
+    ).matchAsPrefix(content, start);
+    if (table == null) return null;
+    final tableStart = table.end - table.group(1)!.length;
+    final pattern = RegExp(
+      r'^[ \t]*\|[ \t]*' + RegExp.escape(row) + r'[ \t]*\|[^\r\n]*',
+      caseSensitive: false,
+      multiLine: true,
+    );
+    final matches = pattern
+        .allMatches(content, tableStart)
+        .takeWhile((match) => match.start < table.end)
+        .take(2)
+        .toList(growable: false);
+    return matches.length == 1 ? matches.single : null;
+  }
+
+  static Match? _uniqueMatch(RegExp pattern, String content) {
+    final matches = pattern.allMatches(content).take(2).toList(growable: false);
+    return matches.length == 1 ? matches.single : null;
   }
 
   Widget _buildImage(

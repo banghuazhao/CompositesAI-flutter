@@ -8,6 +8,7 @@ import 'entities/chat_stream_event.dart';
 import 'entities/chat_tool.dart';
 import 'entities/chat_file.dart';
 import 'entities/chat_folder.dart';
+import 'entities/chat_history.dart';
 import 'entities/chat_knowledge.dart';
 import 'entities/knowledge_document.dart';
 import 'chat_repository.dart';
@@ -114,7 +115,23 @@ abstract class ChatUseCase {
   });
 }
 
-class ChatUseCaseImpl implements ChatUseCase {
+abstract interface class ChatHistoryUseCase {
+  Future<ChatHistory> fetchChatHistory(Chat chat);
+
+  Future<Chat> createChatBranch(
+    String title,
+    List<Message> messages, {
+    bool Function()? isActive,
+  });
+
+  Future<void> persistChatHistory(
+    ChatHistory history,
+    Chat chat, {
+    bool Function()? isActive,
+  });
+}
+
+class ChatUseCaseImpl implements ChatUseCase, ChatHistoryUseCase {
   final ChatRepository repository;
 
   ChatUseCaseImpl({required this.repository});
@@ -163,6 +180,10 @@ class ChatUseCaseImpl implements ChatUseCase {
   Future<List<Message>> fetchMessages(Chat chat) async {
     return repository.fetchMessages(chat);
   }
+
+  @override
+  Future<ChatHistory> fetchChatHistory(Chat chat) =>
+      repository.fetchChatHistory(chat);
 
   @override
   Future<List<ChatTool>> fetchTools() {
@@ -265,6 +286,14 @@ class ChatUseCaseImpl implements ChatUseCase {
   }
 
   @override
+  Future<Chat> createChatBranch(
+    String title,
+    List<Message> messages, {
+    bool Function()? isActive,
+  }) =>
+      repository.createChatBranch(title, messages, isActive: isActive);
+
+  @override
   Future<void> deleteChat(Chat chat) async {
     return repository.deleteChat(chat);
   }
@@ -321,6 +350,14 @@ class ChatUseCaseImpl implements ChatUseCase {
   Future<void> persistMessages(List<Message> messages, Chat chat) async {
     return repository.persistMessages(messages, chat);
   }
+
+  @override
+  Future<void> persistChatHistory(
+    ChatHistory history,
+    Chat chat, {
+    bool Function()? isActive,
+  }) =>
+      repository.persistChatHistory(history, chat, isActive: isActive);
 
   @override
   Future<void> updateChatMessage(Message message, Chat chat) async {

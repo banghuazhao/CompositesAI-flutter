@@ -4,6 +4,7 @@ import 'dart:typed_data';
 import 'package:data/chat/chat_repository_imp.dart';
 import 'package:domain/chat/chat_use_case.dart';
 import 'package:domain/chat/entities/chat_file.dart';
+import 'package:domain/chat/entities/chat_source.dart';
 import 'package:domain/chat/entities/knowledge_document.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -208,5 +209,70 @@ void main() {
     await tester.tap(find.byTooltip('Preview Markdown'));
     await tester.pumpAndSettle();
     expect(useCase.requestedImages, [name]);
+  });
+
+  testWidgets('reader starts at a deep passage and accepts line wrapping',
+      (tester) async {
+    final before =
+        List.generate(400, (index) => 'Unrelated paragraph $index.').join('\n');
+    const excerpt = 'The measured modulus was 134 GPa.';
+    await tester.pumpWidget(MaterialApp(
+      home: KnowledgeDocumentPage(
+        file: const ChatFile(id: 'file-1', name: 'Materials.md', url: ''),
+        useCase: _ReaderUseCase(
+          content: '$before\n\nThe measured modulus\nwas 134 GPa.\n\nAppendix.',
+        ),
+        citedExcerpt: excerpt,
+      ),
+    ));
+    await tester.pumpAndSettle();
+
+    final target = find.text('The measured modulus\nwas 134 GPa.');
+    expect(target, findsOneWidget);
+    expect(tester.getTopLeft(target).dy, lessThan(200));
+    expect(find.text('Appendix.'), findsNothing);
+    expect(find.textContaining('Appendix.'), findsOneWidget);
+  });
+
+  testWidgets('reader finds the named row within the cited Markdown table',
+      (tester) async {
+    final useCase = _ReaderUseCase(
+      content: '## Table 1: Unrelated data\n\n| Fabric A | 88 |\n\n'
+          '**Table 2: Coupon results**\n\n'
+          '| Material | Modulus |\n'
+          '| --- | --- |\n'
+          '| Fabric A | 134 |\n'
+          '| Fabric B | 93 |',
+    );
+    await tester.pumpWidget(MaterialApp(
+      home: KnowledgeDocumentPage(
+        file: const ChatFile(id: 'file-1', name: 'Materials.md', url: ''),
+        useCase: useCase,
+        citedLocation: const ChatSourceLocation(table: '2', row: 'Fabric A'),
+      ),
+    ));
+    await tester.pumpAndSettle();
+
+    expect(
+        find.byKey(const ValueKey('cited-document-passage')), findsOneWidget);
+    expect(find.text('| Fabric A | 134 |'), findsOneWidget);
+  });
+
+  testWidgets('reader shows the full text if the cited passage is ambiguous',
+      (tester) async {
+    const content = 'First: measured result.\nSecond: measured result.';
+    await tester.pumpWidget(MaterialApp(
+      home: KnowledgeDocumentPage(
+        file: const ChatFile(id: 'file-1', name: 'Materials.md', url: ''),
+        useCase: _ReaderUseCase(content: content),
+        citedExcerpt: 'measured result.',
+      ),
+    ));
+    await tester.pumpAndSettle();
+
+    expect(find.byKey(const ValueKey('cited-document-passage')), findsNothing);
+    expect(find.text('The cited passage could not be located in this version.'),
+        findsOneWidget);
+    expect(find.text(content), findsOneWidget);
   });
 }

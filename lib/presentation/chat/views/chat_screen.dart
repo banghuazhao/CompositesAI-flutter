@@ -703,7 +703,9 @@ class _ChatScreenState extends State<ChatScreen>
               child: CircularProgressIndicator(strokeWidth: 2),
             )
           : const Icon(Icons.ios_share_rounded),
-      enabled: !_isExporting && !viewModel.isSendingMessage,
+      enabled: !_isExporting &&
+          !viewModel.isSendingMessage &&
+          !viewModel.isChangingBranch,
       onSelected: _exportConversation,
       itemBuilder: (context) => [
         PopupMenuItem(
@@ -980,6 +982,7 @@ class _ChatScreenState extends State<ChatScreen>
       viewModel.isLoggedIn &&
       viewModel.selectedChat != null &&
       !viewModel.isLoadingMessages &&
+      !viewModel.isChangingBranch &&
       viewModel.messages.isNotEmpty &&
       !_isSearchOpen &&
       !_isComposerExpanded &&
@@ -1072,6 +1075,7 @@ class _ChatScreenState extends State<ChatScreen>
 
   bool _canSendMessage() {
     return !viewModel.isSendingMessage &&
+        !viewModel.isChangingBranch &&
         !viewModel.isUploadingFile &&
         (textController.text.trim().isNotEmpty ||
             viewModel.pendingFiles.isNotEmpty);
@@ -1180,6 +1184,21 @@ class _ChatScreenState extends State<ChatScreen>
 
   Widget _buildRightButton() {
     final scheme = Theme.of(context).colorScheme;
+    if (viewModel.isChangingBranch) {
+      return SizedBox.square(
+        dimension: 48,
+        child: Center(
+          child: SizedBox.square(
+            dimension: 20,
+            child: CircularProgressIndicator(
+              strokeWidth: 2,
+              semanticsLabel: S.maybeOf(context)?.Chat_changing_conversation ??
+                  'Changing conversation',
+            ),
+          ),
+        ),
+      );
+    }
     if (viewModel.isSendingMessage) {
       return Tooltip(
         message: S.maybeOf(context)?.Chat_stop_generating ?? 'Stop generating',
@@ -1322,7 +1341,9 @@ class _ChatScreenState extends State<ChatScreen>
         child: Pressable(
           borderRadius: BorderRadius.circular(AppRadii.md),
           haptic: true,
-          onTap: viewModel.isUploadingFile || viewModel.isSendingMessage
+          onTap: viewModel.isUploadingFile ||
+                  viewModel.isSendingMessage ||
+                  viewModel.isChangingBranch
               ? null
               : _showAttachmentSheet,
           child: SizedBox(

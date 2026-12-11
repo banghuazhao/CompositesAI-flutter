@@ -2849,6 +2849,126 @@ class S {
     );
   }
 
+  /// `Branch in new chat`
+  String get Chat_branch_from_here {
+    return Intl.message(
+      'Branch in new chat',
+      name: 'Chat_branch_from_here',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Branch of {title}`
+  String Chat_branch_title(String title) {
+    return Intl.message(
+      'Branch of $title',
+      name: 'Chat_branch_title',
+      desc: '',
+      args: [title],
+    );
+  }
+
+  /// `Previous response`
+  String get Chat_previous_response {
+    return Intl.message(
+      'Previous response',
+      name: 'Chat_previous_response',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Next response`
+  String get Chat_next_response {
+    return Intl.message(
+      'Next response',
+      name: 'Chat_next_response',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `{position} of {total}`
+  String Chat_response_variant(int position, int total) {
+    return Intl.message(
+      '$position of $total',
+      name: 'Chat_response_variant',
+      desc: '',
+      args: [position, total],
+    );
+  }
+
+  /// `Changing conversation`
+  String get Chat_changing_conversation {
+    return Intl.message(
+      'Changing conversation',
+      name: 'Chat_changing_conversation',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Page {page}`
+  String Chat_citation_page(String page) {
+    return Intl.message(
+      'Page $page',
+      name: 'Chat_citation_page',
+      desc: '',
+      args: [page],
+    );
+  }
+
+  /// `Section {section}`
+  String Chat_citation_section(String section) {
+    return Intl.message(
+      'Section $section',
+      name: 'Chat_citation_section',
+      desc: '',
+      args: [section],
+    );
+  }
+
+  /// `Table {table}`
+  String Chat_citation_table(String table) {
+    return Intl.message(
+      'Table $table',
+      name: 'Chat_citation_table',
+      desc: '',
+      args: [table],
+    );
+  }
+
+  /// `Row {row}`
+  String Chat_citation_row(String row) {
+    return Intl.message(
+      'Row $row',
+      name: 'Chat_citation_row',
+      desc: '',
+      args: [row],
+    );
+  }
+
+  /// `Open passage`
+  String get Chat_citation_open_passage {
+    return Intl.message(
+      'Open passage',
+      name: 'Chat_citation_open_passage',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `The cited passage could not be located in this version.`
+  String get Chat_citation_passage_unavailable {
+    return Intl.message(
+      'The cited passage could not be located in this version.',
+      name: 'Chat_citation_passage_unavailable',
+      desc: '',
+      args: [],
+    );
+  }
+
   /// `Good response`
   String get Chat_good_response {
     return Intl.message(

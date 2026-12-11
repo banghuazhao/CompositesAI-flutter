@@ -167,6 +167,7 @@ class ChatViewModel extends ChangeNotifier {
     _conversation = ChatConversationController(
       chatUseCase: chatUseCase,
       onChatCreated: updateNewChat,
+      onChatBranched: (chat) => _updateNewChat(chat, adoptDraft: false),
       onError: _reportError,
       onScrollRequested: ({required force}) => scrollToBottom(force: force),
       chatLimiter: chatLimiter,
@@ -183,6 +184,7 @@ class ChatViewModel extends ChangeNotifier {
 
   bool get isSendingMessage => _conversation.isSendingMessage;
   bool get isLoadingMessages => _conversation.isLoadingMessages;
+  bool get isChangingBranch => _conversation.isChangingBranch;
   bool get isSubmittingFeedback => _conversation.isSubmittingFeedback;
   Chat? get selectedChat => _conversation.selectedChat;
   set selectedChat(Chat? value) {
@@ -1084,12 +1086,19 @@ class ChatViewModel extends ChangeNotifier {
     }
   }
 
-  Future<void> updateNewChat(Chat newChat) async {
+  Future<void> updateNewChat(Chat newChat) =>
+      _updateNewChat(newChat, adoptDraft: true);
+
+  Future<void> _updateNewChat(Chat newChat, {required bool adoptDraft}) async {
     final generation = _sessionGeneration;
     final selection = _conversation.selectionRevision;
     if (selectedChat?.id != newChat.id) return;
     _syncComposerSession();
-    _composer.adoptNewChat(newChat.id);
+    if (adoptDraft) {
+      _composer.adoptNewChat(newChat.id);
+    } else {
+      _composer.selectChat(newChat.id);
+    }
     await fetchChats();
     if (!_isCurrentSession(generation) ||
         _conversation.selectionRevision != selection ||
@@ -1425,6 +1434,36 @@ class ChatViewModel extends ChangeNotifier {
   }
 
   bool get canRegenerate => _conversation.canRegenerate;
+
+  bool canBranchFrom(Message message) =>
+      !_isDisposed &&
+      isLoggedIn &&
+      !isUploadingFile &&
+      _conversation.canBranchFrom(message);
+
+  Future<void> branchFrom(Message message, {required String title}) async {
+    if (!canBranchFrom(message)) return;
+    final session = chatSessionKey;
+    await _conversation.branchFrom(
+      message,
+      title: title,
+      isCurrentRequest: () => !_isDisposed && chatSessionKey == session,
+    );
+  }
+
+  List<Message> responseVariants(Message message) =>
+      _conversation.responseVariants(message);
+
+  bool get canSelectResponseVariant =>
+      !_isDisposed &&
+      isLoggedIn &&
+      !isUploadingFile &&
+      _conversation.canSelectResponseVariant;
+
+  Future<void> selectResponseVariant(Message displayed, Message variant) async {
+    if (!canSelectResponseVariant) return;
+    await _conversation.selectResponseVariant(displayed, variant);
+  }
 
   void stopGenerating() => _conversation.stopGenerating();
 

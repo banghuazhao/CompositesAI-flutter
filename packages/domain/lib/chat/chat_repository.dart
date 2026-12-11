@@ -9,6 +9,7 @@ import 'entities/chat_tool.dart';
 import 'entities/chat_file.dart';
 import 'entities/feedback_response.dart';
 import 'entities/chat_folder.dart';
+import 'entities/chat_history.dart';
 import 'entities/chat_knowledge.dart';
 import 'entities/knowledge_document.dart';
 
@@ -35,6 +36,8 @@ abstract class ChatRepository {
   Future<ChatFolder> createFolder(String name);
 
   Future<List<Message>> fetchMessages(Chat chat);
+
+  Future<ChatHistory> fetchChatHistory(Chat chat);
 
   Future<List<ChatTool>> fetchTools();
 
@@ -76,6 +79,11 @@ abstract class ChatRepository {
   });
 
   Future<Chat> createChat(Message message); // Fetch sessions from a data source
+  Future<Chat> createChatBranch(
+    String title,
+    List<Message> messages, {
+    bool Function()? isActive,
+  });
   Future<void> deleteChat(Chat chat);
 
   Future<Chat> updateChatTitle(Chat chat, String newTitle);
@@ -102,6 +110,12 @@ abstract class ChatRepository {
       List<Message> messages, Chat chat, String id);
 
   Future<void> persistMessages(List<Message> messages, Chat chat);
+
+  Future<void> persistChatHistory(
+    ChatHistory history,
+    Chat chat, {
+    bool Function()? isActive,
+  });
 
   Future<void> updateChatMessage(Message message, Chat chat);
 

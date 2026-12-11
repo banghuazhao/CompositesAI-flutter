@@ -1,8 +1,16 @@
+import 'package:domain/chat/chat_use_case.dart';
+import 'package:domain/chat/entities/chat_file.dart';
+import 'package:domain/chat/entities/chat_source.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:provider/provider.dart';
+import 'package:swiftcomp/app/injection_container.dart';
+import 'package:swiftcomp/generated/l10n.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 import '../model/chat_citation.dart';
+import '../viewModels/chat_view_model.dart';
+import 'knowledge_document_page.dart';
 
 class ChatCitationBadge extends StatelessWidget {
   const ChatCitationBadge({
@@ -56,6 +64,9 @@ class ChatCitationSheets {
     BuildContext context,
     ChatCitation citation,
   ) {
+    final model = context.read<ChatViewModel?>();
+    final session = model == null ? null : _CitationSession(model);
+    final details = _CitationDetails(citation: citation, session: session);
     return showModalBottomSheet<void>(
       context: context,
       showDragHandle: true,
@@ -64,15 +75,42 @@ class ChatCitationSheets {
       shape: const RoundedRectangleBorder(
         borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
       ),
-      builder: (sheetContext) => _CitationDetails(citation: citation),
+      builder: (_) => session?.guard(details) ?? details,
+    );
+  }
+}
+
+class _CitationSession {
+  _CitationSession(this.model)
+      : _sessionKey = model.chatSessionKey,
+        _selectionRevision = model.chatSelectionRevision,
+        _changes = Listenable.merge([model, model.disposalListenable]);
+
+  final ChatViewModel model;
+  final Object _sessionKey;
+  final int _selectionRevision;
+  final Listenable _changes;
+
+  bool get isCurrent =>
+      !model.isDisposed &&
+      model.isLoggedIn &&
+      _sessionKey == model.chatSessionKey &&
+      _selectionRevision == model.chatSelectionRevision;
+
+  Widget guard(Widget content, {Widget fallback = const SizedBox.shrink()}) {
+    return ListenableBuilder(
+      listenable: _changes,
+      builder: (_, child) => isCurrent ? child! : fallback,
+      child: content,
     );
   }
 }
 
 class _CitationDetails extends StatelessWidget {
-  const _CitationDetails({required this.citation});
+  const _CitationDetails({required this.citation, this.session});
 
   final ChatCitation citation;
+  final _CitationSession? session;
 
   Future<void> _copyCitation(BuildContext context) async {
     await Clipboard.setData(ClipboardData(text: citation.copyText));
@@ -84,12 +122,104 @@ class _CitationDetails extends StatelessWidget {
   }
 
   Future<void> _openUri(BuildContext context, Uri uri) async {
+    if (!(uri.isScheme('http') || uri.isScheme('https')) || uri.host.isEmpty) {
+      return;
+    }
     final opened = await launchUrl(uri, mode: LaunchMode.externalApplication);
     if (!opened && context.mounted) {
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(content: Text('Could not open this source.')),
       );
     }
+  }
+
+  void _openDocument(
+    BuildContext context, {
+    String? excerpt,
+    ChatSourceLocation? location,
+  }) {
+    final fileId = location?.fileId ?? citation.fileId;
+    if (fileId == null ||
+        session?.isCurrent == false ||
+        !sl.isRegistered<ChatUseCase>()) {
+      return;
+    }
+    final reader = KnowledgeDocumentPage(
+      file: ChatFile(id: fileId, name: citation.displayTitle, url: ''),
+      useCase: sl<ChatUseCase>(),
+      citedExcerpt: excerpt,
+      citedLocation: location,
+    );
+    Navigator.of(context).push<void>(MaterialPageRoute(
+      builder: (_) =>
+          session?.guard(
+            reader,
+            fallback: Scaffold(appBar: AppBar()),
+          ) ??
+          reader,
+    ));
+  }
+
+  Widget _passageLocation(
+    BuildContext context, {
+    required ChatSourceLocation? location,
+    required bool hasPrivateReader,
+    String? excerpt,
+  }) {
+    final strings = S.maybeOf(context);
+    final page = location?.page;
+    final section = location?.section;
+    final table = location?.table;
+    final row = location?.row;
+    final labels = [
+      if (page != null) strings?.Chat_citation_page(page) ?? 'Page $page',
+      if (section != null)
+        strings?.Chat_citation_section(section) ?? 'Section $section',
+      if (table != null) strings?.Chat_citation_table(table) ?? 'Table $table',
+      if (row != null) strings?.Chat_citation_row(row) ?? 'Row $row',
+    ];
+    final excerptFileId = location?.fileId;
+    final sameFile = excerptFileId == null || excerptFileId == citation.fileId;
+    final destination = location?.destination(sameFile ? citation.uri : null);
+    final canOpenPrivatePassage = hasPrivateReader &&
+        (excerptFileId != null || citation.fileId != null) &&
+        (excerpt != null || section != null || table != null || row != null);
+    final canOpenPrivateSource =
+        hasPrivateReader && excerptFileId != null && !sameFile;
+    final exact = destination != null || canOpenPrivatePassage;
+    final sourceUrl =
+        location?.baseUri == citation.uri ? null : location?.baseUri;
+    final url = destination ?? (canOpenPrivatePassage ? null : sourceUrl);
+    final canOpen = exact || url != null || canOpenPrivateSource;
+    if (labels.isEmpty && !canOpen) {
+      return const SizedBox.shrink();
+    }
+    return Wrap(
+      spacing: 8,
+      crossAxisAlignment: WrapCrossAlignment.center,
+      children: [
+        if (labels.isNotEmpty)
+          Text(labels.join(' · '),
+              style: Theme.of(context).textTheme.bodySmall),
+        if (canOpen)
+          TextButton.icon(
+            onPressed: url != null
+                ? () => _openUri(context, url)
+                : () => _openDocument(
+                      context,
+                      excerpt: excerpt,
+                      location: location,
+                    ),
+            icon: Icon(
+              url == null ? Icons.subject : Icons.open_in_new_rounded,
+              size: 16,
+            ),
+            label: Text(exact
+                ? strings?.Chat_citation_open_passage ?? 'Open passage'
+                : 'Open source'),
+          ),
+      ],
+    );
   }
 
   String get _citationBody {
@@ -127,6 +257,7 @@ class _CitationDetails extends StatelessWidget {
     final scheme = Theme.of(context).colorScheme;
     final textTheme = Theme.of(context).textTheme;
     final excerpts = _excerpts;
+    final hasPrivateReader = sl.isRegistered<ChatUseCase>();
     final citationBody = _citationBody;
     final linkMatches = RegExp(r'https?://[^\s]+').allMatches(citationBody);
 
@@ -207,6 +338,18 @@ class _CitationDetails extends StatelessWidget {
                   ],
                 ),
               ),
+              if (excerpts.isEmpty && citation.location != null)
+                _passageLocation(
+                  context,
+                  location: citation.location,
+                  hasPrivateReader: hasPrivateReader,
+                ),
+              for (final location in citation.unpairedLocations)
+                _passageLocation(
+                  context,
+                  location: location,
+                  hasPrivateReader: hasPrivateReader,
+                ),
               for (var index = 0; index < excerpts.length; index++) ...[
                 const SizedBox(height: 18),
                 Text(
@@ -217,6 +360,12 @@ class _CitationDetails extends StatelessWidget {
                     letterSpacing: 0.6,
                   ),
                 ),
+                _passageLocation(
+                  context,
+                  location: citation.locationForExcerpt(index),
+                  hasPrivateReader: hasPrivateReader,
+                  excerpt: excerpts[index],
+                ),
                 const SizedBox(height: 8),
                 SelectableText(
                   excerpts[index],
@@ -226,13 +375,21 @@ class _CitationDetails extends StatelessWidget {
                   ),
                 ),
               ],
-              if (citation.uri != null) ...[
+              if (citation.uri != null ||
+                  (hasPrivateReader && citation.fileId != null)) ...[
                 const SizedBox(height: 20),
                 SizedBox(
                   width: double.infinity,
                   child: FilledButton.tonalIcon(
-                    onPressed: () => _openUri(context, citation.uri!),
-                    icon: const Icon(Icons.open_in_new_rounded, size: 18),
+                    onPressed: citation.uri != null
+                        ? () => _openUri(context, citation.uri!)
+                        : () => _openDocument(context),
+                    icon: Icon(
+                      citation.uri != null
+                          ? Icons.open_in_new_rounded
+                          : Icons.description_outlined,
+                      size: 18,
+                    ),
                     label: const Text('Open source'),
                   ),
                 ),

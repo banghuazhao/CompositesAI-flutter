@@ -805,7 +805,8 @@ void main() {
       expect(viewModel.errorMessage, isNull);
     });
 
-    test('regenerateLastResponse replaces the last answer', () async {
+    test('regenerateLastResponse preserves the last answer as a variant',
+        () async {
       final chat = Chat(id: 'regen-chat', title: 'Question');
       var reply = 0;
       final requestSizes = <int>[];
@@ -827,6 +828,7 @@ void main() {
       await viewModel.sendInputMessage('question');
       expect(viewModel.messages.last.content, 'Answer 1');
       expect(viewModel.canRegenerate, true);
+      final firstReply = viewModel.messages.last;
 
       await viewModel.regenerateLastResponse();
 
@@ -835,9 +837,15 @@ void main() {
       expect(viewModel.messages.last.content, 'Answer 2');
       expect(
         viewModel.messages.first.childrenIds,
-        <String>[viewModel.messages.last.id],
+        <String>[firstReply.id, viewModel.messages.last.id],
       );
-      // The regenerate request must not include the replaced answer.
+      expect(
+        viewModel
+            .responseVariants(viewModel.messages.last)
+            .map((turn) => turn.id),
+        [firstReply.id, viewModel.messages.last.id],
+      );
+      // The regenerate request excludes both sibling answers.
       expect(requestSizes, <int>[1, 1]);
       expect(viewModel.isSendingMessage, false);
     });

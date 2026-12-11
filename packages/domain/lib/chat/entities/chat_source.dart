@@ -1,5 +1,145 @@
 import 'dart:convert';
 
+class ChatSourceLocation {
+  const ChatSourceLocation({
+    this.page,
+    this.pdfPage,
+    this.section,
+    this.table,
+    this.row,
+    this.anchor,
+    this.uri,
+    this.baseUri,
+    this.fileId,
+  });
+
+  final String? page;
+  final int? pdfPage;
+  final String? section;
+  final String? table;
+  final String? row;
+  final String? anchor;
+  final Uri? uri;
+  final Uri? baseUri;
+  final String? fileId;
+
+  static ChatSourceLocation? fromMetadata(Map<String, dynamic>? metadata) {
+    if (metadata == null) return null;
+    final location = ChatSource._asMap(metadata['location']);
+    final fields = {...metadata, ...?location};
+    final pageIndex = int.tryParse(fields['page_index']?.toString() ?? '');
+    final numberedPage = ChatSource._positiveInt(fields['page_number']);
+    final pdfPage = ChatSource._positiveInt(fields['pdf_page']) ??
+        (pageIndex != null && pageIndex >= 0 ? pageIndex + 1 : numberedPage);
+    final page = _label(fields['page_label']) ??
+        _label(fields['page_number']) ??
+        pdfPage?.toString() ??
+        _label(fields['page']);
+    final section = _label(fields['section_title']) ??
+        _label(fields['section']) ??
+        _label(fields['section_number']);
+    final table = _label(fields['table_label']) ??
+        _label(fields['table_number']) ??
+        _label(fields['table']);
+    final row = _label(fields['row_label']) ??
+        _label(fields['table_row']) ??
+        _label(fields['row_number']) ??
+        _label(fields['row']);
+    final fileId = ChatSource._fileId(fields['file_id']);
+    final anchor = _label(fields['anchor']) ?? _label(fields['fragment']);
+    final link = ChatSource._httpUrl(fields['passage_url']) ??
+        ChatSource._httpUrl(fields['location_url']) ??
+        ChatSource._httpUrl(location?['url']);
+    final sourceLink = ChatSource._httpUrl(fields['base_url']) ??
+        ChatSource._httpUrl(fields['url']) ??
+        ChatSource._httpUrl(fields['source']);
+    final sourceUri = sourceLink == null ? null : Uri.parse(sourceLink);
+    final uri = link == null
+        ? (sourceUri?.hasFragment == true ? sourceUri : null)
+        : Uri.parse(link);
+    if (page == null &&
+        section == null &&
+        table == null &&
+        row == null &&
+        anchor == null &&
+        uri == null &&
+        fileId == null) {
+      return null;
+    }
+    return ChatSourceLocation(
+      page: page,
+      pdfPage: pdfPage,
+      section: section,
+      table: table,
+      row: row,
+      anchor: anchor,
+      uri: uri,
+      baseUri: sourceUri?.hasFragment == false ? sourceUri : null,
+      fileId: fileId,
+    );
+  }
+
+  Map<String, dynamic> toJson() => {
+        if (page != null) 'page_label': page,
+        if (pdfPage != null) 'pdf_page': pdfPage,
+        if (section != null) 'section': section,
+        if (table != null) 'table': table,
+        if (row != null) 'row_label': row,
+        if (anchor != null) 'anchor': anchor,
+        if (uri != null) 'passage_url': uri.toString(),
+        if (baseUri != null) 'base_url': baseUri.toString(),
+        if (fileId != null) 'file_id': fileId,
+      };
+
+  // A printed page label alone may differ from the physical PDF page.
+  Uri? destination(Uri? sourceUri) {
+    final explicitUri = uri;
+    if (explicitUri != null &&
+        ChatSource._httpUrl(explicitUri.toString()) != null) {
+      return explicitUri;
+    }
+    final documentUri = baseUri ?? sourceUri;
+    if (documentUri == null ||
+        ChatSource._httpUrl(documentUri.toString()) == null) {
+      return null;
+    }
+    final sourceAnchor = anchor;
+    if (sourceAnchor != null) {
+      final fragment = sourceAnchor.startsWith('#')
+          ? sourceAnchor.substring(1)
+          : sourceAnchor;
+      if (fragment.isNotEmpty) return documentUri.replace(fragment: fragment);
+    }
+    final page = pdfPage;
+    if (page != null &&
+        documentUri.path.toLowerCase().endsWith('.pdf') &&
+        !documentUri.hasFragment) {
+      return documentUri.replace(fragment: 'page=$page');
+    }
+    return null;
+  }
+
+  static String? _label(Object? value) =>
+      value is String || value is num ? ChatSource._nonEmpty(value) : null;
+
+  @override
+  bool operator ==(Object other) =>
+      other is ChatSourceLocation &&
+      page == other.page &&
+      pdfPage == other.pdfPage &&
+      section == other.section &&
+      table == other.table &&
+      row == other.row &&
+      anchor == other.anchor &&
+      uri == other.uri &&
+      baseUri == other.baseUri &&
+      fileId == other.fileId;
+
+  @override
+  int get hashCode => Object.hash(
+      page, pdfPage, section, table, row, anchor, uri, baseUri, fileId);
+}
+
 /// A citation/RAG source attached to an assistant message.
 ///
 /// Mirrors the CompositesAI/Open WebUI source payload shape:
@@ -8,20 +148,32 @@ class ChatSource {
   const ChatSource({
     this.citationId,
     this.sourceId,
+    this.fileId,
     this.name,
     this.url,
     this.excerpt,
     this.excerpts = const [],
+    this.excerptLocations = const [],
+    this.location,
+    this.unpairedLocations = const [],
     this.bibliographicText,
   });
 
   final int? citationId;
   final String? sourceId;
+  final String? fileId;
   final String? name;
   final String? url;
   final String? excerpt;
   final List<String> excerpts;
+  final List<ChatSourceLocation?> excerptLocations;
+  final ChatSourceLocation? location;
+  final List<ChatSourceLocation> unpairedLocations;
   final String? bibliographicText;
+
+  List<String> get passageTexts => excerpts.isNotEmpty
+      ? excerpts
+      : (excerpt == null ? const [] : [excerpt!]);
 
   Uri? get uri {
     final value = url?.trim() ?? '';
@@ -37,18 +189,26 @@ class ChatSource {
   }
 
   factory ChatSource.fromJson(Map<String, dynamic> json) {
-    final metadata = _firstMetadata(json['metadata']);
-    final sourceObj = json['source'] is Map
-        ? Map<String, dynamic>.from(json['source'])
-        : null;
+    final rawMetadata = json['metadata'];
+    final metadata = _asMap(
+      rawMetadata is List ? rawMetadata.firstOrNull : rawMetadata,
+    );
+    final sourceObj = _asMap(json['source']);
     final bibliographic = _bibliographicMap(metadata, sourceObj);
 
     final citationId = _positiveInt(json['citation_id']) ??
         _positiveInt(metadata?['citation_id']);
-    final sourceId = _nonEmpty(metadata?['file_id']) ??
-        _nonEmpty(sourceObj?['file_id']) ??
-        _nonEmpty(sourceObj?['id']) ??
-        _nonEmpty(metadata?['source_id']);
+    final location = ChatSourceLocation.fromMetadata({
+      if (rawMetadata is! List) ...?metadata,
+      ...json,
+      ...?sourceObj,
+    });
+    final fileId = location?.fileId ??
+        (sourceObj?['type'] == 'file' ? _fileId(sourceObj?['id']) : null);
+    final sourceId = _nonEmpty(sourceObj?['id']) ??
+        fileId ??
+        _nonEmpty(metadata?['source_id']) ??
+        _nonEmpty(metadata?['file_id']);
 
     var name = _decodeName(
       _nonEmpty(sourceObj?['name']) ??
@@ -78,14 +238,41 @@ class ChatSource {
     }
 
     final excerpts = <String>[];
+    final excerptLocations = <ChatSourceLocation?>[];
     final documents = json['document'];
     if (documents is List) {
-      for (final doc in documents) {
-        final text = doc?.toString().trim() ?? '';
-        if (text.isEmpty) continue;
+      for (var index = 0; index < documents.length; index++) {
+        final doc = documents[index];
+        final document = doc is Map ? _asMap(doc) : null;
+        final text = _nonEmpty(document?['text'] ??
+            document?['content'] ??
+            (doc is String ? doc : null));
+        if (text == null) continue;
+        final excerptMetadata =
+            rawMetadata is List && index < rawMetadata.length
+                ? _asMap(rawMetadata[index])
+                : null;
+        final fields = {
+          ...?excerptMetadata,
+          ...?_asMap(document?['metadata']),
+          ...?document,
+        };
         excerpts.add(text.length > 1200 ? '${text.substring(0, 1200)}…' : text);
+        excerptLocations.add(ChatSourceLocation.fromMetadata(fields));
       }
     }
+    final savedLocations = sourceObj?['unpaired_locations'];
+    final unpairedLocations = <ChatSourceLocation>{
+      if (savedLocations is List)
+        ...savedLocations
+            .map((entry) => ChatSourceLocation.fromMetadata(_asMap(entry)))
+            .whereType<ChatSourceLocation>(),
+      if (rawMetadata is List && (documents is! List || documents.isEmpty))
+        ...rawMetadata
+            .map((entry) => ChatSourceLocation.fromMetadata(_asMap(entry)))
+            .whereType<ChatSourceLocation>()
+            .where((entry) => entry != location),
+    };
 
     final bibliographicText = _buildBibliographicText(
       bibliographic: bibliographic,
@@ -97,35 +284,54 @@ class ChatSource {
     return ChatSource(
       citationId: citationId,
       sourceId: sourceId,
+      fileId: fileId,
       name: name,
       url: url,
       excerpt: excerpts.isEmpty ? null : excerpts.first,
       excerpts: List<String>.unmodifiable(excerpts),
+      excerptLocations:
+          List<ChatSourceLocation?>.unmodifiable(excerptLocations),
+      location: location,
+      unpairedLocations:
+          List<ChatSourceLocation>.unmodifiable(unpairedLocations),
       bibliographicText: bibliographicText,
     );
   }
 
-  Map<String, dynamic> toJson() => {
-        if (citationId != null) 'citation_id': citationId,
-        'source': {
-          if (sourceId != null) 'id': sourceId,
-          if (name != null) 'name': name,
-          if (url != null) 'url': url,
-        },
-        if (excerpts.isNotEmpty)
-          'document': excerpts
-        else if (excerpt != null)
-          'document': [excerpt],
-        'metadata': [
+  Map<String, dynamic> toJson() {
+    final passages = passageTexts;
+    return {
+      if (citationId != null) 'citation_id': citationId,
+      'source': {
+        if (sourceId != null) 'id': sourceId,
+        if (fileId != null) 'file_id': fileId,
+        if (name != null) 'name': name,
+        if (url != null) 'url': url,
+        if (location != null) 'location': location!.toJson(),
+        if (unpairedLocations.isNotEmpty)
+          'unpaired_locations':
+              unpairedLocations.map((item) => item.toJson()).toList(),
+      },
+      if (passages.isNotEmpty) 'document': passages,
+      'metadata': [
+        for (var index = 0;
+            index < (passages.isEmpty ? 1 : passages.length);
+            index++)
           {
-            if (citationId != null) 'citation_id': citationId,
-            if (name != null) 'name': name,
-            if (url != null) 'source': url,
-            if (bibliographicText != null)
-              'bibliographic_text': bibliographicText,
+            if (index == 0) ...{
+              if (citationId != null) 'citation_id': citationId,
+              if (name != null) 'name': name,
+              if (url != null) 'source': url,
+              if (bibliographicText != null)
+                'bibliographic_text': bibliographicText,
+            },
+            if (index < excerptLocations.length &&
+                excerptLocations[index] != null)
+              'location': excerptLocations[index]!.toJson(),
           },
-        ],
-      };
+      ],
+    };
+  }
 
   static List<ChatSource> listFromPayload(Object? payload) {
     if (payload == null) return const [];
@@ -137,6 +343,9 @@ class ChatSource {
               source.citationId != null ||
               (source.name?.isNotEmpty ?? false) ||
               source.uri != null ||
+              source.fileId != null ||
+              source.location != null ||
+              source.unpairedLocations.isNotEmpty ||
               (source.bibliographicText?.isNotEmpty ?? false) ||
               source.excerpts.isNotEmpty)
           .toList(growable: false);
@@ -169,8 +378,7 @@ class ChatSource {
                   : 'index:${fallbackIndex++}';
       final key = (source.citationId, identity);
       final current = byKey[key];
-      if (current != null && current._detailCount > source._detailCount) return;
-      byKey[key] = source;
+      byKey[key] = current == null ? source : current._mergeDetails(source);
     }
 
     existing.forEach(add);
@@ -179,15 +387,48 @@ class ChatSource {
   }
 
   int get _detailCount =>
-      (excerpts.isNotEmpty || excerpt?.isNotEmpty == true ? 4 : 0) +
+      (passageTexts.isNotEmpty ? 4 : 0) +
       (uri != null ? 2 : 0) +
       (bibliographicText?.isNotEmpty == true ? 1 : 0);
 
-  static Map<String, dynamic>? _firstMetadata(Object? raw) {
-    if (raw is! List || raw.isEmpty) return null;
-    final first = raw.first;
-    if (first is Map) return Map<String, dynamic>.from(first);
-    return null;
+  ChatSource _mergeDetails(ChatSource incoming) {
+    final preferred = _detailCount > incoming._detailCount ? this : incoming;
+    final other = identical(preferred, this) ? incoming : this;
+    final passages = <(String, ChatSourceLocation?)>[];
+    for (final source in [preferred, other]) {
+      final texts = source.passageTexts;
+      for (var index = 0; index < texts.length; index++) {
+        final text = texts[index];
+        final location = index < source.excerptLocations.length
+            ? source.excerptLocations[index]
+            : null;
+        final existing = passages.indexWhere((entry) =>
+            entry.$1 == text &&
+            (entry.$2 == null || location == null || entry.$2 == location));
+        if (existing < 0) {
+          passages.add((text, location));
+        } else if (passages[existing].$2 == null) {
+          passages[existing] = (text, location);
+        }
+      }
+    }
+    return ChatSource(
+      citationId: preferred.citationId,
+      sourceId: preferred.sourceId ?? other.sourceId,
+      fileId: preferred.fileId ?? other.fileId,
+      name: preferred.name ?? other.name,
+      url: preferred.url ?? other.url,
+      excerpt: passages.firstOrNull?.$1,
+      excerpts: List<String>.unmodifiable(passages.map((entry) => entry.$1)),
+      excerptLocations: List<ChatSourceLocation?>.unmodifiable(
+          passages.map((entry) => entry.$2)),
+      location: preferred.location ?? other.location,
+      unpairedLocations: List<ChatSourceLocation>.unmodifiable({
+        ...preferred.unpairedLocations,
+        ...other.unpairedLocations,
+      }),
+      bibliographicText: preferred.bibliographicText ?? other.bibliographicText,
+    );
   }
 
   static Map<String, dynamic>? _bibliographicMap(
@@ -311,6 +552,11 @@ class ChatSource {
   static int? _positiveInt(Object? value) {
     final number = value is int ? value : int.tryParse(value?.toString() ?? '');
     return number != null && number > 0 ? number : null;
+  }
+
+  static String? _fileId(Object? value) {
+    final id = _nonEmpty(value);
+    return id != null && RegExp(r'^[a-zA-Z0-9_-]+$').hasMatch(id) ? id : null;
   }
 
   static String? _nonEmpty(Object? value) {

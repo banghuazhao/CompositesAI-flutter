@@ -1,11 +1,29 @@
+import 'package:domain/chat/chat_use_case.dart';
 import 'package:domain/chat/entities/chat_source.dart';
 import 'package:domain/chat/entities/chat_stream_event.dart';
+import 'package:domain/chat/entities/knowledge_document.dart';
 import 'package:domain/chat/entities/message.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:swiftcomp/app/injection_container.dart';
 import 'package:swiftcomp/presentation/chat/model/chat_citation.dart';
 import 'package:swiftcomp/presentation/chat/views/ai_markdown_message.dart';
 import 'package:swiftcomp/presentation/chat/views/chat_citation_widgets.dart';
+
+class _ReaderUseCase extends Fake implements ChatUseCase {
+  final requestedFiles = <String>[];
+
+  @override
+  Future<KnowledgeDocument> fetchKnowledgeDocument(String fileId) async {
+    requestedFiles.add(fileId);
+    return const KnowledgeDocument(
+      content:
+          '# Introduction\n\n# Coupon results\n\nThe measured modulus was 134 GPa.',
+      freshness: 'fresh',
+      versions: [],
+    );
+  }
+}
 
 void main() {
   group('ChatCitationParser', () {
@@ -108,6 +126,106 @@ void main() {
       );
 
       expect(citations, isEmpty);
+    });
+
+    test('preserves aligned passage locations through message persistence', () {
+      final source = ChatSource.fromJson({
+        'citation_id': 1,
+        'source': {
+          'name': 'Coupon data',
+          'url': 'https://example.test/results.PDF?download=1',
+          'file_id': 'coupon-data',
+        },
+        'document': ['Test setup.', '', 'Strength results.', 'Appendix.'],
+        'metadata': [
+          {'page_label': 'iv', 'page_index': 3, 'section': 'Test setup'},
+          {'page_number': 50},
+          {'page_number': 12, 'table_number': '2'},
+          {'page_label': 'A-1'},
+        ],
+      });
+      final savedReply = Message.fromJson(Message(
+        role: 'assistant',
+        content: 'Coupon results [1].',
+        sources: [source],
+      ).toJson());
+      final citation =
+          ChatCitationResolver([savedReply]).resolve(savedReply).single;
+      expect(citation.fileId, 'coupon-data');
+      expect(
+          citation.excerpts, ['Test setup.', 'Strength results.', 'Appendix.']);
+      final first = citation.locationForExcerpt(0)!;
+      expect(first.page, 'iv');
+      expect(first.section, 'Test setup');
+      expect(first.destination(citation.uri).toString(),
+          'https://example.test/results.PDF?download=1#page=4');
+      final second = citation.locationForExcerpt(1)!;
+      expect(second.table, '2');
+      expect(second.destination(citation.uri)?.fragment, 'page=12');
+      final appendix = citation.locationForExcerpt(2)!;
+      expect(appendix.page, 'A-1');
+      expect(appendix.destination(citation.uri), isNull);
+    });
+
+    test('retains located excerpts when later events omit metadata', () {
+      final source = ChatSource.fromJson({
+        'citation_id': 1,
+        'source': {'name': 'Coupon data'},
+        'document': [
+          'The measurement.',
+          'The other measurement.',
+        ],
+        'metadata': [
+          {
+            'location': {'url': 'https://example.test/coupons#test-1'}
+          },
+          {'passage_url': 'file:///private/invalid', 'page_number': 10},
+        ],
+      });
+      const later = ChatSource(
+        citationId: 1,
+        name: 'Coupon data',
+        excerpts: ['The other measurement.', 'The measurement.'],
+      );
+      final merged = ChatSource.merge([source], [later]).single;
+      final citation = ChatCitationParser.parse(
+        markdown: 'Coupon results [1].',
+        sources: [merged],
+      ).single;
+
+      expect(citation.excerpts, source.excerpts);
+      expect(citation.locationForExcerpt(1)?.page, '10');
+      expect(citation.locationForExcerpt(1)?.destination(null), isNull);
+      expect(citation.locationForExcerpt(0)?.destination(null),
+          Uri.parse('https://example.test/coupons#test-1'));
+    });
+
+    test('keeps unpaired metadata from attaching to an unrelated excerpt', () {
+      const withText = ChatSource(
+        citationId: 1,
+        sourceId: 'coupon-source',
+        name: 'Coupon data',
+        excerpt: 'Unlocated excerpt.',
+      );
+      final withLocation = ChatSource.fromJson({
+        'citation_id': 1,
+        'source': {'id': 'coupon-source', 'name': 'Coupon data'},
+        'metadata': [
+          {'file_id': 'first-file', 'page_number': 10},
+        ],
+      });
+      final readBack = ChatSource.fromJson(
+        ChatSource.merge([withText], [withLocation]).single.toJson(),
+      );
+      final citation = ChatCitationParser.parse(
+        markdown: 'Coupon results [1].',
+        sources: [readBack],
+      ).single;
+
+      expect(citation.fileId, isNull);
+      expect(citation.locationForExcerpt(0), isNull);
+      expect(citation.unpairedLocations.single.fileId, 'first-file');
+      expect(citation.unpairedLocations.single.page, '10');
     });
 
     test('does not guess a source for missing explicit citation IDs', () {
@@ -321,5 +439,50 @@ void main() {
       findsOneWidget,
     );
     expect(find.text('Open source'), findsOneWidget);
+  });
+
+  testWidgets('a private citation displays its location and opens its passage',
+      (tester) async {
+    final useCase = _ReaderUseCase();
+    sl.registerSingleton<ChatUseCase>(useCase);
+    addTearDown(() => sl.unregister<ChatUseCase>());
+    const markdown = 'Coupon results [1].';
+    final citations = ChatCitationParser.parse(
+      markdown: markdown,
+      sources: [
+        ChatSource.fromJson({
+          'citation_id': 1,
+          'source': {'file_id': 'unrelated-file', 'name': 'Coupon data'},
+          'metadata': [
+            {
+              'file_id': 'coupon-data',
+              'page_number': 4,
+              'section': 'Coupon results',
+              'table': 2,
+              'row': 'Fabric A',
+            },
+          ],
+          'document': ['The measured modulus was 134 GPa.'],
+        }),
+      ],
+    );
+    await tester.pumpWidget(MaterialApp(
+      home: Scaffold(
+        body: AiMarkdownMessage(markdown: markdown, citations: citations),
+      ),
+    ));
+    await tester.tap(find.byType(ChatCitationBadge));
+    await tester.pumpAndSettle();
+    expect(
+        find.text('Page 4 · Section Coupon results · Table 2 · Row Fabric A'),
+        findsOneWidget);
+    await tester.tap(find.text('Open passage'));
+    await tester.pumpAndSettle();
+
+    expect(useCase.requestedFiles, ['coupon-data']);
+    expect(find.text('Coupon data'), findsOneWidget);
+    expect(
+        find.byKey(const ValueKey('cited-document-passage')), findsOneWidget);
+    expect(find.text('The measured modulus was 134 GPa.'), findsOneWidget);
   });
 }

@@ -12,6 +12,7 @@ import 'package:domain/chat/entities/chat_quota.dart';
 import 'package:domain/chat/entities/chat_stream_event.dart';
 import 'package:domain/chat/entities/feedback_response.dart';
 import 'package:domain/chat/entities/chat_folder.dart';
+import 'package:domain/chat/entities/chat_history.dart';
 import 'package:domain/chat/entities/chat_knowledge.dart';
 import 'package:domain/chat/entities/knowledge_document.dart';
 import 'package:domain/chat/entities/message.dart';
@@ -270,7 +271,11 @@ class ChatRepositoryImpl implements ChatRepository {
   }
 
   @override
-  Future<List<Message>> fetchMessages(Chat chat) async {
+  Future<List<Message>> fetchMessages(Chat chat) async =>
+      (await fetchChatHistory(chat)).activeMessages;
+
+  @override
+  Future<ChatHistory> fetchChatHistory(Chat chat) async {
     final baseURL = await apiEnvironment.getBaseUrl();
     final url = Uri.parse('$baseURL/chats/${chat.id}');
     final response = await authClient
@@ -284,7 +289,7 @@ class ChatRepositoryImpl implements ChatRepository {
         throw const FormatException(
             'GET /chats/:id: missing or invalid "chat"');
       }
-      return _messagesFromChatPayload(chatPayload);
+      return _historyFromChatPayload(chatPayload);
     } else {
       throw mapServerErrorToDomainException(response);
     }
@@ -292,7 +297,7 @@ class ChatRepositoryImpl implements ChatRepository {
 
   /// Prefer `history.messages` (where CompositesAI stores sources/citations),
   /// falling back to the flat `messages` array and hydrating missing fields.
-  List<Message> _messagesFromChatPayload(Map<String, dynamic> chatPayload) {
+  ChatHistory _historyFromChatPayload(Map<String, dynamic> chatPayload) {
     final history = chatPayload['history'];
     final historyMessagesRaw = history is Map ? history['messages'] : null;
     final currentId = history is Map ? history['currentId']?.toString() : null;
@@ -300,55 +305,101 @@ class ChatRepositoryImpl implements ChatRepository {
     final historyById = <String, Map<String, dynamic>>{};
     if (historyMessagesRaw is Map) {
       historyMessagesRaw.forEach((key, value) {
-        if (value is Map) {
+        if (key is String && key.isNotEmpty && value is Map) {
           final json = Map<String, dynamic>.from(value);
-          json['id'] ??= key.toString();
-          historyById[key.toString()] = json;
+          json['id'] = key;
+          historyById[key] = json;
         }
       });
     }
 
-    if (historyById.isNotEmpty &&
-        currentId != null &&
-        currentId.isNotEmpty &&
-        historyById.containsKey(currentId)) {
-      final ordered = _createMessagesList(historyById, currentId);
-      if (ordered.isNotEmpty) {
-        return ordered.map(Message.fromJson).toList(growable: false);
+    final preferredChildren = <String, String>{};
+    final preferredRaw = history is Map ? history['preferredChildren'] : null;
+    if (preferredRaw is Map) {
+      for (final entry in preferredRaw.entries) {
+        if (entry.key is String && entry.value is String) {
+          preferredChildren[entry.key as String] = entry.value as String;
+        }
+      }
+    }
+    final messages = <String, Message>{
+      for (final entry in historyById.entries)
+        if (_tryParseSavedMessage(entry.value) case final message?)
+          entry.key: message,
+    };
+    final hasCurrent = messages.containsKey(currentId);
+    final flatHistory = ChatHistory.linear(
+      _legacyFlatMessages(chatPayload['messages'], historyById),
+    );
+    if (!hasCurrent || flatHistory.currentId == currentId) {
+      for (final entry in flatHistory.messagesById.entries) {
+        final stored = messages[entry.key];
+        final flat = entry.value;
+        if (stored == null) {
+          messages[entry.key] = flat;
+          continue;
+        }
+        // Repair missing links on the selected flat path while retaining
+        // the extra children stored only in the graph.
+        final chosen = hasCurrent ? stored : flat;
+        chosen.parentId = messages.containsKey(stored.parentId)
+            ? stored.parentId
+            : flat.parentId;
+        chosen.childrenIds =
+            {...stored.childrenIds, ...flat.childrenIds}.toList();
+        messages[entry.key] = chosen;
       }
     }
 
-    final messagesRaw = chatPayload['messages'];
-    if (messagesRaw is! List) return <Message>[];
-
-    return messagesRaw.whereType<Map>().map((raw) {
-      final json = Map<String, dynamic>.from(raw);
-      final id = json['id']?.toString() ?? '';
-      final historyJson = historyById[id];
-      if (historyJson != null) {
-        _hydrateMessageJson(json, historyJson);
-      }
-      return Message.fromJson(json);
-    }).toList(growable: false);
+    return ChatHistory(
+      messages: messages.values,
+      currentId: hasCurrent
+          ? currentId
+          : flatHistory.currentId ?? messages.keys.lastOrNull,
+      preferredChildren: preferredChildren,
+    );
   }
 
-  List<Map<String, dynamic>> _createMessagesList(
-    Map<String, Map<String, dynamic>> historyMessages,
-    String messageId,
+  List<Message> _legacyFlatMessages(
+    Object? value,
+    Map<String, Map<String, dynamic>> historyById,
   ) {
-    final message = historyMessages[messageId];
-    if (message == null) return const [];
-
-    final parentId = message['parentId']?.toString();
-    if (parentId != null &&
-        parentId.isNotEmpty &&
-        historyMessages.containsKey(parentId)) {
-      return [
-        ..._createMessagesList(historyMessages, parentId),
-        message,
-      ];
+    if (value is! List) return const [];
+    final rows = value.whereType<Map>().toList();
+    final reservedIds = {
+      ...historyById.keys,
+      for (final row in rows)
+        if (row['id'] != null) row['id'].toString(),
+    };
+    final usedIds = <String>{};
+    final messages = <Message>[];
+    for (var index = 0; index < rows.length; index++) {
+      final json = Map<String, dynamic>.from(rows[index]);
+      var id = json['id']?.toString() ?? '';
+      final historyJson = historyById[id];
+      if (id.trim().isEmpty || usedIds.contains(id)) {
+        id = 'legacy-message-$index';
+        while (reservedIds.contains(id)) {
+          id = '$id-';
+        }
+      }
+      usedIds.add(id);
+      json['id'] = id;
+      if (historyJson != null) _hydrateMessageJson(json, historyJson);
+      if (_tryParseSavedMessage(json) case final message?) {
+        messages.add(message);
+      }
     }
-    return [message];
+    return messages;
+  }
+
+  Message? _tryParseSavedMessage(Map<String, dynamic> json) {
+    try {
+      return Message.fromJson(json);
+    } catch (_) {
+      if (kDebugMode) debugPrint('Skipping a malformed saved chat message.');
+      return null;
+    }
   }
 
   void _hydrateMessageJson(
@@ -815,31 +866,60 @@ class ChatRepositoryImpl implements ChatRepository {
   }
 
   @override
-  Future<Chat> createChat(Message message) async {
+  Future<Chat> createChat(Message message) => _createChat(
+        title: message.content,
+        history: ChatHistory(messages: [message], currentId: message.id),
+      );
+
+  @override
+  Future<Chat> createChatBranch(
+    String title,
+    List<Message> messages, {
+    bool Function()? isActive,
+  }) =>
+      _createChat(
+        title: title,
+        history: ChatHistory.linear(messages),
+        isActive: isActive,
+      );
+
+  Future<Chat> _createChat({
+    required String title,
+    required ChatHistory history,
+    bool Function()? isActive,
+  }) async {
+    final messages = history.activeMessages;
+    if (messages.isEmpty) throw ArgumentError('Chat history is empty.');
+    final client = isActive == null
+        ? authClient
+        : await authClient.forCurrentSession(isActive: isActive);
     final baseURL = await apiEnvironment.getBaseUrl();
     final url = Uri.parse('$baseURL/chats/new');
-    final response = await authClient.post(
+    final response = await client.post(
       url,
       headers: {'Content-Type': 'application/json'},
       body: jsonEncode({
         'chat': {
           'id': "",
-          'title': message.content,
-          'models': [
-            message.model.isNotEmpty ? message.model : ChatModel.defaultModelId,
-          ],
-          'history': {'messages': message.toHistoryJson()},
-          'messages': [message.toJson()]
+          'title': title,
+          'models': _modelIdsForPersist(messages),
+          'history': _historyJson(history),
+          'messages': messages.map((message) => message.toJson()).toList(),
         }
       }),
     );
-    if (response.statusCode == 200 || response.statusCode == 204) {
+    if (response.statusCode == 200 ||
+        response.statusCode == 201 ||
+        response.statusCode == 204) {
       if (response.statusCode == 204 || response.bodyBytes.isEmpty) {
         throw const FormatException('POST /chats/new: missing chat response');
       }
       final decoded = utf8.decode(response.bodyBytes);
       final data = jsonDecode(decoded) as Map<String, dynamic>;
       final chat = Chat.fromJson(data);
+      if (chat.id.isEmpty) {
+        throw const FormatException('POST /chats/new: missing chat ID');
+      }
       return chat;
     } else {
       throw mapServerErrorToDomainException(response);
@@ -1525,10 +1605,31 @@ class ChatRepositoryImpl implements ChatRepository {
   }
 
   @override
-  Future<void> persistMessages(List<Message> messages, Chat chat) async {
+  Future<void> persistMessages(List<Message> messages, Chat chat) =>
+      persistChatHistory(ChatHistory.linear(messages), chat);
+
+  Map<String, dynamic> _historyJson(ChatHistory history) => {
+        'currentId': history.currentId,
+        'messages': history.messagesById.map(
+          (id, message) => MapEntry(id, message.toJson()),
+        ),
+        if (history.preferredChildren.isNotEmpty)
+          'preferredChildren': history.preferredChildren,
+      };
+
+  @override
+  Future<void> persistChatHistory(
+    ChatHistory history,
+    Chat chat, {
+    bool Function()? isActive,
+  }) async {
+    final messages = history.activeMessages;
+    final client = isActive == null
+        ? authClient
+        : await authClient.forCurrentSession(isActive: isActive);
     final baseURL = await apiEnvironment.getBaseUrl();
     final url = Uri.parse('$baseURL/chats/${chat.id}');
-    final response = await authClient.post(url,
+    final response = await client.post(url,
         headers: {'Content-Type': 'application/json'},
         body: jsonEncode({
           'chat': {
@@ -1537,10 +1638,7 @@ class ChatRepositoryImpl implements ChatRepository {
             'models': [_modelIdsForPersist(messages)],
             'files': [],
             'params': {},
-            'history': {
-              'currentId': messages.last.id,
-              'messages': {for (var m in messages) m.id: m.toJson()}
-            },
+            'history': _historyJson(history),
             'messages': messages.map((m) => m.toJson()).toList(),
             'timestamp': DateTime.now().microsecondsSinceEpoch
           },

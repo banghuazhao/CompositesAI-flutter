@@ -12,6 +12,10 @@ class ChatCitation {
     this.context,
     this.bibliographicText,
     this.excerpts = const [],
+    this.fileId,
+    this.location,
+    this.excerptLocations = const [],
+    this.unpairedLocations = const [],
   });
 
   final int number;
@@ -20,6 +24,14 @@ class ChatCitation {
   final String? context;
   final String? bibliographicText;
   final List<String> excerpts;
+  final String? fileId;
+  final ChatSourceLocation? location;
+  final List<ChatSourceLocation?> excerptLocations;
+  final List<ChatSourceLocation> unpairedLocations;
+
+  ChatSourceLocation? locationForExcerpt(int index) =>
+      (index < excerptLocations.length ? excerptLocations[index] : null) ??
+      location;
 
   String get host {
     final value = uri?.host ?? '';
@@ -153,7 +165,8 @@ class ChatCitationParser {
           !markers.contains(entry.key)) {
         continue;
       }
-      builders[entry.key] = _fromSource(entry.key, source);
+      builders[entry.key] =
+          _fromSource(entry.key, source, fallbackUri: builders[entry.key]?.uri);
     }
 
     final missing = markers
@@ -184,6 +197,10 @@ class ChatCitationParser {
               context: builder.context,
               bibliographicText: builder.bibliographicText,
               excerpts: List<String>.unmodifiable(builder.excerpts),
+              fileId: builder.fileId,
+              location: builder.location,
+              excerptLocations: builder.excerptLocations,
+              unpairedLocations: builder.unpairedLocations,
             ))
         .toList(growable: false);
   }
@@ -272,22 +289,43 @@ class ChatCitationParser {
       left.sourceId == right.sourceId &&
       left.uri == right.uri &&
       left.name == right.name &&
+      left.fileId == right.fileId &&
+      left.location == right.location &&
+      listEquals(left.unpairedLocations, right.unpairedLocations) &&
       left.bibliographicText == right.bibliographicText &&
-      listEquals(_excerpts(left), _excerpts(right));
+      listEquals(left.passageTexts, right.passageTexts) &&
+      _sameLocations(left, right);
 
-  static List<String> _excerpts(ChatSource source) => source.excerpts.isNotEmpty
-      ? source.excerpts
-      : (source.excerpt == null ? const [] : [source.excerpt!]);
+  static bool _sameLocations(ChatSource left, ChatSource right) {
+    for (var index = 0; index < left.passageTexts.length; index++) {
+      final leftLocation = index < left.excerptLocations.length
+          ? left.excerptLocations[index]
+          : null;
+      final rightLocation = index < right.excerptLocations.length
+          ? right.excerptLocations[index]
+          : null;
+      if (leftLocation != rightLocation) return false;
+    }
+    return true;
+  }
 
-  static _CitationBuilder _fromSource(int number, ChatSource source) {
-    final excerpts = _excerpts(source);
+  static _CitationBuilder _fromSource(
+    int number,
+    ChatSource source, {
+    Uri? fallbackUri,
+  }) {
+    final excerpts = source.passageTexts;
     return _CitationBuilder(number)
-      ..uri = source.uri
+      ..uri = source.uri ?? fallbackUri
       ..label = _cleanLabel(source.name) ??
           _titleFromBibliographic(source.bibliographicText)
       ..bibliographicText =
           source.bibliographicText ?? _fallbackBibliographic(source)
       ..excerpts = excerpts
+      ..fileId = source.fileId
+      ..location = source.location
+      ..excerptLocations = source.excerptLocations
+      ..unpairedLocations = source.unpairedLocations
       ..context = excerpts.firstOrNull;
   }
 
@@ -384,9 +422,16 @@ class _CitationBuilder {
   String? context;
   String? bibliographicText;
   List<String> excerpts = const [];
+  String? fileId;
+  ChatSourceLocation? location;
+  List<ChatSourceLocation?> excerptLocations = const [];
+  List<ChatSourceLocation> unpairedLocations = const [];
 
   bool get hasDetails =>
       uri != null ||
+      fileId != null ||
+      location != null ||
+      unpairedLocations.isNotEmpty ||
       label != null ||
       bibliographicText?.trim().isNotEmpty == true ||
       excerpts.isNotEmpty;

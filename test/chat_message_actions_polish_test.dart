@@ -44,8 +44,15 @@ class _Model extends ChatViewModel {
   final conversation = Chat(id: 'a', title: 'A');
   late final Message question;
   late final Message answer;
+  late final alternate = Message(
+    role: 'assistant',
+    content: 'An alternative answer.',
+    parentId: question.id,
+  );
   final copied = <String>[];
+  final branches = <(Message, String)>[];
   var regenerated = 0;
+  var hasAlternate = false;
 
   @override
   bool get canRegenerate => true;
@@ -54,6 +61,29 @@ class _Model extends ChatViewModel {
   @override
   Future<void> regenerateLastResponse() async {
     regenerated++;
+  }
+
+  @override
+  bool canBranchFrom(Message message) =>
+      hasAlternate && !isDisposed && messages.contains(message);
+
+  @override
+  Future<void> branchFrom(Message message, {required String title}) async {
+    branches.add((message, title));
+  }
+
+  @override
+  List<Message> responseVariants(Message message) =>
+      hasAlternate ? [answer, alternate] : const [];
+
+  @override
+  bool get canSelectResponseVariant => hasAlternate;
+
+  @override
+  Future<void> selectResponseVariant(Message displayed, Message variant) async {
+    if (!identical(messages.last, displayed)) return;
+    messages = [question, variant];
+    notifyListeners();
   }
 }
 
@@ -169,6 +199,44 @@ void main() {
                 find.byKey(ValueKey('chat-regenerate-${model.answer.id}')));
             await tester.pumpAndSettle();
             expect(model.regenerated, 1);
+            expect(tester.takeException(), isNull);
+          }));
+
+  testWidgets(
+      'branch opens from either message and response buttons switch versions',
+      (tester) => _withModel(tester, (model) async {
+            model.hasAlternate = true;
+            await _mount(tester,
+                model: model,
+                size: const Size(320, 900),
+                scale: 2,
+                child: const MessageList(bottomContentPadding: 20));
+
+            for (final message in [model.question, model.answer]) {
+              await _openMore(tester, message);
+              await tester.tap(find.text('Branch in new chat'));
+              await tester.pumpAndSettle();
+            }
+            expect(model.branches, [
+              (model.question, 'Branch of A'),
+              (model.answer, 'Branch of A'),
+            ]);
+
+            expect(find.text('1 of 2'), findsOneWidget);
+            final previous = find
+                .byKey(ValueKey('chat-response-previous-${model.answer.id}'));
+            expect(tester.widget<IconButton>(previous).onPressed, isNull);
+            await tester.tap(
+                find.byKey(ValueKey('chat-response-next-${model.answer.id}')));
+            await tester.pumpAndSettle();
+            expect(find.text('2 of 2'), findsOneWidget);
+            expect(find.byKey(ValueKey(model.alternate.id)), findsOneWidget);
+            expect(find.byKey(ValueKey(model.answer.id)), findsNothing);
+
+            await tester.tap(find.byKey(
+                ValueKey('chat-response-previous-${model.alternate.id}')));
+            await tester.pumpAndSettle();
+            expect(find.byKey(ValueKey(model.answer.id)), findsOneWidget);
             expect(tester.takeException(), isNull);
           }));
 

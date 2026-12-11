@@ -4,12 +4,14 @@ import 'dart:math' as math;
 import 'package:domain/chat/chat_use_case.dart';
 import 'package:domain/chat/entities/chat.dart';
 import 'package:domain/chat/entities/chat_file.dart';
+import 'package:domain/chat/entities/chat_history.dart';
 import 'package:domain/chat/entities/chat_model.dart';
 import 'package:domain/chat/entities/chat_quota.dart';
 import 'package:domain/chat/entities/chat_source.dart';
 import 'package:domain/chat/entities/chat_stream_event.dart';
 import 'package:domain/chat/entities/message.dart';
 import 'package:flutter/foundation.dart';
+import 'package:uuid/uuid.dart';
 
 import '../../../util/chat_limiter.dart';
 import '../../../util/feedback_id_cache.dart';
@@ -31,11 +33,13 @@ class ChatConversationController extends ChangeNotifier {
   ChatConversationController({
     required ChatUseCase chatUseCase,
     required ChatCreatedCallback onChatCreated,
+    ChatCreatedCallback? onChatBranched,
     required ChatErrorCallback onError,
     required ChatScrollCallback onScrollRequested,
     ChatLimiter? chatLimiter,
   })  : _chatUseCase = chatUseCase,
         _onChatCreated = onChatCreated,
+        _onChatBranched = onChatBranched ?? onChatCreated,
         _onError = onError,
         _onScrollRequested = onScrollRequested,
         _chatLimiter = chatLimiter;
@@ -44,6 +48,7 @@ class ChatConversationController extends ChangeNotifier {
 
   final ChatUseCase _chatUseCase;
   final ChatCreatedCallback _onChatCreated;
+  final ChatCreatedCallback _onChatBranched;
   final ChatErrorCallback _onError;
   final ChatScrollCallback _onScrollRequested;
   final ChatLimiter? _chatLimiter;
@@ -66,7 +71,18 @@ class ChatConversationController extends ChangeNotifier {
     _selectedChat = chat;
   }
 
-  List<Message> messages = <Message>[];
+  List<Message> _messages = <Message>[];
+  final Map<String, Message> _allMessages = {};
+  final Map<String, String> _preferredChildren = {};
+  final Map<String, Future<void>> _pendingHistoryWrites = {};
+  int _historySession = 0;
+
+  List<Message> get messages => _messages;
+  set messages(List<Message> value) => _loadHistory(ChatHistory.linear(value));
+
+  bool _isChangingBranch = false;
+  bool get isChangingBranch => _isChangingBranch;
+
   bool isSendingMessage = false;
   bool isLoadingMessages = false;
   bool isSubmittingFeedback = false;
@@ -86,6 +102,11 @@ class ChatConversationController extends ChangeNotifier {
   StreamController<Message> threadResponseController =
       StreamController<Message>.broadcast();
 
+  ChatHistoryUseCase? get _historyUseCase {
+    final useCase = _chatUseCase;
+    return useCase is ChatHistoryUseCase ? useCase as ChatHistoryUseCase : null;
+  }
+
   void startNewChat() {
     if (_isDisposed) return;
     _invalidateActiveOperation();
@@ -104,27 +125,33 @@ class ChatConversationController extends ChangeNotifier {
     notifyListeners();
 
     try {
-      final loadedMessages = await _chatUseCase.fetchMessages(chat);
+      final pendingWrite = _pendingHistoryWrites[chat.id];
+      if (pendingWrite != null) {
+        try {
+          await pendingWrite;
+        } catch (_) {
+          // Reload the latest saved history even if an earlier write failed.
+        }
+      }
+      if (_isDisposed || requestId != _selectedChatRequestId) return;
+      final history = await (_historyUseCase?.fetchChatHistory(chat) ??
+          _chatUseCase.fetchMessages(chat).then(ChatHistory.linear));
       if (_isDisposed || requestId != _selectedChatRequestId) return;
 
-      for (final message in loadedMessages) {
+      for (final message in history.messagesById.values) {
         final cachedFeedbackId =
             FeedbackIdCache.getFeedbackId(chat.id, message.id);
         if (cachedFeedbackId != null) {
           message.feedbackId = cachedFeedbackId;
         }
       }
-      messages = List<Message>.from(loadedMessages);
+      _loadHistory(history);
       final last = messages.lastOrNull;
-      if (last != null &&
-          last.role == 'assistant' &&
-          last.quotaError == null &&
-          !last.isDone &&
-          last.content.isEmpty &&
-          last.statusHistory.isEmpty) {
+      if (last != null && _isEmptyAssistantPlaceholder(last)) {
         // A pre-saved placeholder may be left behind after a disconnect.
-        // The prompt and its attachments are already in the saved history.
-        _removeAssistantMessage(last);
+        // Restore an earlier reply when this was a regeneration.
+        final previous = _siblingReplies(last).lastOrNull;
+        _removeAssistantMessage(last, restoreFrom: previous);
       }
     } catch (error) {
       if (_isDisposed || requestId != _selectedChatRequestId) return;
@@ -146,6 +173,261 @@ class ChatConversationController extends ChangeNotifier {
     }
   }
 
+  void _loadHistory(ChatHistory history) {
+    _allMessages
+      ..clear()
+      ..addAll(history.messagesById);
+    _preferredChildren
+      ..clear()
+      ..addAll(history.preferredChildren);
+    final childrenByParent = <String, Set<String>>{};
+    for (final message in _allMessages.values) {
+      final parentId = message.parentId;
+      if (parentId != null && parentId != message.id) {
+        (childrenByParent[parentId] ??= {}).add(message.id);
+      }
+    }
+    for (final message in _allMessages.values) {
+      final children = childrenByParent[message.id] ?? const <String>{};
+      message.childrenIds = {
+        ...message.childrenIds.where(children.contains),
+        ...children,
+      }.toList();
+    }
+    _messages = history.activeMessages;
+    _preferredChildren.addAll(_choicesForPath(_messages));
+  }
+
+  Map<String, String> _choicesForPath(List<Message> path) => {
+        for (var i = 1; i < path.length; i++) path[i - 1].id: path[i].id,
+      };
+
+  List<Message> _pathTo(String messageId) => ChatHistory(
+        messages: _allMessages.values,
+        currentId: messageId,
+      ).activeMessages;
+
+  ChatHistory _historySnapshot({String? currentId}) {
+    final selectedId = currentId ?? messages.lastOrNull?.id;
+    final active = selectedId == null ? const <Message>[] : _pathTo(selectedId);
+    return ChatHistory(
+      messages: _allMessages.values,
+      currentId: selectedId,
+      preferredChildren: {..._preferredChildren, ..._choicesForPath(active)},
+    );
+  }
+
+  void _appendMessage(Message message) {
+    final parent = messages.lastOrNull;
+    if (parent != null) {
+      message.parentId = parent.id;
+      parent.childrenIds = [...parent.childrenIds, message.id];
+      _preferredChildren[parent.id] = message.id;
+    }
+    _allMessages[message.id] = message;
+    messages.add(message);
+  }
+
+  Future<void> _persistHistory(ChatHistory history, Chat chat) async {
+    final useCase = _historyUseCase;
+    final snapshot = ChatHistory(
+      messages: history.messagesById.values
+          .map((message) => Message.fromJson(message.toJson())),
+      currentId: history.currentId,
+      preferredChildren: history.preferredChildren,
+    );
+    final previousWrite = _pendingHistoryWrites[chat.id];
+    final session = _historySession;
+    final write = () async {
+      if (previousWrite != null) {
+        try {
+          await previousWrite;
+        } catch (_) {
+          // The newer snapshot can still be saved independently.
+        }
+      }
+      if (_isDisposed || session != _historySession) return;
+      if (useCase == null) {
+        await _chatUseCase.persistMessages(snapshot.activeMessages, chat);
+      } else {
+        await useCase.persistChatHistory(
+          snapshot,
+          chat,
+          isActive: () => !_isDisposed && session == _historySession,
+        );
+      }
+    }();
+    _pendingHistoryWrites[chat.id] = write;
+    try {
+      await write;
+    } finally {
+      if (identical(_pendingHistoryWrites[chat.id], write)) {
+        _pendingHistoryWrites.remove(chat.id);
+      }
+    }
+  }
+
+  bool get canSelectResponseVariant =>
+      !_isDisposed &&
+      selectedChat != null &&
+      !isLoadingMessages &&
+      !isSendingMessage &&
+      !isSubmittingFeedback &&
+      !_sendAdmissionInProgress &&
+      !isChangingBranch;
+
+  bool _isReplyVariant(Message message) =>
+      message.role == 'assistant' &&
+      message.quotaError == null &&
+      message.content.trim().isNotEmpty;
+
+  bool _isEmptyAssistantPlaceholder(Message message) =>
+      message.role == 'assistant' &&
+      message.quotaError == null &&
+      message.content.trim().isEmpty &&
+      (!message.isDone || message.statusHistory.isEmpty);
+
+  List<Message> _siblingReplies(Message message) {
+    final parent = _allMessages[message.parentId];
+    if (parent == null || parent.role != 'user') return const [];
+    return [
+      for (final id in parent.childrenIds)
+        if (_allMessages[id] case final child?)
+          if (_isReplyVariant(child)) child,
+    ];
+  }
+
+  List<Message> responseVariants(Message message) {
+    if (!_isReplyVariant(message) ||
+        !messages.any((turn) => turn.id == message.id)) {
+      return const [];
+    }
+    return _siblingReplies(message);
+  }
+
+  Message _preferredLeaf(Message root) {
+    var current = root;
+    final visited = <String>{root.id};
+    while (true) {
+      final children = current.childrenIds
+          .map((id) => _allMessages[id])
+          .whereType<Message>()
+          .where((message) =>
+              !_isEmptyAssistantPlaceholder(message) &&
+              message.quotaError == null &&
+              !visited.contains(message.id))
+          .toList();
+      if (children.isEmpty) return current;
+      final preferred = _preferredChildren[current.id];
+      current = children.firstWhere(
+        (message) => message.id == preferred,
+        orElse: () => children.last,
+      );
+      visited.add(current.id);
+    }
+  }
+
+  Future<void> selectResponseVariant(Message displayed, Message variant) async {
+    final chat = selectedChat;
+    if (!canSelectResponseVariant ||
+        chat == null ||
+        displayed.id == variant.id ||
+        !responseVariants(displayed).any((reply) => reply.id == variant.id)) {
+      return;
+    }
+    final leaf = _preferredLeaf(_allMessages[variant.id]!);
+    final history = _historySnapshot(currentId: leaf.id);
+    final operation = ++_operationId;
+    _isChangingBranch = true;
+    notifyListeners();
+    try {
+      await _persistHistory(history, chat);
+      if (_isDisposed || operation != _operationId) return;
+      _messages = _pathTo(leaf.id);
+      _preferredChildren.addAll(history.preferredChildren);
+      _selectionRevision++;
+      _isChangingBranch = false;
+      notifyListeners();
+    } catch (error) {
+      if (_isDisposed || operation != _operationId) return;
+      if (kDebugMode) debugPrint('select response variant error: $error');
+      _onError(
+        ChatFailure.persistence(),
+        retry: () => selectResponseVariant(displayed, variant),
+      );
+    } finally {
+      if (!_isDisposed && operation == _operationId && _isChangingBranch) {
+        _isChangingBranch = false;
+        notifyListeners();
+      }
+    }
+  }
+
+  bool canBranchFrom(Message message) =>
+      _historyUseCase != null &&
+      canSelectResponseVariant &&
+      messages.any((turn) => turn.id == message.id) &&
+      (message.role == 'user' ||
+          (_isReplyVariant(message) &&
+              !message.statusHistory.any((status) =>
+                  status.action == 'response_stopped' ||
+                  status.action == 'response_interrupted')));
+
+  Future<bool> branchFrom(
+    Message message, {
+    required String title,
+    bool Function()? isCurrentRequest,
+  }) async {
+    final useCase = _historyUseCase;
+    if (!canBranchFrom(message) ||
+        useCase == null ||
+        title.trim().isEmpty ||
+        isCurrentRequest?.call() == false) {
+      return false;
+    }
+    final operation = ++_operationId;
+    bool currentRequest() =>
+        !_isDisposed &&
+        operation == _operationId &&
+        isCurrentRequest?.call() != false;
+    final prefix = ChatHistory.linear([
+      for (final turn in _pathTo(message.id))
+        Message.fromJson(turn.toJson()
+          ..['id'] = const Uuid().v4()
+          ..remove('feedbackId')
+          ..remove('feedbackRating')
+          ..remove('feedbackDetailsRating')
+          ..remove('feedbackReasons')
+          ..remove('feedbackComment')),
+    ]);
+    _isChangingBranch = true;
+    notifyListeners();
+    try {
+      final chat = await useCase.createChatBranch(
+        title,
+        prefix.activeMessages,
+        isActive: currentRequest,
+      );
+      if (!currentRequest()) return false;
+      _setSelectedChat(chat);
+      _loadHistory(prefix);
+      notifyListeners();
+      _onScrollRequested(force: true);
+      await _onChatBranched(chat);
+      return !_isDisposed && selectedChat?.id == chat.id;
+    } catch (error) {
+      if (!currentRequest()) return false;
+      _onError(
+          ChatErrorMapper.from(error, operation: ChatOperation.updateChat));
+      return false;
+    } finally {
+      if (!_isDisposed && operation == _operationId && _isChangingBranch) {
+        _isChangingBranch = false;
+        notifyListeners();
+      }
+    }
+  }
+
   Future<void> sendMessage({
     required String text,
     required List<ChatFile> attachments,
@@ -157,6 +439,7 @@ class ChatConversationController extends ChangeNotifier {
     if (_isDisposed ||
         isSendingMessage ||
         isLoadingMessages ||
+        isChangingBranch ||
         _sendAdmissionInProgress ||
         isCurrentRequest?.call() == false) {
       return;
@@ -228,11 +511,7 @@ class ChatConversationController extends ChangeNotifier {
       _removeAssistantMessage(previous);
     }
 
-    if (selectedChat != null && messages.isNotEmpty) {
-      userMessage.parentId = messages.last.id;
-      messages.last.childrenIds = <String>[userMessage.id];
-    }
-    messages.add(userMessage);
+    _appendMessage(userMessage);
     _setSendingMessage(true);
     _onScrollRequested(force: true);
 
@@ -281,6 +560,7 @@ class ChatConversationController extends ChangeNotifier {
   bool get canRegenerate {
     if (isSendingMessage ||
         isLoadingMessages ||
+        isChangingBranch ||
         selectedChat == null ||
         messages.isEmpty) {
       return false;
@@ -301,8 +581,7 @@ class ChatConversationController extends ChangeNotifier {
     if (completer != null && !completer.isCompleted) completer.complete();
   }
 
-  /// Replaces the last assistant reply with a freshly generated one, or
-  /// answers the last user prompt if its reply was stopped or failed.
+  /// Generates another reply for the last prompt while keeping earlier replies.
   Future<void> regenerateLastResponse({
     required List<String> toolIds,
     ChatModel? model,
@@ -347,10 +626,17 @@ class ChatConversationController extends ChangeNotifier {
       return;
     }
 
-    if (messages.last.role == 'assistant') {
-      messages.removeLast();
+    final last = messages.last;
+    Message? previousReply;
+    if (last.role == 'assistant') {
+      if (_isReplyVariant(last)) {
+        previousReply = last;
+        messages.removeLast();
+      } else {
+        previousReply = _siblingReplies(last).lastOrNull;
+        _removeAssistantMessage(last);
+      }
     }
-    messages.last.childrenIds = <String>[];
 
     final operationId = ++_operationId;
     _setSendingMessage(true);
@@ -362,6 +648,7 @@ class ChatConversationController extends ChangeNotifier {
         toolIds: toolIds,
         model: model,
         operationId: operationId,
+        restoreOnFailure: previousReply,
       );
     } catch (error) {
       if (operationId != _operationId) return;
@@ -382,6 +669,7 @@ class ChatConversationController extends ChangeNotifier {
     required List<String> toolIds,
     required ChatModel? model,
     required int operationId,
+    Message? restoreOnFailure,
   }) async {
     final messagesForRequest = List<Message>.from(messages);
     final assistantMessage = Message(role: 'assistant');
@@ -390,11 +678,7 @@ class ChatConversationController extends ChangeNotifier {
         ..model = model.id
         ..modelName = model.name;
     }
-    if (messages.isNotEmpty) {
-      assistantMessage.parentId = messages.last.id;
-      messages.last.childrenIds = <String>[assistantMessage.id];
-    }
-    messages.add(assistantMessage);
+    _appendMessage(assistantMessage);
     chat.updatedAt = _nowTimestamp();
     notifyListeners();
 
@@ -402,7 +686,7 @@ class ChatConversationController extends ChangeNotifier {
     // citation IDs or save failures on the correct turn.
     var historyPrepared = false;
     try {
-      await _chatUseCase.persistMessages(List<Message>.from(messages), chat);
+      await _persistHistory(_historySnapshot(), chat);
       historyPrepared = true;
     } catch (error) {
       // Keep chat usable on a transient history failure. The final save still
@@ -411,7 +695,12 @@ class ChatConversationController extends ChangeNotifier {
     }
     if (operationId != _operationId) return;
     if (_stopRequestedOperationId == operationId) {
-      await _finishStoppedResponse(assistantMessage, chat, operationId);
+      await _finishStoppedResponse(
+        assistantMessage,
+        chat,
+        operationId,
+        restoreOnFailure: restoreOnFailure,
+      );
       if (operationId == _operationId) _setSendingMessage(false);
       return;
     }
@@ -435,6 +724,7 @@ class ChatConversationController extends ChangeNotifier {
       assistantMessage: assistantMessage,
       historyPrepared: historyPrepared,
       operationId: operationId,
+      restoreOnFailure: restoreOnFailure,
     );
   }
 
@@ -454,6 +744,7 @@ class ChatConversationController extends ChangeNotifier {
     required Message assistantMessage,
     required bool historyPrepared,
     required int operationId,
+    Message? restoreOnFailure,
   }) async {
     final responseController =
         await _replaceResponseController(operationId: operationId);
@@ -537,7 +828,12 @@ class ChatConversationController extends ChangeNotifier {
         // to avoid racing the server's final save.
         await responseSubscription.cancel();
         if (operationId != _operationId) return;
-        await _finishStoppedResponse(assistantMessage, chat, operationId);
+        await _finishStoppedResponse(
+          assistantMessage,
+          chat,
+          operationId,
+          restoreOnFailure: restoreOnFailure,
+        );
         return;
       }
 
@@ -568,7 +864,12 @@ class ChatConversationController extends ChangeNotifier {
           ..isDone = true;
         _rememberQuota(error);
         _onError(ChatFailure.quotaReached(error));
-        if (!historyPrepared || error.kind == ChatQuotaKind.queries) {
+        if (restoreOnFailure != null) {
+          _removeAssistantMessage(assistantMessage,
+              restoreFrom: restoreOnFailure);
+          await responseSubscription.cancel();
+          await _persistResponse(chat, operationId, reportError: false);
+        } else if (!historyPrepared || error.kind == ChatQuotaKind.queries) {
           // A failed pre-save cannot establish the turn's parent link, and
           // the query guard runs before the backend writes the quota error.
           await _persistResponse(chat, operationId, reportError: false);
@@ -577,7 +878,15 @@ class ChatConversationController extends ChangeNotifier {
       }
       final hasPartialResponse = assistantMessage.content.trim().isNotEmpty ||
           assistantMessage.statusHistory.isNotEmpty;
-      _handleInterruptedResponse(assistantMessage);
+      final keepPartial = hasPartialResponse &&
+          (restoreOnFailure == null ||
+              assistantMessage.content.trim().isNotEmpty);
+      if (keepPartial) {
+        _markInterruptedResponse(assistantMessage);
+      } else {
+        _removeAssistantMessage(assistantMessage,
+            restoreFrom: restoreOnFailure);
+      }
       if (!responseController.isClosed) {
         responseController.addError(error);
       }
@@ -590,6 +899,10 @@ class ChatConversationController extends ChangeNotifier {
                 operation: ChatOperation.sendMessage,
               ),
       );
+      if (restoreOnFailure != null) {
+        await responseSubscription.cancel();
+        await _persistResponse(chat, operationId);
+      }
     } finally {
       if (identical(_activeResponseSubscription, responseSubscription)) {
         _activeResponseSubscription = null;
@@ -609,8 +922,9 @@ class ChatConversationController extends ChangeNotifier {
   Future<void> _finishStoppedResponse(
     Message assistantMessage,
     Chat chat,
-    int operationId,
-  ) async {
+    int operationId, {
+    Message? restoreOnFailure,
+  }) async {
     final hasContent = assistantMessage.content.trim().isNotEmpty;
     if (hasContent) {
       assistantMessage
@@ -630,7 +944,7 @@ class ChatConversationController extends ChangeNotifier {
         ..isDone = true;
       chat.updatedAt = _nowTimestamp();
     } else {
-      _removeAssistantMessage(assistantMessage);
+      _removeAssistantMessage(assistantMessage, restoreFrom: restoreOnFailure);
     }
     _flushStreamUpdate(operationId);
 
@@ -644,11 +958,11 @@ class ChatConversationController extends ChangeNotifier {
     bool reportError = true,
   }) async {
     if (operationId != _operationId || messages.isEmpty) return;
-    final snapshot = List<Message>.from(messages);
+    final snapshot = _historySnapshot();
     try {
       // This history update also saves the message and retains server-owned
       // execution state. A separate message edit would reset that state.
-      await _chatUseCase.persistMessages(snapshot, chat);
+      await _persistHistory(snapshot, chat);
     } catch (error) {
       if (operationId != _operationId || !reportError) return;
       if (kDebugMode) debugPrint('persist response error: $error');
@@ -679,30 +993,36 @@ class ChatConversationController extends ChangeNotifier {
     return true;
   }
 
-  void _removeAssistantMessage(Message assistantMessage) {
+  void _removeAssistantMessage(Message assistantMessage,
+      {Message? restoreFrom}) {
     messages.removeWhere((message) => message.id == assistantMessage.id);
+    _allMessages.remove(assistantMessage.id);
     final parentId = assistantMessage.parentId;
-    if (parentId == null) return;
-    final parentIndex =
-        messages.indexWhere((message) => message.id == parentId);
-    if (parentIndex >= 0) messages[parentIndex].childrenIds = <String>[];
+    final parent = _allMessages[parentId];
+    if (parent != null) {
+      parent.childrenIds =
+          parent.childrenIds.where((id) => id != assistantMessage.id).toList();
+    }
+    if (_preferredChildren[parentId] == assistantMessage.id) {
+      _preferredChildren.remove(parentId);
+    }
+    _preferredChildren.remove(assistantMessage.id);
+    if (restoreFrom != null) {
+      _messages = _pathTo(_preferredLeaf(restoreFrom).id);
+      _preferredChildren.addAll(_choicesForPath(_messages));
+    }
   }
 
-  void _handleInterruptedResponse(Message assistantMessage) {
-    if (assistantMessage.content.trim().isNotEmpty ||
-        assistantMessage.statusHistory.isNotEmpty) {
-      assistantMessage.statusHistory.add(
+  void _markInterruptedResponse(Message assistantMessage) {
+    assistantMessage
+      ..statusHistory.add(
         const ToolStatus(
           action: 'response_interrupted',
           description: 'Response interrupted',
           done: true,
         ),
-      );
-      assistantMessage.isDone = true;
-      return;
-    }
-
-    _removeAssistantMessage(assistantMessage);
+      )
+      ..isDone = true;
   }
 
   Future<StreamController<Message>?> _replaceResponseController({
@@ -741,6 +1061,7 @@ class ChatConversationController extends ChangeNotifier {
     _operationId++;
     _admissionId++;
     _sendAdmissionInProgress = false;
+    _isChangingBranch = false;
     _streamUpdateTimer?.cancel();
     _streamUpdateTimer = null;
     final completer = _activeResponseCompleter;
@@ -787,9 +1108,17 @@ class ChatConversationController extends ChangeNotifier {
     final chat = selectedChat;
     if (_isDisposed ||
         chat == null ||
+        isChangingBranch ||
         _submittingFeedbackMessageIds.contains(message.id)) {
       return false;
     }
+    final session = _historySession;
+    final selection = _selectedChatRequestId;
+    bool currentSelection() =>
+        !_isDisposed &&
+        session == _historySession &&
+        selection == _selectedChatRequestId &&
+        chat.id == selectedChat?.id;
 
     _submittingFeedbackMessageIds.add(message.id);
     isSubmittingFeedback = true;
@@ -805,20 +1134,21 @@ class ChatConversationController extends ChangeNotifier {
         comment: comment,
         messageIndex: messageIndex,
       );
-      if (_isDisposed) return false;
+      if (_isDisposed || session != _historySession) return false;
+      await FeedbackIdCache.setFeedbackId(chat.id, message.id, feedbackId);
+      if (!currentSelection()) return false;
       message
         ..feedbackId = feedbackId
         ..feedbackRating = goodBadRating
         ..feedbackDetailsRating = detailsRating
         ..feedbackReasons = List<String>.from(reasons)
         ..feedbackComment = comment;
-      await FeedbackIdCache.setFeedbackId(chat.id, message.id, feedbackId);
-      await _chatUseCase.persistMessages(messages, chat);
-      if (_isDisposed) return false;
+      await _persistHistory(_historySnapshot(), chat);
+      if (!currentSelection()) return false;
       notifyListeners();
       return true;
     } catch (error) {
-      if (_isDisposed) return false;
+      if (!currentSelection()) return false;
       if (kDebugMode) debugPrint('submitMessageFeedback error: $error');
       _onError(
         ChatErrorMapper.from(
@@ -826,6 +1156,7 @@ class ChatConversationController extends ChangeNotifier {
           operation: ChatOperation.submitFeedback,
         ),
         retry: () async {
+          if (!currentSelection()) return;
           await submitMessageFeedback(
             message: message,
             goodBadRating: goodBadRating,
@@ -838,14 +1169,18 @@ class ChatConversationController extends ChangeNotifier {
       );
       return false;
     } finally {
-      _submittingFeedbackMessageIds.remove(message.id);
-      isSubmittingFeedback = _submittingFeedbackMessageIds.isNotEmpty;
-      if (!_isDisposed) notifyListeners();
+      if (!_isDisposed && session == _historySession) {
+        _submittingFeedbackMessageIds.remove(message.id);
+        isSubmittingFeedback = _submittingFeedbackMessageIds.isNotEmpty;
+        notifyListeners();
+      }
     }
   }
 
   Future<void> reset() async {
     _invalidateActiveOperation();
+    _historySession++;
+    _pendingHistoryWrites.clear();
     _activeQuota = null;
     _selectedChatRequestId++;
     selectedChat = null;

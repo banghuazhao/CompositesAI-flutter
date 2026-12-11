@@ -434,11 +434,12 @@ class _MessageListState extends State<MessageList> {
     final isUnansweredLast = viewModel.messages.isNotEmpty &&
         identical(viewModel.messages.last, message) &&
         viewModel.canRegenerate;
+    final canBranch = viewModel.canBranchFrom(message);
     return Wrap(
       crossAxisAlignment: WrapCrossAlignment.center,
       children: [
         buildCopyIconButton(viewModel, message),
-        if (isUnansweredLast || message.content.trim().isNotEmpty)
+        if (isUnansweredLast || message.content.trim().isNotEmpty || canBranch)
           _moreMenu(
               viewModel,
               message,
@@ -459,8 +460,39 @@ class _MessageListState extends State<MessageList> {
                           widget.onDraftApplied?.call();
                         },
                       ),
+                    if (canBranch) _branchMenuItem(viewModel, message),
                   ]),
       ],
+    );
+  }
+
+  Widget _branchMenuItem(ChatViewModel model, Message message) {
+    final scope = _answerScope(model);
+    final revision = _answerControlRevision;
+    final content = message.content;
+    final index = model.messages.indexWhere((item) => identical(item, message));
+    final strings = S.maybeOf(context);
+    return MenuItemButton(
+      key: ValueKey('chat-branch-${message.id}'),
+      onPressed: () async {
+        if (!_messageActionCurrent(
+                model, message, scope, revision, content, index) ||
+            !model.canBranchFrom(message)) {
+          return;
+        }
+        final sourceTitle = model.selectedChat?.title.trim();
+        final title = sourceTitle != null && sourceTitle.isNotEmpty
+            ? strings?.Chat_branch_title(sourceTitle) ??
+                'Branch of $sourceTitle'
+            : strings?.Chat_new_chat ?? 'New chat';
+        await model.branchFrom(message, title: title);
+      },
+      style: const ButtonStyle(
+        minimumSize: WidgetStatePropertyAll(Size(48, 48)),
+      ),
+      leadingIcon:
+          const Icon(Icons.call_split_rounded, size: ChatReadingStyle.iconSize),
+      child: Text(strings?.Chat_branch_from_here ?? 'Branch in new chat'),
     );
   }
 
@@ -579,10 +611,21 @@ class _MessageListState extends State<MessageList> {
     final isSubmitting = viewModel.isSubmittingFeedbackFor(message);
     final isLast = viewModel.messages.isNotEmpty &&
         identical(viewModel.messages.last, message);
+    final variants = viewModel.responseVariants(message);
+    final variantIndex =
+        variants.indexWhere((variant) => variant.id == message.id);
     return Wrap(
       crossAxisAlignment: WrapCrossAlignment.center,
       children: [
         buildCopyIconButton(viewModel, message),
+        if (variants.length > 1 && variantIndex >= 0)
+          _responseVariantControl(
+            viewModel,
+            message,
+            messageIndex,
+            variants,
+            variantIndex,
+          ),
         _moreMenu(
             viewModel,
             message,
@@ -595,6 +638,8 @@ class _MessageListState extends State<MessageList> {
                   ),
                   if (isLast && viewModel.canRegenerate)
                     buildRegenerateMenuItem(viewModel, message),
+                  if (viewModel.canBranchFrom(message))
+                    _branchMenuItem(viewModel, message),
                   _feedbackMenuItem(viewModel, message, messageIndex,
                       good: true),
                   _feedbackMenuItem(viewModel, message, messageIndex,
@@ -616,6 +661,63 @@ class _MessageListState extends State<MessageList> {
                 size: ChatReadingStyle.iconSize,
                 color: Theme.of(context).colorScheme.onSurfaceVariant),
           ),
+      ],
+    );
+  }
+
+  Widget _responseVariantControl(
+    ChatViewModel model,
+    Message message,
+    int messageIndex,
+    List<Message> variants,
+    int variantIndex,
+  ) {
+    final scope = _answerScope(model);
+    final revision = _answerControlRevision;
+    final content = message.content;
+    final strings = S.maybeOf(context);
+    final position = variantIndex + 1;
+    final total = variants.length;
+
+    Future<void> select(int index) async {
+      if (_messageActionCurrent(
+              model, message, scope, revision, content, messageIndex) &&
+          model.canSelectResponseVariant) {
+        await model.selectResponseVariant(message, variants[index]);
+      }
+    }
+
+    return Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        IconButton(
+          key: ValueKey('chat-response-previous-${message.id}'),
+          tooltip: strings?.Chat_previous_response ?? 'Previous response',
+          onPressed: model.canSelectResponseVariant && variantIndex > 0
+              ? () => select(variantIndex - 1)
+              : null,
+          icon: const Icon(Icons.chevron_left_rounded,
+              size: ChatReadingStyle.iconSize),
+          constraints: const BoxConstraints(minWidth: 48, minHeight: 48),
+        ),
+        Semantics(
+          liveRegion: true,
+          child: Text(
+            strings?.Chat_response_variant(position, total) ??
+                '$position of $total',
+            style: ChatReadingStyle.metadata(context),
+          ),
+        ),
+        IconButton(
+          key: ValueKey('chat-response-next-${message.id}'),
+          tooltip: strings?.Chat_next_response ?? 'Next response',
+          onPressed: model.canSelectResponseVariant && variantIndex < total - 1
+              ? () => select(variantIndex + 1)
+              : null,
+          icon: const Icon(Icons.chevron_right_rounded,
+              size: ChatReadingStyle.iconSize),
+          constraints: const BoxConstraints(minWidth: 48, minHeight: 48),
+        ),
       ],
     );
   }
