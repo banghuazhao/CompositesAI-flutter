@@ -11,6 +11,8 @@ class ChatSourceLocation {
     this.uri,
     this.baseUri,
     this.fileId,
+    this.revision,
+    this.sourceTitle,
   });
 
   final String? page;
@@ -22,6 +24,8 @@ class ChatSourceLocation {
   final Uri? uri;
   final Uri? baseUri;
   final String? fileId;
+  final String? revision;
+  final String? sourceTitle;
 
   static ChatSourceLocation? fromMetadata(Map<String, dynamic>? metadata) {
     if (metadata == null) return null;
@@ -45,6 +49,14 @@ class ChatSourceLocation {
         _label(fields['table_row']) ??
         _label(fields['row_number']) ??
         _label(fields['row']);
+    final revision = _revisionLabel(location) ?? _revisionLabel(metadata);
+    final sourceTitle = ChatSource._decodeName(
+      _label(fields['source_title']) ??
+          _label(fields['document_title']) ??
+          _label(fields['file_name']) ??
+          _label(fields['filename']) ??
+          _label(fields['source_name']),
+    );
     final fileId = ChatSource._fileId(fields['file_id']);
     final anchor = _label(fields['anchor']) ?? _label(fields['fragment']);
     final link = ChatSource._httpUrl(fields['passage_url']) ??
@@ -63,7 +75,9 @@ class ChatSourceLocation {
         row == null &&
         anchor == null &&
         uri == null &&
-        fileId == null) {
+        fileId == null &&
+        revision == null &&
+        sourceTitle == null) {
       return null;
     }
     return ChatSourceLocation(
@@ -76,6 +90,8 @@ class ChatSourceLocation {
       uri: uri,
       baseUri: sourceUri?.hasFragment == false ? sourceUri : null,
       fileId: fileId,
+      revision: revision,
+      sourceTitle: sourceTitle,
     );
   }
 
@@ -89,6 +105,8 @@ class ChatSourceLocation {
         if (uri != null) 'passage_url': uri.toString(),
         if (baseUri != null) 'base_url': baseUri.toString(),
         if (fileId != null) 'file_id': fileId,
+        if (revision != null) 'revision': revision,
+        if (sourceTitle != null) 'source_title': sourceTitle,
       };
 
   // A printed page label alone may differ from the physical PDF page.
@@ -122,9 +140,22 @@ class ChatSourceLocation {
   static String? _label(Object? value) =>
       value is String || value is num ? ChatSource._nonEmpty(value) : null;
 
+  static String? _revisionLabel(Map<String, dynamic>? fields) =>
+      _label(fields?['document_revision']) ??
+      _label(fields?['document_version']) ??
+      _label(fields?['file_revision']) ??
+      _label(fields?['file_version']) ??
+      _label(fields?['revision']) ??
+      _label(fields?['version']);
+
   @override
   bool operator ==(Object other) =>
       other is ChatSourceLocation &&
+      _samePosition(other) &&
+      revision == other.revision &&
+      sourceTitle == other.sourceTitle;
+
+  bool _samePosition(ChatSourceLocation other) =>
       page == other.page &&
       pdfPage == other.pdfPage &&
       section == other.section &&
@@ -136,8 +167,8 @@ class ChatSourceLocation {
       fileId == other.fileId;
 
   @override
-  int get hashCode => Object.hash(
-      page, pdfPage, section, table, row, anchor, uri, baseUri, fileId);
+  int get hashCode => Object.hash(page, pdfPage, section, table, row, anchor,
+      uri, baseUri, fileId, revision, sourceTitle);
 }
 
 /// A citation/RAG source attached to an assistant message.
@@ -403,15 +434,21 @@ class ChatSource {
             ? source.excerptLocations[index]
             : null;
         final existing = passages.indexWhere((entry) =>
-            entry.$1 == text &&
-            (entry.$2 == null || location == null || entry.$2 == location));
+            entry.$1 == text && _canMergeLocations(entry.$2, location));
         if (existing < 0) {
           passages.add((text, location));
-        } else if (passages[existing].$2 == null) {
-          passages[existing] = (text, location);
+        } else {
+          final current = passages[existing].$2;
+          passages[existing] = (text, _mergeAttribution(current, location));
         }
       }
     }
+    final preferredLocation = preferred.location;
+    final otherLocation = other.location;
+    final locationsMatch = _canMergeLocations(preferredLocation, otherLocation);
+    final sourceLocation = locationsMatch
+        ? _mergeAttribution(preferredLocation, otherLocation)
+        : preferredLocation;
     return ChatSource(
       citationId: preferred.citationId,
       sourceId: preferred.sourceId ?? other.sourceId,
@@ -422,12 +459,47 @@ class ChatSource {
       excerpts: List<String>.unmodifiable(passages.map((entry) => entry.$1)),
       excerptLocations: List<ChatSourceLocation?>.unmodifiable(
           passages.map((entry) => entry.$2)),
-      location: preferred.location ?? other.location,
+      location: sourceLocation,
       unpairedLocations: List<ChatSourceLocation>.unmodifiable({
         ...preferred.unpairedLocations,
         ...other.unpairedLocations,
+        if (!locationsMatch && otherLocation?.revision != null) otherLocation!,
       }),
       bibliographicText: preferred.bibliographicText ?? other.bibliographicText,
+    );
+  }
+
+  static bool _canMergeLocations(
+    ChatSourceLocation? left,
+    ChatSourceLocation? right,
+  ) =>
+      left == null ||
+      right == null ||
+      (left._samePosition(right) &&
+          (left.revision == null ||
+              right.revision == null ||
+              left.revision == right.revision) &&
+          (left.sourceTitle == null ||
+              right.sourceTitle == null ||
+              left.sourceTitle == right.sourceTitle));
+
+  static ChatSourceLocation? _mergeAttribution(
+    ChatSourceLocation? first,
+    ChatSourceLocation? second,
+  ) {
+    if (first == null || second == null) return first ?? second;
+    return ChatSourceLocation(
+      page: first.page,
+      pdfPage: first.pdfPage,
+      section: first.section,
+      table: first.table,
+      row: first.row,
+      anchor: first.anchor,
+      uri: first.uri,
+      baseUri: first.baseUri,
+      fileId: first.fileId,
+      revision: first.revision ?? second.revision,
+      sourceTitle: first.sourceTitle ?? second.sourceTitle,
     );
   }
 

@@ -17,10 +17,12 @@ class AiMarkdownMessage extends StatelessWidget {
     super.key,
     required this.markdown,
     this.citations = const [],
+    this.onCitationDraftApplied,
   });
 
   final String markdown;
   final List<ChatCitation> citations;
+  final VoidCallback? onCitationDraftApplied;
 
   @override
   Widget build(BuildContext context) {
@@ -55,7 +57,7 @@ class AiMarkdownMessage extends StatelessWidget {
           inlineComponents: [
             for (final component in MarkdownComponent.inlineComponents)
               if (component is SourceTag)
-                _CitationTag(citations)
+                _CitationTag(citations, onCitationDraftApplied)
               else
                 component,
           ],
@@ -127,12 +129,13 @@ class AiMarkdownMessage extends StatelessWidget {
 }
 
 class _CitationTag extends SourceTag {
-  _CitationTag(List<ChatCitation> citations)
+  _CitationTag(List<ChatCitation> citations, this._onDraftApplied)
       : _byNumber = {
           for (final citation in citations) citation.number: citation
         };
 
   final Map<int, ChatCitation> _byNumber;
+  final VoidCallback? _onDraftApplied;
 
   @override
   RegExp get exp => _numberedTag;
@@ -154,7 +157,11 @@ class _CitationTag extends SourceTag {
         padding: const EdgeInsets.all(2),
         child: ChatCitationBadge(
           citation: citation,
-          onTap: () => ChatCitationSheets.showCitation(context, citation),
+          onTap: () => ChatCitationSheets.showCitation(
+            context,
+            citation,
+            onDraftApplied: _onDraftApplied,
+          ),
         ),
       ),
     );

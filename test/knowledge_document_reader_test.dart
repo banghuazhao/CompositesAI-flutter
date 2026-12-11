@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 import 'dart:typed_data';
 
@@ -26,9 +27,16 @@ class _TestTokenProvider extends TokenProvider {
 }
 
 class _ReaderUseCase extends Fake implements ChatUseCase {
-  _ReaderUseCase({this.content = 'Current material data'});
+  _ReaderUseCase({
+    this.content = 'Current material data',
+    this.versions = const [
+      KnowledgeDocumentVersion(version: 1, kind: 'edited')
+    ],
+  });
 
   final String content;
+  final List<KnowledgeDocumentVersion> versions;
+  final Map<int, Future<String>> versionTexts = {};
   final List<String> requestedImages = [];
 
   @override
@@ -36,13 +44,12 @@ class _ReaderUseCase extends Fake implements ChatUseCase {
       KnowledgeDocument(
         content: content,
         freshness: 'fresh',
-        versions: [KnowledgeDocumentVersion(version: 1, kind: 'edited')],
+        versions: versions,
       );
 
   @override
-  Future<String> fetchKnowledgeDocumentVersion(
-          String fileId, int version) async =>
-      'Previous material data';
+  Future<String> fetchKnowledgeDocumentVersion(String fileId, int version) =>
+      versionTexts[version] ?? Future.value('Previous material data');
 
   @override
   Future<Uint8List> fetchKnowledgeDocumentImage(
@@ -232,6 +239,80 @@ void main() {
     expect(tester.getTopLeft(target).dy, lessThan(200));
     expect(find.text('Appendix.'), findsNothing);
     expect(find.textContaining('Appendix.'), findsOneWidget);
+    expect(find.text('Ask about this passage'), findsNothing);
+  });
+
+  testWidgets(
+      'asking uses exact visible text and omits unknown current version',
+      (tester) async {
+    const excerpt = 'The measured modulus\nwas 134  GPa.';
+    final asked = <(String, int?)>[];
+    await tester.pumpWidget(MaterialApp(
+      home: KnowledgeDocumentPage(
+        file: const ChatFile(id: 'file-1', name: 'Materials.md', url: ''),
+        useCase: _ReaderUseCase(content: 'Heading\n\n$excerpt\n\nAppendix'),
+        citedExcerpt: 'the measured modulus was 134 GPa.',
+        onAskAboutPassage: (text, version) => asked.add((text, version)),
+      ),
+    ));
+    await tester.pumpAndSettle();
+
+    final ask = find.text('Ask about this passage');
+    await tester.tap(ask);
+    await tester.pump();
+    expect(asked, [(excerpt, null)]);
+
+    await tester.tap(find.byTooltip('Preview Markdown'));
+    await tester.pumpAndSettle();
+    expect(ask, findsNothing);
+  });
+
+  testWidgets(
+      'asking uses the complete cited row and its loaded archived version',
+      (tester) async {
+    const originalRow = '| Fabric A | 126 |';
+    const updatedRow = '| Fabric A | 134 |';
+    String document(String row) => '## Table 2: Coupon results\n\n'
+        '| Material | Modulus |\n| --- | --- |\n$row';
+    final newVersion = Completer<String>();
+    final useCase = _ReaderUseCase(versions: const [
+      KnowledgeDocumentVersion(version: 1),
+      KnowledgeDocumentVersion(version: 2),
+    ])
+      ..versionTexts[1] = Future.value(document(originalRow))
+      ..versionTexts[2] = newVersion.future;
+    final asked = <(String, int?)>[];
+    await tester.pumpWidget(MaterialApp(
+      home: KnowledgeDocumentPage(
+        file: const ChatFile(id: 'file-1', name: 'Materials.md', url: ''),
+        useCase: useCase,
+        citedLocation: const ChatSourceLocation(table: '2', row: 'Fabric A'),
+        onAskAboutPassage: (text, version) => asked.add((text, version)),
+      ),
+    ));
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.text('History'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Version 1'));
+    await tester.pumpAndSettle();
+    final ask = find.text('Ask about this passage');
+    await tester.tap(ask);
+    await tester.pump();
+    expect(asked, [(originalRow, 1)]);
+
+    await tester.tap(find.text('History'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Version 2'));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 400));
+    expect(ask, findsNothing);
+
+    newVersion.complete(document(updatedRow));
+    await tester.pumpAndSettle();
+    await tester.tap(ask);
+    await tester.pump();
+    expect(asked, [(originalRow, 1), (updatedRow, 2)]);
   });
 
   testWidgets('reader finds the named row within the cited Markdown table',
@@ -266,6 +347,7 @@ void main() {
         file: const ChatFile(id: 'file-1', name: 'Materials.md', url: ''),
         useCase: _ReaderUseCase(content: content),
         citedExcerpt: 'measured result.',
+        onAskAboutPassage: (_, __) => fail('Ambiguous text must not be sent'),
       ),
     ));
     await tester.pumpAndSettle();
@@ -273,6 +355,7 @@ void main() {
     expect(find.byKey(const ValueKey('cited-document-passage')), findsNothing);
     expect(find.text('The cited passage could not be located in this version.'),
         findsOneWidget);
+    expect(find.text('Ask about this passage'), findsNothing);
     expect(find.text(content), findsOneWidget);
   });
 }

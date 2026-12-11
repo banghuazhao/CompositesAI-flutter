@@ -15,12 +15,14 @@ class KnowledgeDocumentPage extends StatefulWidget {
     required this.useCase,
     this.citedExcerpt,
     this.citedLocation,
+    this.onAskAboutPassage,
   });
 
   final ChatFile file;
   final ChatUseCase useCase;
   final String? citedExcerpt;
   final ChatSourceLocation? citedLocation;
+  final void Function(String excerpt, int? version)? onAskAboutPassage;
 
   @override
   State<KnowledgeDocumentPage> createState() => _KnowledgeDocumentPageState();
@@ -122,6 +124,9 @@ class _KnowledgeDocumentPageState extends State<KnowledgeDocumentPage> {
             return const Center(child: CircularProgressIndicator());
           }
           final document = snapshot.data!;
+          final selectedVersion = _selectedVersion;
+          final currentDocumentLoaded =
+              snapshot.connectionState == ConnectionState.done;
           return Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
@@ -156,7 +161,10 @@ class _KnowledgeDocumentPageState extends State<KnowledgeDocumentPage> {
               if (_selectedVersion == null) _DocumentStatus(document: document),
               Expanded(
                 child: _selectedVersion == null
-                    ? _buildContent(document.content)
+                    ? _buildContent(
+                        document.content,
+                        canAsk: currentDocumentLoaded,
+                      )
                     : FutureBuilder<String>(
                         future: _versionFuture,
                         builder: (context, versionSnapshot) {
@@ -175,7 +183,13 @@ class _KnowledgeDocumentPageState extends State<KnowledgeDocumentPage> {
                             return const Center(
                                 child: CircularProgressIndicator());
                           }
-                          return _buildContent(versionSnapshot.data!);
+                          return _buildContent(
+                            versionSnapshot.data!,
+                            canAsk: currentDocumentLoaded &&
+                                versionSnapshot.connectionState ==
+                                    ConnectionState.done,
+                            version: selectedVersion,
+                          );
                         },
                       ),
               ),
@@ -186,7 +200,7 @@ class _KnowledgeDocumentPageState extends State<KnowledgeDocumentPage> {
     );
   }
 
-  Widget _buildContent(String content) {
+  Widget _buildContent(String content, {required bool canAsk, int? version}) {
     if (content.trim().isEmpty) {
       return const Center(child: Text('No extracted text available.'));
     }
@@ -197,7 +211,14 @@ class _KnowledgeDocumentPageState extends State<KnowledgeDocumentPage> {
           location?.table != null ||
           location?.row != null) {
         final passage = _findPassage(content, location);
-        if (passage != null) return _buildCitedText(content, passage);
+        if (passage != null) {
+          return _buildCitedText(
+            content,
+            passage,
+            canAsk: canAsk,
+            version: version,
+          );
+        }
         return Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
@@ -249,11 +270,18 @@ class _KnowledgeDocumentPageState extends State<KnowledgeDocumentPage> {
     );
   }
 
-  Widget _buildCitedText(String content, Match passage) {
+  Widget _buildCitedText(
+    String content,
+    Match passage, {
+    required bool canAsk,
+    required int? version,
+  }) {
     final theme = Theme.of(context);
     final style = theme.textTheme.bodyMedium?.copyWith(height: 1.5);
     final before = _textChunks(content.substring(0, passage.start));
     final after = _textChunks(content.substring(passage.end));
+    final excerpt = content.substring(passage.start, passage.end);
+    final onAsk = canAsk ? widget.onAskAboutPassage : null;
     return CustomScrollView(
       center: _passageKey,
       slivers: [
@@ -271,12 +299,24 @@ class _KnowledgeDocumentPageState extends State<KnowledgeDocumentPage> {
           key: _passageKey,
           padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
           sliver: SliverToBoxAdapter(
-            child: SelectableText(
-              passage.group(0)!,
-              style: style?.copyWith(
-                backgroundColor: theme.colorScheme.primaryContainer,
-                color: theme.colorScheme.onPrimaryContainer,
-              ),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                if (onAsk != null)
+                  TextButton.icon(
+                    icon: const Icon(Icons.chat_bubble_outline_rounded),
+                    label: Text(S.maybeOf(context)?.Chat_ask_about_passage ??
+                        'Ask about this passage'),
+                    onPressed: () => onAsk(excerpt, version),
+                  ),
+                SelectableText(
+                  excerpt,
+                  style: style?.copyWith(
+                    backgroundColor: theme.colorScheme.primaryContainer,
+                    color: theme.colorScheme.onPrimaryContainer,
+                  ),
+                ),
+              ],
             ),
           ),
         ),

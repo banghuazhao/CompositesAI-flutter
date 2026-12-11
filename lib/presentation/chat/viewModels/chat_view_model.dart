@@ -339,6 +339,49 @@ class ChatViewModel extends ChangeNotifier {
     return true;
   }
 
+  bool get canDraftCitationPassage =>
+      !_isDisposed &&
+      isLoggedIn &&
+      selectedChat != null &&
+      !isLoadingMessages &&
+      !isSendingMessage &&
+      !isChangingBranch;
+
+  /// Add source context to the latest draft in the active conversation.
+  bool appendCitationToDraft({
+    required String question,
+    required String passage,
+  }) {
+    if (!canDraftCitationPassage ||
+        question.trim().isEmpty ||
+        passage.trim().isEmpty) {
+      return false;
+    }
+    final session = chatSessionKey;
+    final selection = chatSelectionRevision;
+    _syncComposerState();
+    if (!canDraftCitationPassage ||
+        chatSessionKey != session ||
+        chatSelectionRevision != selection) {
+      return false;
+    }
+    final ticket = _composer.takeTicket();
+    final existing = ticket.value.text;
+    final hasDraft = existing.trim().isNotEmpty;
+    final prefix = hasDraft ? existing : question;
+    final replacement = TextEditingValue(
+      text: '$prefix\n\n$passage',
+      selection: hasDraft
+          ? ticket.value.selection
+          : TextSelection.collapsed(offset: question.length),
+    );
+    _composerReplacementRevision++;
+    _draftClearUndo = null;
+    if (!_composer.replaceValueIfCurrent(ticket, replacement)) return false;
+    notifyListeners();
+    return true;
+  }
+
   /// Custom workspace prompts keep their own wording instead of receiving an
   /// unrelated engineering category when the server changes their order.
   int? suggestedQuestionTaskIndex(int index) {

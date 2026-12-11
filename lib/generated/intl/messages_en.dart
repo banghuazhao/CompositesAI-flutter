@@ -72,41 +72,45 @@ class MessageLookup extends MessageLookupByLibrary {
 
   static String m22(page) => "Page ${page}";
 
-  static String m23(row) => "Row ${row}";
+  static String m23(revision) => "Revision ${revision}";
 
-  static String m24(section) => "Section ${section}";
+  static String m24(row) => "Row ${row}";
 
-  static String m25(table) => "Table ${table}";
+  static String m25(section) => "Section ${section}";
 
-  static String m26(language) => "${language} - streaming";
+  static String m26(table) => "Table ${table}";
 
-  static String m27(name) => "Delete “${name}”? This cannot be undone.";
+  static String m27(language) => "${language} - streaming";
 
-  static String m28(count) => "${count} failed";
+  static String m28(name) => "Delete “${name}”? This cannot be undone.";
 
-  static String m29(count) => "${count} files";
+  static String m29(count) => "${count} failed";
 
-  static String m30(dateTime) => "Message time: ${dateTime}";
+  static String m30(count) => "${count} files";
 
-  static String m31(name) => "Preview ${name}";
+  static String m31(dateTime) => "Message time: ${dateTime}";
 
-  static String m32(error) => "Processing failed: ${error}";
+  static String m32(title) => "Source: ${title}";
 
-  static String m33(dateTime) => "Your allowance resets at ${dateTime}.";
+  static String m33(name) => "Preview ${name}";
 
-  static String m34(name) => "Read ${name}";
+  static String m34(error) => "Processing failed: ${error}";
 
-  static String m35(name) => "Remove ${name}";
+  static String m35(dateTime) => "Your allowance resets at ${dateTime}.";
 
-  static String m36(position, total) => "${position} of ${total}";
+  static String m36(name) => "Read ${name}";
 
-  static String m37(name) => "Retry upload for ${name}";
+  static String m37(name) => "Remove ${name}";
 
-  static String m38(query) => "Search \"${query}\"";
+  static String m38(position, total) => "${position} of ${total}";
 
-  static String m39(count) => "${count} matching messages";
+  static String m39(name) => "Retry upload for ${name}";
 
-  static String m40(name) => "Welcome, ${name}";
+  static String m40(query) => "Search \"${query}\"";
+
+  static String m41(count) => "${count} matching messages";
+
+  static String m42(name) => "Welcome, ${name}";
 
   final messages = _notInlinedMessages(_notInlinedMessages);
   static Map<String, Function> _notInlinedMessages(_) => <String, Function>{
@@ -460,6 +464,9 @@ class MessageLookup extends MessageLookupByLibrary {
     ),
     "Chat_archive": MessageLookupByLibrary.simpleMessage("Archive"),
     "Chat_archived": MessageLookupByLibrary.simpleMessage("Archived"),
+    "Chat_ask_about_passage": MessageLookupByLibrary.simpleMessage(
+      "Ask about this passage",
+    ),
     "Chat_ask_question": m19,
     "Chat_attach_knowledge_sources": MessageLookupByLibrary.simpleMessage(
       "Attach RAG sources",
@@ -485,9 +492,10 @@ class MessageLookup extends MessageLookupByLibrary {
     "Chat_citation_passage_unavailable": MessageLookupByLibrary.simpleMessage(
       "The cited passage could not be located in this version.",
     ),
-    "Chat_citation_row": m23,
-    "Chat_citation_section": m24,
-    "Chat_citation_table": m25,
+    "Chat_citation_revision": m23,
+    "Chat_citation_row": m24,
+    "Chat_citation_section": m25,
+    "Chat_citation_table": m26,
     "Chat_clear": MessageLookupByLibrary.simpleMessage("Clear"),
     "Chat_clear_draft": MessageLookupByLibrary.simpleMessage("Clear draft"),
     "Chat_clear_search": MessageLookupByLibrary.simpleMessage("Clear search"),
@@ -498,7 +506,7 @@ class MessageLookup extends MessageLookupByLibrary {
     "Chat_code_copy_failed": MessageLookupByLibrary.simpleMessage(
       "Could not copy this code.",
     ),
-    "Chat_code_streaming": m26,
+    "Chat_code_streaming": m27,
     "Chat_collapse_answer": MessageLookupByLibrary.simpleMessage(
       "Collapse answer",
     ),
@@ -520,7 +528,7 @@ class MessageLookup extends MessageLookupByLibrary {
     "Chat_copy_link": MessageLookupByLibrary.simpleMessage("Copy link"),
     "Chat_copy_message": MessageLookupByLibrary.simpleMessage("Copy message"),
     "Chat_delete": MessageLookupByLibrary.simpleMessage("Delete"),
-    "Chat_delete_chat_message": m27,
+    "Chat_delete_chat_message": m28,
     "Chat_delete_chat_title": MessageLookupByLibrary.simpleMessage(
       "Delete chat?",
     ),
@@ -561,7 +569,7 @@ class MessageLookup extends MessageLookupByLibrary {
     "Chat_export_failed": MessageLookupByLibrary.simpleMessage(
       "Could not export this conversation.",
     ),
-    "Chat_failed_upload_count": m28,
+    "Chat_failed_upload_count": m29,
     "Chat_feedback_accurate": MessageLookupByLibrary.simpleMessage("Accurate"),
     "Chat_feedback_additional_details": MessageLookupByLibrary.simpleMessage(
       "Additional details",
@@ -631,7 +639,7 @@ class MessageLookup extends MessageLookupByLibrary {
     "Chat_feedback_useful_detail": MessageLookupByLibrary.simpleMessage(
       "Useful detail",
     ),
-    "Chat_file_count": m29,
+    "Chat_file_count": m30,
     "Chat_files": MessageLookupByLibrary.simpleMessage("Files"),
     "Chat_find_in_chat": MessageLookupByLibrary.simpleMessage("Find in chat"),
     "Chat_folder_name": MessageLookupByLibrary.simpleMessage("Folder name"),
@@ -657,7 +665,7 @@ class MessageLookup extends MessageLookupByLibrary {
     "Chat_link_copied": MessageLookupByLibrary.simpleMessage(
       "Link copied to clipboard",
     ),
-    "Chat_message_time": m30,
+    "Chat_message_time": m31,
     "Chat_models": MessageLookupByLibrary.simpleMessage("Models"),
     "Chat_more": MessageLookupByLibrary.simpleMessage("More"),
     "Chat_more_actions": MessageLookupByLibrary.simpleMessage("More actions"),
@@ -687,10 +695,14 @@ class MessageLookup extends MessageLookupByLibrary {
     "Chat_open_link_failed": MessageLookupByLibrary.simpleMessage(
       "Could not open this link.",
     ),
+    "Chat_passage_question": MessageLookupByLibrary.simpleMessage(
+      "How does this passage apply to my question?",
+    ),
+    "Chat_passage_source": m32,
     "Chat_photo_library": MessageLookupByLibrary.simpleMessage("Photo Library"),
     "Chat_pin": MessageLookupByLibrary.simpleMessage("Pin"),
     "Chat_pinned": MessageLookupByLibrary.simpleMessage("Pinned"),
-    "Chat_preview_image": m31,
+    "Chat_preview_image": m33,
     "Chat_previous_response": MessageLookupByLibrary.simpleMessage(
       "Previous response",
     ),
@@ -700,14 +712,14 @@ class MessageLookup extends MessageLookupByLibrary {
     "Chat_processing_failed": MessageLookupByLibrary.simpleMessage(
       "Processing failed",
     ),
-    "Chat_processing_failed_detail": m32,
+    "Chat_processing_failed_detail": m34,
     "Chat_quota_can_retry": MessageLookupByLibrary.simpleMessage(
       "You can request this response again.",
     ),
     "Chat_quota_query_title": MessageLookupByLibrary.simpleMessage(
       "Daily query limit reached",
     ),
-    "Chat_quota_reset_at": m33,
+    "Chat_quota_reset_at": m35,
     "Chat_quota_retry": MessageLookupByLibrary.simpleMessage("Retry response"),
     "Chat_quota_token_title": MessageLookupByLibrary.simpleMessage(
       "Daily token limit reached",
@@ -715,14 +727,14 @@ class MessageLookup extends MessageLookupByLibrary {
     "Chat_quota_wait": MessageLookupByLibrary.simpleMessage(
       "You can request a response again when your allowance resets.",
     ),
-    "Chat_read_file": m34,
+    "Chat_read_file": m36,
     "Chat_refresh_knowledge": MessageLookupByLibrary.simpleMessage(
       "Refresh knowledge",
     ),
     "Chat_regenerate_response": MessageLookupByLibrary.simpleMessage(
       "Regenerate response",
     ),
-    "Chat_remove_attachment": m35,
+    "Chat_remove_attachment": m37,
     "Chat_remove_from_folder": MessageLookupByLibrary.simpleMessage(
       "Remove from folder",
     ),
@@ -738,8 +750,8 @@ class MessageLookup extends MessageLookupByLibrary {
     "Chat_response_interrupted": MessageLookupByLibrary.simpleMessage(
       "Response interrupted",
     ),
-    "Chat_response_variant": m36,
-    "Chat_retry_upload": m37,
+    "Chat_response_variant": m38,
+    "Chat_retry_upload": m39,
     "Chat_save": MessageLookupByLibrary.simpleMessage("Save"),
     "Chat_search_all": MessageLookupByLibrary.simpleMessage("All"),
     "Chat_search_answers": MessageLookupByLibrary.simpleMessage("Answers"),
@@ -758,14 +770,14 @@ class MessageLookup extends MessageLookupByLibrary {
     "Chat_search_excerpt_copied": MessageLookupByLibrary.simpleMessage(
       "Excerpt copied",
     ),
-    "Chat_search_history_title": m38,
+    "Chat_search_history_title": m40,
     "Chat_search_knowledge": MessageLookupByLibrary.simpleMessage(
       "Search knowledge",
     ),
     "Chat_search_loaded_messages": MessageLookupByLibrary.simpleMessage(
       "Search loaded messages",
     ),
-    "Chat_search_match_count": m39,
+    "Chat_search_match_count": m41,
     "Chat_search_no_matches": MessageLookupByLibrary.simpleMessage(
       "No matching messages.",
     ),
@@ -854,7 +866,7 @@ class MessageLookup extends MessageLookupByLibrary {
     "Chat_welcome_description": MessageLookupByLibrary.simpleMessage(
       "Ask about materials, laminate design, failure analysis, manufacturing, or engineering calculations.",
     ),
-    "Chat_welcome_name": m40,
+    "Chat_welcome_name": m42,
     "Chat_working_on": MessageLookupByLibrary.simpleMessage(
       "What are you working on?",
     ),

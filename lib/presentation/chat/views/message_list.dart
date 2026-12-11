@@ -793,6 +793,7 @@ class _MessageListState extends State<MessageList> {
                         key: ValueKey((_answerScope(viewModel), message)),
                         markdown: message.content,
                         citations: citations.resolve(message),
+                        onCitationDraftApplied: widget.onDraftApplied,
                       ),
               ),
             if (message.content.isNotEmpty)

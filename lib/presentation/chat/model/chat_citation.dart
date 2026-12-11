@@ -33,6 +33,26 @@ class ChatCitation {
       (index < excerptLocations.length ? excerptLocations[index] : null) ??
       location;
 
+  String? revisionForLocation(ChatSourceLocation? passageLocation) =>
+      passageLocation?.revision ??
+      (matchesSourceDocument(passageLocation) ? location?.revision : null);
+
+  bool matchesSourceDocument(ChatSourceLocation? passageLocation) {
+    if (passageLocation == null || passageLocation == location) return true;
+    final passageFileId = passageLocation.fileId;
+    if (passageFileId != null) {
+      return passageFileId == (fileId ?? location?.fileId);
+    }
+    final passageUri = passageLocation.baseUri ?? passageLocation.uri;
+    if (passageUri != null) {
+      final sourceUri = location?.baseUri ?? uri ?? location?.uri;
+      return sourceUri?.removeFragment() == passageUri.removeFragment();
+    }
+    final passageTitle = passageLocation.sourceTitle;
+    return passageTitle == null ||
+        passageTitle == (location?.sourceTitle ?? label);
+  }
+
   String get host {
     final value = uri?.host ?? '';
     return value.startsWith('www.') ? value.substring(4) : value;

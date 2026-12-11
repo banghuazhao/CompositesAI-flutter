@@ -2959,6 +2959,46 @@ class S {
     );
   }
 
+  /// `Ask about this passage`
+  String get Chat_ask_about_passage {
+    return Intl.message(
+      'Ask about this passage',
+      name: 'Chat_ask_about_passage',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `How does this passage apply to my question?`
+  String get Chat_passage_question {
+    return Intl.message(
+      'How does this passage apply to my question?',
+      name: 'Chat_passage_question',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Source: {title}`
+  String Chat_passage_source(String title) {
+    return Intl.message(
+      'Source: $title',
+      name: 'Chat_passage_source',
+      desc: '',
+      args: [title],
+    );
+  }
+
+  /// `Revision {revision}`
+  String Chat_citation_revision(String revision) {
+    return Intl.message(
+      'Revision $revision',
+      name: 'Chat_citation_revision',
+      desc: '',
+      args: [revision],
+    );
+  }
+
   /// `The cited passage could not be located in this version.`
   String get Chat_citation_passage_unavailable {
     return Intl.message(
