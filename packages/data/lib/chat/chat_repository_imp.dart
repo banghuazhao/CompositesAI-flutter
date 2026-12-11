@@ -417,6 +417,11 @@ class ChatRepositoryImpl implements ChatRepository {
     if (missingList('citations') && historyJson['citations'] is List) {
       target['citations'] = historyJson['citations'];
     }
+    if (target['calculator_evidence'] == null &&
+        target['content'] == historyJson['content'] &&
+        historyJson['calculator_evidence'] is Map) {
+      target['calculator_evidence'] = historyJson['calculator_evidence'];
+    }
     if (missingList('statusHistory') && historyJson['statusHistory'] is List) {
       target['statusHistory'] = historyJson['statusHistory'];
     }

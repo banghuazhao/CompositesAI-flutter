@@ -1,3 +1,4 @@
+import 'package:domain/chat/entities/chat_calculator_quantity.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
@@ -67,11 +68,19 @@ class ExplainFailureResultButton extends StatelessWidget {
       }
     }
 
-    final draft = _explanationDraft(
-      buildReport(),
-      strings.Calculator_explain_result_instruction,
-    );
-    if (!chat.draftCalculatorExplanation(draft) || !context.mounted) return;
+    final report = buildReport();
+    final results = _calculatorResults(report);
+    final reportText = _calculatorReportText(report, results.text);
+    final draft = '${report.title}\n\n'
+        '${strings.Calculator_explain_result_instruction}\n\n$reportText';
+    if (!chat.draftCalculatorExplanation(
+          draft,
+          calculatorReportText: reportText,
+          calculatorQuantities: results.quantities,
+        ) ||
+        !context.mounted) {
+      return;
+    }
     final navigator = Navigator.of(context, rootNavigator: true);
     var returningFromSettings = false;
     navigator.popUntil((route) {
@@ -85,12 +94,8 @@ class ExplainFailureResultButton extends StatelessWidget {
   }
 }
 
-String _explanationDraft(CalcReport report, String instruction) {
+String _calculatorReportText(CalcReport report, String results) {
   final draft = StringBuffer()
-    ..writeln(report.title)
-    ..writeln()
-    ..writeln(instruction)
-    ..writeln()
     ..writeln('${report.units.name} (${report.units.summary})');
 
   for (final section in report.inputs.whereType<ValuesSection>()) {
@@ -103,14 +108,10 @@ String _explanationDraft(CalcReport report, String instruction) {
       draft.writeln('${entry.label}: ${_briefValue(entry.value)}$unit');
     }
   }
-  for (final section in report.results.whereType<TableSection>()) {
+  if (results.isNotEmpty) {
     draft
       ..writeln()
-      ..writeln(section.title)
-      ..writeln(section.headers.join(' | '));
-    for (final row in section.rows) {
-      draft.writeln(row.map(_briefValue).join(' | '));
-    }
+      ..writeln(results);
   }
   if (report.notes.isNotEmpty) {
     draft.writeln();
@@ -119,6 +120,37 @@ String _explanationDraft(CalcReport report, String instruction) {
     }
   }
   return draft.toString().trimRight();
+}
+
+final _headerWithUnit = RegExp(r'^(.+?)\s+\(([^()]*)\)$');
+
+({String text, List<ChatCalculatorQuantity> quantities}) _calculatorResults(
+    CalcReport report) {
+  final blocks = <String>[];
+  final quantities = <ChatCalculatorQuantity>[];
+  for (final section in report.results.whereType<TableSection>()) {
+    final lines = [section.title, section.headers.join(' | ')];
+    for (final row in section.rows) {
+      lines.add(row.map(_briefValue).join(' | '));
+      for (var index = 1;
+          index < section.headers.length && index < row.length;
+          index++) {
+        final value = row[index];
+        if (value is! num || !value.isFinite) continue;
+        final header = section.headers[index];
+        final parts = _headerWithUnit.firstMatch(header);
+        final label = parts?.group(1) ?? header;
+        final rowName = row.first is String ? row.first : section.title;
+        quantities.add(ChatCalculatorQuantity(
+          label: '${report.title} · $rowName · $label',
+          value: value.toString(),
+          unit: parts?.group(2) ?? '',
+        ));
+      }
+    }
+    blocks.add(lines.join('\n'));
+  }
+  return (text: blocks.join('\n\n').trimRight(), quantities: quantities);
 }
 
 String _briefValue(Object? value) {

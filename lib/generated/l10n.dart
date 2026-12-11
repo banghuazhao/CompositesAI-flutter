@@ -2969,6 +2969,256 @@ class S {
     );
   }
 
+  /// `Check an input before sending`
+  String get Chat_input_check_title {
+    return Intl.message(
+      'Check an input before sending',
+      name: 'Chat_input_check_title',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Is this thickness for each ply or for the whole laminate?`
+  String get Chat_input_check_thickness_basis {
+    return Intl.message(
+      'Is this thickness for each ply or for the whole laminate?',
+      name: 'Chat_input_check_thickness_basis',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `What unit is the thickness in?`
+  String get Chat_input_check_thickness_unit {
+    return Intl.message(
+      'What unit is the thickness in?',
+      name: 'Chat_input_check_thickness_unit',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `What direction or load component does this load act along?`
+  String get Chat_input_check_load_direction {
+    return Intl.message(
+      'What direction or load component does this load act along?',
+      name: 'Chat_input_check_load_direction',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Edit message`
+  String get Chat_input_check_edit {
+    return Intl.message(
+      'Edit message',
+      name: 'Chat_input_check_edit',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Send anyway`
+  String get Chat_input_check_send_anyway {
+    return Intl.message(
+      'Send anyway',
+      name: 'Chat_input_check_send_anyway',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Layup preview`
+  String get Chat_layup_preview {
+    return Intl.message(
+      'Layup preview',
+      name: 'Chat_layup_preview',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Ply thickness: {value} {unit}`
+  String Chat_layup_ply_thickness(String value, String unit) {
+    return Intl.message(
+      'Ply thickness: $value $unit',
+      name: 'Chat_layup_ply_thickness',
+      desc: '',
+      args: [value, unit],
+    );
+  }
+
+  /// `Audit answer`
+  String get Chat_audit_title {
+    return Intl.message(
+      'Audit answer',
+      name: 'Chat_audit_title',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Review the quantities and assumptions behind this answer.`
+  String get Chat_audit_intro {
+    return Intl.message(
+      'Review the quantities and assumptions behind this answer.',
+      name: 'Chat_audit_intro',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Quantities`
+  String get Chat_audit_quantities {
+    return Intl.message(
+      'Quantities',
+      name: 'Chat_audit_quantities',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Assumptions to confirm`
+  String get Chat_audit_assumptions {
+    return Intl.message(
+      'Assumptions to confirm',
+      name: 'Chat_audit_assumptions',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Value and unit found in source excerpt`
+  String get Chat_audit_quote_match {
+    return Intl.message(
+      'Value and unit found in source excerpt',
+      name: 'Chat_audit_quote_match',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Value and unit not found in cited excerpts`
+  String get Chat_audit_quote_unmatched {
+    return Intl.message(
+      'Value and unit not found in cited excerpts',
+      name: 'Chat_audit_quote_unmatched',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `No source linked`
+  String get Chat_audit_no_source {
+    return Intl.message(
+      'No source linked',
+      name: 'Chat_audit_no_source',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Value and unit match the calculator result`
+  String get Chat_audit_solver_match {
+    return Intl.message(
+      'Value and unit match the calculator result',
+      name: 'Chat_audit_solver_match',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `No engineering quantities or explicit assumptions were found.`
+  String get Chat_audit_empty {
+    return Intl.message(
+      'No engineering quantities or explicit assumptions were found.',
+      name: 'Chat_audit_empty',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `View source {number}`
+  String Chat_audit_view_citation(String number) {
+    return Intl.message(
+      'View source $number',
+      name: 'Chat_audit_view_citation',
+      desc: '',
+      args: [number],
+    );
+  }
+
+  /// `Check the source context before using a matched value.`
+  String get Chat_audit_review_note {
+    return Intl.message(
+      'Check the source context before using a matched value.',
+      name: 'Chat_audit_review_note',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Value found in source excerpt`
+  String get Chat_audit_value_match {
+    return Intl.message(
+      'Value found in source excerpt',
+      name: 'Chat_audit_value_match',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Value not found in cited excerpts`
+  String get Chat_audit_value_unmatched {
+    return Intl.message(
+      'Value not found in cited excerpts',
+      name: 'Chat_audit_value_unmatched',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Value matches the calculator result`
+  String get Chat_audit_solver_value_match {
+    return Intl.message(
+      'Value matches the calculator result',
+      name: 'Chat_audit_solver_value_match',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Calculator results`
+  String get Chat_audit_calculator_results {
+    return Intl.message(
+      'Calculator results',
+      name: 'Chat_audit_calculator_results',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Engineering assertions`
+  String get Chat_audit_assertions {
+    return Intl.message(
+      'Engineering assertions',
+      name: 'Chat_audit_assertions',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Review the cited source`
+  String get Chat_audit_check_cited_assertion {
+    return Intl.message(
+      'Review the cited source',
+      name: 'Chat_audit_check_cited_assertion',
+      desc: '',
+      args: [],
+    );
+  }
+
   /// `How does this passage apply to my question?`
   String get Chat_passage_question {
     return Intl.message(

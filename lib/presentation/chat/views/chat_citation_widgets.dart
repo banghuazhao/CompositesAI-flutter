@@ -65,9 +65,15 @@ class ChatCitationSheets {
     BuildContext context,
     ChatCitation citation, {
     VoidCallback? onDraftApplied,
+    bool Function()? isCurrent,
+    Listenable? changes,
+    List<int> preferredExcerptIndices = const [],
   }) async {
+    if (!context.mounted || isCurrent?.call() == false) return;
     final model = context.read<ChatViewModel?>();
-    final session = model == null ? null : _CitationSession(model);
+    final session = model == null && isCurrent == null
+        ? null
+        : _CitationSession(model, isCurrent: isCurrent, changes: changes);
     final passage = await showModalBottomSheet<ChatPassage>(
       context: context,
       showDragHandle: true,
@@ -76,13 +82,17 @@ class ChatCitationSheets {
       shape: const RoundedRectangleBorder(
         borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
       ),
-      builder: (_) => session == null
-          ? _CitationDetails(citation: citation)
-          : session.guard(
-              (_) => _CitationDetails(citation: citation, session: session),
-            ),
+      builder: (context) {
+        final details = _CitationDetails(
+          citation: citation,
+          session: session,
+          preferredExcerptIndices: preferredExcerptIndices,
+        );
+        return session?.guard((_) => details) ?? details;
+      },
     );
     if (passage == null ||
+        model == null ||
         session == null ||
         !context.mounted ||
         !session.canDraft ||
@@ -92,7 +102,7 @@ class ChatCitationSheets {
     }
 
     final strings = S.maybeOf(context);
-    final applied = session.model.appendCitationToDraft(
+    final applied = model.appendCitationToDraft(
       question: strings?.Chat_passage_question ??
           'How does this passage apply to my question?',
       passage: _draftSourceText(strings, passage),
@@ -138,43 +148,74 @@ List<String> _locationLabels(
 }
 
 class _CitationSession {
-  _CitationSession(this.model)
-      : _sessionKey = model.chatSessionKey,
-        _selectionRevision = model.chatSelectionRevision,
-        _messageHistory = model.messages,
-        _changes = Listenable.merge([model, model.disposalListenable]);
+  _CitationSession(this.model,
+      {bool Function()? isCurrent, Listenable? changes})
+      : _sessionKey = model?.chatSessionKey,
+        _selectionRevision = model?.chatSelectionRevision,
+        _messageHistory = model?.messages,
+        _isCurrent = isCurrent,
+        _changes = Listenable.merge([
+          model,
+          model?.disposalListenable,
+          changes,
+        ]);
 
-  final ChatViewModel model;
-  final Object _sessionKey;
-  final int _selectionRevision;
-  final Object _messageHistory;
+  final ChatViewModel? model;
+  final Object? _sessionKey;
+  final int? _selectionRevision;
+  final Object? _messageHistory;
+  final bool Function()? _isCurrent;
   final Listenable _changes;
 
-  bool get isCurrent =>
-      !model.isDisposed &&
-      model.isLoggedIn &&
-      _sessionKey == model.chatSessionKey &&
-      _selectionRevision == model.chatSelectionRevision &&
-      identical(_messageHistory, model.messages);
+  bool get isCurrent {
+    final model = this.model;
+    return _isCurrent?.call() != false &&
+        (model == null ||
+            (!model.isDisposed &&
+                model.isLoggedIn &&
+                _sessionKey == model.chatSessionKey &&
+                _selectionRevision == model.chatSelectionRevision &&
+                identical(_messageHistory, model.messages)));
+  }
 
-  bool get canDraft => isCurrent && model.canDraftCitationPassage;
+  bool get canDraft => isCurrent && model?.canDraftCitationPassage == true;
 
   Widget guard(WidgetBuilder content,
       {Widget fallback = const SizedBox.shrink()}) {
     return ListenableBuilder(
       listenable: _changes,
-      builder: (context, _) => isCurrent ? content(context) : fallback,
+      builder: (context, _) {
+        if (isCurrent) return content(context);
+        final route = ModalRoute.of(context);
+        WidgetsBinding.instance.addPostFrameCallback((_) {
+          final navigator = route?.navigator;
+          if (!isCurrent &&
+              route != null &&
+              route.isActive &&
+              navigator != null &&
+              navigator.mounted) {
+            navigator.removeRoute(route);
+          }
+        });
+        return fallback;
+      },
     );
   }
 }
 
 class _CitationDetails extends StatelessWidget {
-  const _CitationDetails({required this.citation, this.session});
+  const _CitationDetails({
+    required this.citation,
+    required this.preferredExcerptIndices,
+    this.session,
+  });
 
   final ChatCitation citation;
+  final List<int> preferredExcerptIndices;
   final _CitationSession? session;
 
   Future<void> _copyCitation(BuildContext context) async {
+    if (session?.isCurrent == false) return;
     await Clipboard.setData(ClipboardData(text: citation.copyText));
     if (context.mounted) {
       ScaffoldMessenger.of(context).showSnackBar(
@@ -184,7 +225,9 @@ class _CitationDetails extends StatelessWidget {
   }
 
   Future<void> _openUri(BuildContext context, Uri uri) async {
-    if (!(uri.isScheme('http') || uri.isScheme('https')) || uri.host.isEmpty) {
+    if (session?.isCurrent == false ||
+        !(uri.isScheme('http') || uri.isScheme('https')) ||
+        uri.host.isEmpty) {
       return;
     }
     final opened = await launchUrl(uri, mode: LaunchMode.externalApplication);
@@ -218,7 +261,7 @@ class _CitationDetails extends StatelessWidget {
           useCase: sl<ChatUseCase>(),
           citedExcerpt: excerpt,
           citedLocation: location,
-          onAskAboutPassage: session == null
+          onAskAboutPassage: session?.model == null
               ? null
               : (text, version) => _choosePassage(
                     readerContext,
@@ -391,6 +434,11 @@ class _CitationDetails extends StatelessWidget {
     final scheme = Theme.of(context).colorScheme;
     final textTheme = Theme.of(context).textTheme;
     final excerpts = _excerpts;
+    final excerptOrder = {
+      for (final index in preferredExcerptIndices)
+        if (index >= 0 && index < excerpts.length) index,
+      for (var index = 0; index < excerpts.length; index++) index,
+    };
     final askLabel =
         S.maybeOf(context)?.Chat_ask_about_passage ?? 'Ask about this passage';
     final hasPrivateReader = sl.isRegistered<ChatUseCase>();
@@ -486,7 +534,7 @@ class _CitationDetails extends StatelessWidget {
                   location: location,
                   hasPrivateReader: hasPrivateReader,
                 ),
-              for (var index = 0; index < excerpts.length; index++) ...[
+              for (final index in excerptOrder) ...[
                 const SizedBox(height: 18),
                 Text(
                   'EXCERPT ${index + 1}',
@@ -508,7 +556,7 @@ class _CitationDetails extends StatelessWidget {
                   excerpts[index],
                   citation.locationForExcerpt(index),
                 ),
-                if (session != null)
+                if (session?.model != null)
                   TextButton.icon(
                     key: ValueKey('chat-ask-passage-${citation.number}-$index'),
                     onPressed: session!.canDraft

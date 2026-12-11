@@ -1,5 +1,6 @@
 import 'package:uuid/uuid.dart';
 
+import 'chat_calculator_quantity.dart';
 import 'chat_file.dart';
 import 'chat_model.dart';
 import 'chat_quota.dart';
@@ -21,6 +22,8 @@ class Message {
   List<ToolStatus> statusHistory = [];
   List<ChatSource> sources = [];
   List<ChatFile> files = [];
+  final List<ChatCalculatorQuantity> _calculatorQuantities;
+  final String _calculatorContent;
   ChatQuotaException? quotaError;
   // Client-side cache for evaluation update.
   // Filled after first POST /evaluations/feedback returns FeedbackModel.id.
@@ -37,12 +40,16 @@ class Message {
       this.childrenIds = const [],
       List<ChatFile> files = const [],
       List<ToolStatus> statusHistory = const [],
-      List<ChatSource> sources = const []})
+      List<ChatSource> sources = const [],
+      List<ChatCalculatorQuantity> calculatorQuantities = const []})
       : id = const Uuid().v4(),
         timestamp = DateTime.now().microsecondsSinceEpoch ~/ 1000,
         statusHistory = List<ToolStatus>.from(statusHistory),
         sources = List<ChatSource>.from(sources),
         files = List<ChatFile>.from(files),
+        _calculatorContent = content,
+        _calculatorQuantities =
+            role == 'user' ? List.unmodifiable(calculatorQuantities) : const [],
         models = [ChatModel.defaultModelId],
         model = ChatModel.defaultModelId,
         modelName = role == 'assistant' ? ChatModel.defaultModelName : '';
@@ -63,6 +70,8 @@ class Message {
         files = _parseFiles(json),
         statusHistory = _parseStatusHistory(json),
         sources = _parseSources(json),
+        _calculatorContent = json['content'] ?? '',
+        _calculatorQuantities = _parseCalculatorEvidence(json),
         feedbackId = json['feedbackId'] ?? json['feedback_id'],
         feedbackRating = json['feedbackRating'] ?? json['feedback_rating'],
         feedbackDetailsRating =
@@ -70,6 +79,9 @@ class Message {
         feedbackReasons =
             List<String>.from(json['feedbackReasons'] ?? const []),
         feedbackComment = json['feedbackComment'] ?? json['feedback_comment'];
+
+  List<ChatCalculatorQuantity> get calculatorQuantities =>
+      content == _calculatorContent ? _calculatorQuantities : const [];
 
   // Method for converting a Message instance to JSON format
   Map<String, dynamic> toJson() {
@@ -120,6 +132,13 @@ class Message {
       }
     } else {
       data['models'] = models;
+      final quantities = calculatorQuantities;
+      if (quantities.isNotEmpty) {
+        data['calculator_evidence'] = {
+          'content_id': _calculatorContentId(content),
+          'quantities': quantities.map((entry) => entry.toJson()).toList(),
+        };
+      }
     }
     return data;
   }
@@ -141,6 +160,24 @@ class Message {
     data[id] = toJson();
     return data;
   }
+
+  static List<ChatCalculatorQuantity> _parseCalculatorEvidence(
+      Map<String, dynamic> json) {
+    final evidence = json['calculator_evidence'];
+    final content = json['content'];
+    if (json['role'] != 'user' ||
+        evidence is! Map ||
+        content is! String ||
+        evidence['content_id'] is! String ||
+        evidence['content_id'] != _calculatorContentId(content)) {
+      return const [];
+    }
+    return ChatCalculatorQuantity.listFromJson(evidence['quantities']);
+  }
+
+  // Keep saved outputs tied to the submitted prompt, including after a reload.
+  static String _calculatorContentId(String content) =>
+      const Uuid().v5(Namespace.oid.value, 'calculator evidence\n$content');
 
   static List<ToolStatus> _parseStatusHistory(Map<String, dynamic> json) {
     final rawStatuses = json['statusHistory'] ?? json['status_history'];

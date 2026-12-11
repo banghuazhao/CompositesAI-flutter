@@ -1,4 +1,5 @@
 export 'chat/entities/message.dart';
+export 'chat/entities/chat_calculator_quantity.dart';
 export 'chat/entities/feedback_response.dart';
 export 'chat/entities/chat_model.dart';
 export 'chat/entities/chat_configuration.dart';

@@ -3,6 +3,7 @@ import 'dart:convert';
 
 import 'package:data/chat/chat_repository_imp.dart';
 import 'package:domain/chat/entities/chat.dart';
+import 'package:domain/chat/entities/chat_calculator_quantity.dart';
 import 'package:domain/chat/entities/chat_history.dart';
 import 'package:domain/chat/entities/message.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -65,6 +66,50 @@ Message _turn(
     });
 
 void main() {
+  test('saved calculator evidence stays with the original prompt text',
+      () async {
+    final prompt = Message(
+      role: 'user',
+      content: 'Thickness 1 mm\nStrength ratio 1.7',
+      calculatorQuantities: const [
+        ChatCalculatorQuantity(
+            label: 'Strength ratio R', value: '1.7', unit: ''),
+      ],
+    );
+    final history = prompt.toJson();
+    final flat = prompt.toJson()..remove('calculator_evidence');
+    final client = MockClient((_) async {
+      return http.Response(
+        jsonEncode({
+          'chat': {
+            'history': {
+              'messages': {prompt.id: history},
+            },
+            'messages': [flat],
+          },
+        }),
+        200,
+      );
+    });
+    addTearDown(client.close);
+    final repository = _repository(client);
+    final chat = Chat(id: 'report', title: 'Report');
+
+    final original = (await repository.fetchMessages(chat)).single;
+    expect(original.calculatorQuantities.single.value, '1.7');
+
+    flat['content'] = 'Thickness 2 mm\nStrength ratio 1.7';
+    final edited = (await repository.fetchMessages(chat)).single;
+    expect(edited.content, contains('Thickness 2 mm'));
+    expect(edited.calculatorQuantities, isEmpty);
+
+    final storedEdit =
+        Message.fromJson({...history, 'content': edited.content});
+    expect(storedEdit.calculatorQuantities, isEmpty);
+    original.content = edited.content;
+    expect(original.toJson().containsKey('calculator_evidence'), isFalse);
+  });
+
   test('saved history round-trips sibling replies and their continuations',
       () async {
     final question = _turn('question', 'user', childrenIds: ['a', 'b']);

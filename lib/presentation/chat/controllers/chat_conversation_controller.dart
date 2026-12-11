@@ -3,6 +3,7 @@ import 'dart:math' as math;
 
 import 'package:domain/chat/chat_use_case.dart';
 import 'package:domain/chat/entities/chat.dart';
+import 'package:domain/chat/entities/chat_calculator_quantity.dart';
 import 'package:domain/chat/entities/chat_file.dart';
 import 'package:domain/chat/entities/chat_history.dart';
 import 'package:domain/chat/entities/chat_model.dart';
@@ -432,6 +433,7 @@ class ChatConversationController extends ChangeNotifier {
     required String text,
     required List<ChatFile> attachments,
     required List<String> toolIds,
+    List<ChatCalculatorQuantity> calculatorQuantities = const [],
     ChatModel? model,
     VoidCallback? onMessageAccepted,
     bool Function()? isCurrentRequest,
@@ -476,6 +478,7 @@ class ChatConversationController extends ChangeNotifier {
             text: text,
             attachments: attachments,
             toolIds: toolIds,
+            calculatorQuantities: calculatorQuantities,
             model: model,
             onMessageAccepted: onMessageAccepted,
             isCurrentRequest: isCurrentRequest,
@@ -504,6 +507,7 @@ class ChatConversationController extends ChangeNotifier {
       role: 'user',
       content: prompt,
       files: List<ChatFile>.from(attachments),
+      calculatorQuantities: calculatorQuantities,
     );
 
     final previous = messages.lastOrNull;

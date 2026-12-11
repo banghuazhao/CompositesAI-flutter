@@ -6,6 +6,7 @@ import 'package:domain/chat/entities/chat_file.dart';
 import 'package:domain/chat/entities/chat_knowledge.dart';
 import 'package:domain/chat/entities/chat_model.dart';
 import 'package:domain/chat/entities/message.dart';
+import 'package:flutter/foundation.dart' show listEquals;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:image_picker/image_picker.dart';
@@ -24,6 +25,7 @@ import '../../tools/page/tool_page.dart';
 import '../../../util/export/file_share.dart';
 import '../controllers/chat_attachment_controller.dart';
 import '../model/chat_export.dart';
+import '../model/chat_input_check.dart';
 import '../viewModels/chat_view_model.dart';
 import 'chat_error_snack_bar.dart';
 import 'chat_clear_draft_button.dart';
@@ -31,6 +33,7 @@ import 'chat_composer_more_menu.dart';
 import 'chat_expanded_composer.dart';
 import 'chat_header_title.dart';
 import 'chat_hero.dart';
+import 'chat_input_check_dialog.dart';
 import 'chat_layout.dart';
 import 'chat_reading_style.dart';
 import 'chat_suggested_draft.dart';
@@ -221,6 +224,7 @@ class _ChatScreenState extends State<ChatScreen>
   bool _isExporting = false;
   bool _isSearchOpen = false;
   bool _isComposerExpanded = false;
+  ({(Object, int) scope, Object token})? _composerSubmission;
   late AnimationController _pulseController;
   late Animation<double> _pulseAnimation;
 
@@ -1062,19 +1066,73 @@ class _ChatScreenState extends State<ChatScreen>
         viewModel.isDisposed ||
         !viewModel.isLoggedIn ||
         _isComposerExpanded ||
-        ModalRoute.of(context)?.isCurrent != true ||
         !_canSendMessage()) {
       return;
     }
-    if (_voiceInputSession != null) _invalidateVoiceInput();
-    // Keep keyboard focus at submission time; a late response must not focus
-    // the composer in a different conversation or a newly opened route.
-    focusNode.requestFocus();
-    await viewModel.sendComposerMessage();
+    final owner = ModalRoute.of(context);
+    if (owner == null || !owner.isCurrent) return;
+    final session = viewModel.chatSessionKey;
+    final selection = viewModel.chatSelectionRevision;
+    final scope = (session, selection);
+    if (_composerSubmission?.scope == scope) return;
+    final submission = (scope: scope, token: Object());
+    _composerSubmission = submission;
+
+    try {
+      if (_voiceInputSession != null) _invalidateVoiceInput();
+      final controller = textController;
+      final draft = controller.text;
+      final attachments = List<ChatFile>.of(viewModel.pendingFiles);
+      final issue = checkChatInputs(
+        draft,
+        hasOtherContext:
+            viewModel.messages.isNotEmpty || attachments.isNotEmpty,
+      );
+      if (issue != null) {
+        final replacement = viewModel.composerReplacementRevision;
+        final chatId = viewModel.selectedChat?.id;
+        bool isCurrent() =>
+            mounted &&
+            owner.isActive &&
+            !viewModel.isDisposed &&
+            viewModel.isLoggedIn &&
+            viewModel.chatSessionKey == session &&
+            viewModel.chatSelectionRevision == selection &&
+            viewModel.composerReplacementRevision == replacement &&
+            viewModel.selectedChat?.id == chatId &&
+            controller.text == draft &&
+            listEquals(viewModel.pendingFiles, attachments) &&
+            _canSendMessage();
+
+        final send = await showChatInputCheck(
+          context,
+          issue: issue,
+          changes: Listenable.merge([
+            viewModel,
+            viewModel.disposalListenable,
+            controller,
+          ]),
+          isCurrent: isCurrent,
+        );
+        if (!isCurrent() || !owner.isCurrent) return;
+        if (!send) {
+          focusNode.requestFocus();
+          return;
+        }
+      }
+
+      // Keep keyboard focus at submission time; a late response must not focus
+      // the composer in a different conversation or a newly opened route.
+      focusNode.requestFocus();
+      await viewModel.sendComposerMessage();
+    } finally {
+      if (_composerSubmission == submission) _composerSubmission = null;
+    }
   }
 
   bool _canSendMessage() {
     return !viewModel.isSendingMessage &&
+        !viewModel.isLoadingMessages &&
         !viewModel.isChangingBranch &&
         !viewModel.isUploadingFile &&
         (textController.text.trim().isNotEmpty ||

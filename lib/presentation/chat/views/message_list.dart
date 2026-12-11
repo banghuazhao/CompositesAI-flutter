@@ -9,8 +9,10 @@ import 'package:swiftcomp/generated/l10n.dart';
 import '../model/chat_citation.dart';
 import '../viewModels/chat_view_model.dart';
 import 'ai_markdown_message.dart';
+import 'chat_answer_audit_sheet.dart';
 import 'chat_answer_collapse_state.dart';
 import 'chat_copy_exchange_button.dart';
+import 'chat_layup_previews.dart';
 import 'chat_layout.dart';
 import 'chat_message_timestamp.dart';
 import 'chat_progress_indicator.dart';
@@ -389,11 +391,10 @@ class _MessageListState extends State<MessageList> {
     );
   }
 
-  bool _messageActionCurrent(
+  bool _messageCurrent(
     ChatViewModel model,
     Message message,
     Object scope,
-    int revision,
     String content,
     int index,
   ) =>
@@ -403,12 +404,22 @@ class _MessageListState extends State<MessageList> {
       model.isLoggedIn &&
       !model.isLoadingMessages &&
       _answerScope(model) == scope &&
-      _answerControlRevision == revision &&
-      ModalRoute.of(context)?.isCurrent == true &&
       message.content == content &&
       index >= 0 &&
       index < model.messages.length &&
       identical(model.messages[index], message);
+
+  bool _messageActionCurrent(
+    ChatViewModel model,
+    Message message,
+    Object scope,
+    int revision,
+    String content,
+    int index,
+  ) =>
+      _messageCurrent(model, message, scope, content, index) &&
+      _answerControlRevision == revision &&
+      ModalRoute.of(context)?.isCurrent == true;
 
   Widget _moreMenu(
     ChatViewModel model,
@@ -607,6 +618,7 @@ class _MessageListState extends State<MessageList> {
     ChatViewModel viewModel,
     Message message,
     int messageIndex,
+    ChatCitationResolver citations,
   ) {
     final isSubmitting = viewModel.isSubmittingFeedbackFor(message);
     final isLast = viewModel.messages.isNotEmpty &&
@@ -638,6 +650,8 @@ class _MessageListState extends State<MessageList> {
                   ),
                   if (isLast && viewModel.canRegenerate)
                     buildRegenerateMenuItem(viewModel, message),
+                  if (message.content.trim().isNotEmpty)
+                    _auditMenuItem(viewModel, message, messageIndex, citations),
                   if (viewModel.canBranchFrom(message))
                     _branchMenuItem(viewModel, message),
                   _feedbackMenuItem(viewModel, message, messageIndex,
@@ -662,6 +676,54 @@ class _MessageListState extends State<MessageList> {
                 color: Theme.of(context).colorScheme.onSurfaceVariant),
           ),
       ],
+    );
+  }
+
+  Widget _auditMenuItem(
+    ChatViewModel model,
+    Message message,
+    int index,
+    ChatCitationResolver citations,
+  ) {
+    final scope = _answerScope(model);
+    final revision = _answerControlRevision;
+    final content = message.content;
+    return MenuItemButton(
+      key: ValueKey('chat-audit-${message.id}'),
+      leadingIcon: const Icon(
+        Icons.fact_check_outlined,
+        size: ChatReadingStyle.iconSize,
+      ),
+      style: const ButtonStyle(
+        minimumSize: WidgetStatePropertyAll(Size(48, 48)),
+      ),
+      onPressed: () async {
+        if (!_messageActionCurrent(
+            model, message, scope, revision, content, index)) {
+          return;
+        }
+        final parent = index > 0 ? model.messages[index - 1] : null;
+        final parentContent = parent?.content;
+        final solverQuantities = parent != null &&
+                parent.id == message.parentId &&
+                parent.role == 'user'
+            ? parent.calculatorQuantities
+            : const <ChatCalculatorQuantity>[];
+        await showChatAnswerAuditSheet(
+          context,
+          markdown: content,
+          citations: citations.resolve(message),
+          solverQuantities: solverQuantities,
+          isCurrent: () =>
+              _messageCurrent(model, message, scope, content, index) &&
+              (parent == null ||
+                  (identical(parent, model.messages[index - 1]) &&
+                      parent.content == parentContent)),
+          changes: Listenable.merge([model, model.disposalListenable]),
+          onDraftApplied: widget.onDraftApplied,
+        );
+      },
+      child: Text(S.maybeOf(context)?.Chat_audit_title ?? 'Audit answer'),
     );
   }
 
@@ -789,11 +851,18 @@ class _MessageListState extends State<MessageList> {
                         overflow: TextOverflow.ellipsis,
                         style: ChatReadingStyle.body(context),
                       )
-                    : AiMarkdownMessage(
-                        key: ValueKey((_answerScope(viewModel), message)),
-                        markdown: message.content,
-                        citations: citations.resolve(message),
-                        onCitationDraftApplied: widget.onDraftApplied,
+                    : Column(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: [
+                          AiMarkdownMessage(
+                            key: ValueKey((_answerScope(viewModel), message)),
+                            markdown: message.content,
+                            citations: citations.resolve(message),
+                            onCitationDraftApplied: widget.onDraftApplied,
+                          ),
+                          if (!hasVisibleActivity && quota == null)
+                            ChatLayupPreviews(content: message.content),
+                        ],
                       ),
               ),
             if (message.content.isNotEmpty)
@@ -805,6 +874,7 @@ class _MessageListState extends State<MessageList> {
                   viewModel,
                   message,
                   messageIndex,
+                  citations,
                 ),
               ),
           ],

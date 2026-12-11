@@ -56,7 +56,7 @@ class ChatDraftClearUndo {
   final Object _session;
   final int _selection;
   final String? _chatId;
-  final TextEditingValue _original;
+  final ChatComposerTicket _original;
   final ChatComposerTicket _cleared;
 }
 
@@ -262,7 +262,7 @@ class ChatViewModel extends ChangeNotifier {
       session,
       selection,
       chatId,
-      original.value,
+      original,
       _composer.takeTicket(),
     );
     _draftClearUndo = undo;
@@ -286,7 +286,7 @@ class ChatViewModel extends ChangeNotifier {
     if (!isDraftClearUndoCurrent(undo)) return false;
     _draftClearUndo = null;
     _composerReplacementRevision++;
-    if (!_composer.replaceValueIfCurrent(undo._cleared, undo._original)) {
+    if (!_composer.restoreIfCurrent(undo._cleared, undo._original)) {
       return false;
     }
     notifyListeners();
@@ -439,7 +439,11 @@ class ChatViewModel extends ChangeNotifier {
       !isUploadingFile;
 
   /// Stage the calculation in New chat without creating a server conversation.
-  bool draftCalculatorExplanation(String text) {
+  bool draftCalculatorExplanation(
+    String text, {
+    String calculatorReportText = '',
+    List<ChatCalculatorQuantity> calculatorQuantities = const [],
+  }) {
     if (!canDraftCalculatorExplanation || text.trim().isEmpty) return false;
     final session = chatSessionKey;
     if (selectedChat != null) _conversation.startNewChat();
@@ -454,7 +458,14 @@ class ChatViewModel extends ChangeNotifier {
     final draft = existing.trim().isEmpty ? text : '$existing\n\n$text';
     _composerReplacementRevision++;
     _draftClearUndo = null;
-    if (!_composer.replaceIfCurrent(ticket, draft)) return false;
+    if (!_composer.replaceIfCurrent(
+      ticket,
+      draft,
+      calculatorReportText: calculatorReportText,
+      calculatorQuantities: calculatorQuantities,
+    )) {
+      return false;
+    }
     notifyListeners();
     return true;
   }
@@ -1441,7 +1452,8 @@ class ChatViewModel extends ChangeNotifier {
     VoidCallback? onMessageAccepted,
   }) async {
     _draftClearUndo = null;
-    if (isUploadingFile || isSendingMessage) return;
+    if (_isDisposed || isUploadingFile || isSendingMessage) return;
+    _syncComposerState();
     final generation = _sessionGeneration;
     final session = chatSessionKey;
     final attachments = List<ChatFile>.from(pendingFiles);
@@ -1449,6 +1461,7 @@ class ChatViewModel extends ChangeNotifier {
       text: text,
       attachments: attachments,
       toolIds: selectedToolIds.toList(growable: false),
+      calculatorQuantities: _composer.calculatorQuantitiesFor(text),
       model: selectedModel,
       isCurrentRequest: () =>
           _isCurrentSession(generation) && chatSessionKey == session,

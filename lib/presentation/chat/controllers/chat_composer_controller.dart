@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:domain/chat/entities/chat_calculator_quantity.dart';
 import 'package:flutter/widgets.dart';
 
 /// Account-scoped, in-memory composer drafts. Null identifies New chat and is
@@ -58,10 +59,13 @@ class ChatComposerController {
     final previous = _drafts[_chatId];
     _store(
         _chatId,
-        _Draft(value,
-            revision: previous?.value.text == value.text
-                ? previous?.revision
-                : null));
+        _Draft(
+          value,
+          revision:
+              previous?.value.text == value.text ? previous?.revision : null,
+          calculatorReports:
+              _reportsIn(value.text, previous?.calculatorReports ?? const {}),
+        ));
   }
 
   void _store(String? id, _Draft draft) {
@@ -120,23 +124,51 @@ class ChatComposerController {
       ticket._chatId == _chatId &&
       identical(_drafts[_chatId]?.revision, ticket._draft.revision);
 
-  bool replaceIfCurrent(ChatComposerTicket ticket, String text) =>
-      replaceValueIfCurrent(
+  bool replaceIfCurrent(
+    ChatComposerTicket ticket,
+    String text, {
+    String calculatorReportText = '',
+    List<ChatCalculatorQuantity> calculatorQuantities = const [],
+  }) =>
+      _replace(
         ticket,
         TextEditingValue(
           text: text,
           selection: TextSelection.collapsed(offset: text.length),
         ),
+        {
+          ...ticket._draft.calculatorReports,
+          if (calculatorReportText.isNotEmpty &&
+              calculatorQuantities.isNotEmpty)
+            calculatorReportText: List.unmodifiable(calculatorQuantities),
+        },
       );
 
   bool replaceValueIfCurrent(
     ChatComposerTicket ticket,
     TextEditingValue replacement,
+  ) =>
+      _replace(ticket, replacement, ticket._draft.calculatorReports);
+
+  bool restoreIfCurrent(
+          ChatComposerTicket ticket, ChatComposerTicket original) =>
+      ticket._chatId == original._chatId &&
+      ticket._epoch == original._epoch &&
+      _replace(ticket, original.value, original._draft.calculatorReports);
+
+  bool _replace(
+    ChatComposerTicket ticket,
+    TextEditingValue replacement,
+    Map<String, List<ChatCalculatorQuantity>> calculatorReports,
   ) {
     if (!isCurrent(ticket)) return false;
     final value = _restorable(replacement);
     // A deliberate replacement is a new draft even when its text is identical.
-    _store(_chatId, _Draft(value));
+    _store(
+      _chatId,
+      _Draft(value,
+          calculatorReports: _reportsIn(value.text, calculatorReports)),
+    );
     _restoring = true;
     try {
       textController.value = value;
@@ -144,6 +176,27 @@ class ChatComposerController {
       _restoring = false;
     }
     return true;
+  }
+
+  List<ChatCalculatorQuantity> calculatorQuantitiesFor(String text) {
+    final draft = _drafts[_chatId];
+    if (draft == null || draft.value.text.trim() != text.trim()) {
+      return const [];
+    }
+    return draft.calculatorReports.values.expand((results) => results).toList();
+  }
+
+  // The generated inputs and outputs must both remain intact.
+  static Map<String, List<ChatCalculatorQuantity>> _reportsIn(
+    String text,
+    Map<String, List<ChatCalculatorQuantity>> reports,
+  ) {
+    if (reports.isEmpty) return const {};
+    final lines = '\n$text\n';
+    return {
+      for (final report in reports.entries)
+        if (lines.contains('\n${report.key}\n')) report.key: report.value,
+    };
   }
 
   /// Accepted sends may clear only the exact draft that initiated the request.
@@ -212,8 +265,10 @@ class ChatComposerTicket {
 }
 
 class _Draft {
-  _Draft(this.value, {Object? revision}) : revision = revision ?? Object();
+  _Draft(this.value, {Object? revision, this.calculatorReports = const {}})
+      : revision = revision ?? Object();
 
   final TextEditingValue value;
   final Object revision;
+  final Map<String, List<ChatCalculatorQuantity>> calculatorReports;
 }

@@ -5,6 +5,7 @@ import 'package:domain/auth/mocks/auth_use_case_mock.dart';
 import 'package:domain/auth/mocks/user_use_case_mock.dart';
 import 'package:domain/chat/chat_use_case.dart';
 import 'package:domain/chat/entities/chat.dart';
+import 'package:domain/chat/entities/chat_source.dart';
 import 'package:domain/chat/entities/message.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -113,7 +114,7 @@ Future<void> _mount(WidgetTester tester,
   tester.view.devicePixelRatio = 1;
   tester.view.physicalSize = size;
   addTearDown(tester.view.reset);
-  await tester.pumpWidget(MaterialApp(
+  final app = MaterialApp(
     navigatorKey: navigatorKey,
     theme: ThemeData(colorSchemeSeed: Colors.teal, brightness: brightness),
     locale: locale,
@@ -129,13 +130,11 @@ Future<void> _mount(WidgetTester tester,
           MediaQuery.of(context).copyWith(textScaler: TextScaler.linear(scale)),
       child: child!,
     ),
-    home: Scaffold(
-      body: model == null
-          ? child
-          : ChangeNotifierProvider<ChatViewModel>.value(
-              value: model, child: child),
-    ),
-  ));
+    home: Scaffold(body: child),
+  );
+  await tester.pumpWidget(model == null
+      ? app
+      : ChangeNotifierProvider<ChatViewModel>.value(value: model, child: app));
   await tester.pumpAndSettle();
 }
 
@@ -199,6 +198,45 @@ void main() {
                 find.byKey(ValueKey('chat-regenerate-${model.answer.id}')));
             await tester.pumpAndSettle();
             expect(model.regenerated, 1);
+            expect(tester.takeException(), isNull);
+          }));
+
+  testWidgets(
+      'answer shows a layup and an audited excerpt returns to the draft',
+      (tester) => _withModel(tester, (model) async {
+            var draftApplied = 0;
+            model.answer.content = 'Layup: [0/90]s. '
+                'The laminate modulus is 25 GPa [1].';
+            model.answer.sources = const [
+              ChatSource(
+                citationId: 1,
+                name: 'Material data',
+                excerpts: ['The measured modulus was 25 GPa.'],
+              ),
+            ];
+            await _mount(tester,
+                model: model,
+                child: MessageList(
+                  bottomContentPadding: 20,
+                  onDraftApplied: () => draftApplied++,
+                ));
+            expect(find.text('Layup preview'), findsOneWidget);
+            await _openMore(tester, model.answer);
+            await tester.tap(find.text('Audit answer'));
+            await tester.pumpAndSettle();
+            expect(find.text('Value and unit found in source excerpt'),
+                findsOneWidget);
+            await tester.tap(find.text('View source 1'));
+            await tester.pumpAndSettle();
+            expect(
+                find.text('The measured modulus was 25 GPa.'), findsOneWidget);
+            await tester.tap(find.text('Ask about this passage'));
+            await tester.pumpAndSettle();
+            expect(find.text('Audit answer'), findsNothing);
+            expect(find.text('Source [1]'), findsNothing);
+            expect(model.composerTextController.text,
+                contains('> The measured modulus was 25 GPa.'));
+            expect(draftApplied, 1);
             expect(tester.takeException(), isNull);
           }));
 
