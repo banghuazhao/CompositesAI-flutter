@@ -1,4 +1,4 @@
-- Guarda y vuelve a abrir configuraciones de cálculo, y compara sin conexión los análisis guardados en Laminate Failure Analysis.
-- Consulta los resultados clave de un vistazo y pide a Chat que explique los resultados del análisis de fallo.
-- Vuelve a subir uno a uno los adjuntos que no se cargaron, consulta cuándo se restablecen los límites de Chat y abre las fuentes de las respuestas de seguimiento.
-- Prueba las pantallas renovadas de inicio de sesión, Chat y Ajustes.
+- Abre los pasajes citados y redacta una pregunta de seguimiento a partir del texto seleccionado.
+- Crea ramas de una conversación y cambia entre las versiones guardadas de una respuesta.
+- Revisa las entradas ambiguas antes de enviar y previsualiza el apilado de capas en Chat.
+- Revisa las suposiciones de las respuestas y rastrea los valores hasta su fuente o el resultado del cálculo.

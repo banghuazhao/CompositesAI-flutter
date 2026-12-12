@@ -1,0 +1,4 @@
+- Abra os trechos citados e use o texto selecionado para criar o rascunho de uma nova pergunta.
+- Crie ramificações nas conversas e alterne entre as versões salvas das respostas.
+- Revise entradas ambíguas antes de enviar e veja uma prévia do empilhamento de camadas no Chat.
+- Confira as hipóteses das respostas e rastreie os valores até a fonte ou o resultado do cálculo.

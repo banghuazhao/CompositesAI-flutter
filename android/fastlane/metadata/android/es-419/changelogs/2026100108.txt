@@ -1,0 +1,4 @@
+- Abre los fragmentos citados y crea un borrador de seguimiento con el texto seleccionado.
+- Crea ramas de una conversación y alterna entre versiones guardadas de las respuestas.
+- Revisa los datos ambiguos antes de enviar y consulta una vista previa del apilado de capas en Chat.
+- Revisa los supuestos de las respuestas y rastrea los valores hasta su fuente o el resultado del cálculo.

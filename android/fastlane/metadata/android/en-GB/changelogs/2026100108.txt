@@ -1,0 +1,4 @@
+- Open cited passages and turn selected text into a follow-up draft.
+- Branch conversations and switch between saved reply versions.
+- Check ambiguous inputs before sending and preview layups in Chat.
+- Review answer assumptions and trace values to sources or calculator results.

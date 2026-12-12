@@ -1,4 +1,4 @@
-- Enregistrez et rouvrez vos configurations de calcul, puis comparez hors ligne les analyses sauvegardées dans Laminate Failure Analysis.
-- Voyez l’essentiel d’un coup d’œil et demandez à Chat d’expliquer un résultat d’analyse de rupture.
-- Renvoyez une à une les pièces jointes dont l’envoi a échoué, voyez quand les limites de Chat se réinitialisent et ouvrez les sources citées dans les réponses de suivi.
-- Découvrez les nouveaux écrans de connexion, de Chat et de paramètres.
+- Ouvrez les passages cités et préparez une question de suivi à partir du texte sélectionné.
+- Créez des branches de conversation et passez d’une version enregistrée d’une réponse à l’autre.
+- Vérifiez les données ambiguës avant l’envoi et affichez un aperçu de l’empilement des plis dans Chat.
+- Vérifiez les hypothèses des réponses et remontez aux sources ou aux résultats de calcul.

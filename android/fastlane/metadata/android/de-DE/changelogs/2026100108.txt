@@ -1,0 +1,4 @@
+- Zitierte Textstellen öffnen und aus markiertem Text einen Entwurf für eine Rückfrage erstellen.
+- Gespräche verzweigen und zwischen gespeicherten Antwortversionen wechseln.
+- Unklare Eingaben vor dem Senden prüfen und den Lagenaufbau in Chat als Vorschau ansehen.
+- Annahmen in Antworten prüfen und Werte zu Quellen oder Berechnungsergebnissen zurückverfolgen.

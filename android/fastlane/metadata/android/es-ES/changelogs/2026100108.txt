@@ -1,0 +1,4 @@
+- Abre los pasajes citados y redacta una pregunta de seguimiento a partir del texto seleccionado.
+- Crea ramas de una conversación y cambia entre las versiones guardadas de una respuesta.
+- Revisa las entradas ambiguas antes de enviar y previsualiza el apilado de capas en Chat.
+- Revisa las suposiciones de las respuestas y rastrea los valores hasta su fuente o el resultado del cálculo.

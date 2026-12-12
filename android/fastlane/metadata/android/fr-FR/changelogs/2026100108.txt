@@ -1,0 +1,4 @@
+- Ouvrez les extraits cités et utilisez le texte sélectionné pour préparer une question de suivi.
+- Créez des branches de conversation et passez d’une version enregistrée d’une réponse à l’autre.
+- Vérifiez les données ambiguës avant l’envoi et prévisualisez l’empilement des plis dans Chat.
+- Examinez les hypothèses des réponses et retrouvez la source ou le résultat de calcul de chaque valeur.

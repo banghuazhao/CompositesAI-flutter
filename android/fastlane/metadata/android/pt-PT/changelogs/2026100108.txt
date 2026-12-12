@@ -1,0 +1,4 @@
+- Abra as passagens citadas e use o texto selecionado para preparar uma pergunta de seguimento.
+- Crie ramificações nas conversas e alterne entre as versões guardadas das respostas.
+- Verifique os dados ambíguos antes de enviar e pré-visualize o empilhamento de camadas no Chat.
+- Reveja os pressupostos das respostas e rastreie os valores até à fonte ou ao resultado do cálculo.
