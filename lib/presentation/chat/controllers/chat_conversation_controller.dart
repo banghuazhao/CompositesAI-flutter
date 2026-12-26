@@ -73,6 +73,8 @@ class ChatConversationController extends ChangeNotifier {
   }
 
   List<Message> _messages = <Message>[];
+  final Set<Message> _activeQuestions = {};
+  final List<Message> _rootQuestions = [];
   final Map<String, Message> _allMessages = {};
   final Map<String, String> _preferredChildren = {};
   final Map<String, Future<void>> _pendingHistoryWrites = {};
@@ -182,9 +184,12 @@ class ChatConversationController extends ChangeNotifier {
       ..clear()
       ..addAll(history.preferredChildren);
     final childrenByParent = <String, Set<String>>{};
+    _rootQuestions.clear();
     for (final message in _allMessages.values) {
       final parentId = message.parentId;
-      if (parentId != null && parentId != message.id) {
+      if (parentId == null && message.role == 'user') {
+        _rootQuestions.add(message);
+      } else if (parentId != null && parentId != message.id) {
         (childrenByParent[parentId] ??= {}).add(message.id);
       }
     }
@@ -195,8 +200,15 @@ class ChatConversationController extends ChangeNotifier {
         ...children,
       }.toList();
     }
-    _messages = history.activeMessages;
+    _setActivePath(history.activeMessages);
     _preferredChildren.addAll(_choicesForPath(_messages));
+  }
+
+  void _setActivePath(List<Message> path) {
+    _messages = path;
+    _activeQuestions
+      ..clear()
+      ..addAll(path.where((message) => message.role == 'user'));
   }
 
   Map<String, String> _choicesForPath(List<Message> path) => {
@@ -220,6 +232,10 @@ class ChatConversationController extends ChangeNotifier {
 
   void _appendMessage(Message message) {
     final parent = messages.lastOrNull;
+    if (message.role == 'user') {
+      _activeQuestions.add(message);
+      if (parent == null) _rootQuestions.add(message);
+    }
     if (parent != null) {
       message.parentId = parent.id;
       parent.childrenIds = [...parent.childrenIds, message.id];
@@ -306,6 +322,26 @@ class ChatConversationController extends ChangeNotifier {
     return _siblingReplies(message);
   }
 
+  bool _isActiveQuestion(Message message) =>
+      _historyUseCase != null &&
+      _activeQuestions.contains(message) &&
+      (message.parentId == null || _allMessages.containsKey(message.parentId));
+
+  bool canEditMessage(Message message) =>
+      canSelectResponseVariant && _isActiveQuestion(message);
+
+  List<Message> questionVariants(Message message) {
+    if (!_isActiveQuestion(message)) return const [];
+    final parent = _allMessages[message.parentId];
+    // The first question has no parent to carry an ordered children list.
+    if (parent == null) return List.unmodifiable(_rootQuestions);
+    return [
+      for (final id in parent.childrenIds)
+        if (_allMessages[id] case final child?)
+          if (child.role == 'user') child,
+    ];
+  }
+
   Message _preferredLeaf(Message root) {
     var current = root;
     final visited = <String>{root.id};
@@ -328,15 +364,22 @@ class ChatConversationController extends ChangeNotifier {
     }
   }
 
-  Future<void> selectResponseVariant(Message displayed, Message variant) async {
+  Future<void> selectQuestionVariant(Message displayed, Message variant) =>
+      _selectVariant(displayed, variant, questionVariants);
+
+  Future<void> selectResponseVariant(Message displayed, Message variant) =>
+      _selectVariant(displayed, variant, responseVariants);
+
+  Future<void> _selectVariant(Message displayed, Message variant,
+      List<Message> Function(Message) variants) async {
     final chat = selectedChat;
     if (!canSelectResponseVariant ||
         chat == null ||
         displayed.id == variant.id ||
-        !responseVariants(displayed).any((reply) => reply.id == variant.id)) {
+        !variants(displayed).contains(variant)) {
       return;
     }
-    final leaf = _preferredLeaf(_allMessages[variant.id]!);
+    final leaf = _preferredLeaf(variant);
     final history = _historySnapshot(currentId: leaf.id);
     final operation = ++_operationId;
     _isChangingBranch = true;
@@ -344,17 +387,17 @@ class ChatConversationController extends ChangeNotifier {
     try {
       await _persistHistory(history, chat);
       if (_isDisposed || operation != _operationId) return;
-      _messages = _pathTo(leaf.id);
+      _setActivePath(_pathTo(leaf.id));
       _preferredChildren.addAll(history.preferredChildren);
       _selectionRevision++;
       _isChangingBranch = false;
       notifyListeners();
     } catch (error) {
       if (_isDisposed || operation != _operationId) return;
-      if (kDebugMode) debugPrint('select response variant error: $error');
+      if (kDebugMode) debugPrint('select message variant error: $error');
       _onError(
         ChatFailure.persistence(),
-        retry: () => selectResponseVariant(displayed, variant),
+        retry: () => _selectVariant(displayed, variant, variants),
       );
     } finally {
       if (!_isDisposed && operation == _operationId && _isChangingBranch) {
@@ -437,7 +480,54 @@ class ChatConversationController extends ChangeNotifier {
     ChatModel? model,
     VoidCallback? onMessageAccepted,
     bool Function()? isCurrentRequest,
+  }) =>
+      _submitMessage(
+        text: text,
+        attachments: attachments,
+        toolIds: toolIds,
+        calculatorQuantities: calculatorQuantities,
+        model: model,
+        onMessageAccepted: onMessageAccepted,
+        isCurrentRequest: isCurrentRequest,
+      );
+
+  /// Revising a sent question creates a sibling with its own answer history.
+  /// Keep the attachment references. Calculator evidence belongs only to the
+  /// exact original report, so it stays on the original question.
+  Future<void> editMessage(
+    Message message,
+    String text, {
+    required List<String> toolIds,
+    ChatModel? model,
+    VoidCallback? onMessageAccepted,
+    bool Function()? isCurrentRequest,
+  }) =>
+      _submitMessage(
+        editing: message,
+        text: text,
+        attachments: message.files,
+        toolIds: toolIds,
+        model: model,
+        onMessageAccepted: onMessageAccepted,
+        isCurrentRequest: isCurrentRequest,
+      );
+
+  Future<void> _submitMessage({
+    Message? editing,
+    required String text,
+    required List<ChatFile> attachments,
+    required List<String> toolIds,
+    List<ChatCalculatorQuantity> calculatorQuantities = const [],
+    ChatModel? model,
+    VoidCallback? onMessageAccepted,
+    bool Function()? isCurrentRequest,
   }) async {
+    if (editing != null &&
+        (!canEditMessage(editing) ||
+            text.trim().isEmpty ||
+            text.trim() == editing.content.trim())) {
+      return;
+    }
     if (_isDisposed ||
         isSendingMessage ||
         isLoadingMessages ||
@@ -451,8 +541,13 @@ class ChatConversationController extends ChangeNotifier {
     final admission = ++_admissionId;
     final operation = _operationId;
     final selection = _selectionRevision;
+    final originalText = editing?.content;
     bool currentAdmission() =>
         _isCurrentAdmission(admission, operation, selection) &&
+        (editing == null ||
+            (!isSubmittingFeedback &&
+                editing.content == originalText &&
+                _isActiveQuestion(editing))) &&
         isCurrentRequest?.call() != false;
     _sendAdmissionInProgress = true;
     try {
@@ -472,18 +567,21 @@ class ChatConversationController extends ChangeNotifier {
           fallbackMessage:
               'Unable to start a chat right now. Please try again.',
         ),
-        retry: () async {
-          if (!currentAdmission()) return;
-          await sendMessage(
-            text: text,
-            attachments: attachments,
-            toolIds: toolIds,
-            calculatorQuantities: calculatorQuantities,
-            model: model,
-            onMessageAccepted: onMessageAccepted,
-            isCurrentRequest: isCurrentRequest,
-          );
-        },
+        // Edits are retried in the dialog that owns the unsent revision.
+        retry: editing != null
+            ? null
+            : () async {
+                if (!currentAdmission()) return;
+                await sendMessage(
+                  text: text,
+                  attachments: attachments,
+                  toolIds: toolIds,
+                  calculatorQuantities: calculatorQuantities,
+                  model: model,
+                  onMessageAccepted: onMessageAccepted,
+                  isCurrentRequest: isCurrentRequest,
+                );
+              },
       );
       return;
     } finally {
@@ -510,9 +608,17 @@ class ChatConversationController extends ChangeNotifier {
       calculatorQuantities: calculatorQuantities,
     );
 
-    final previous = messages.lastOrNull;
-    if (previous?.quotaError != null && previous!.content.isEmpty) {
-      _removeAssistantMessage(previous);
+    if (editing != null) {
+      if (!canEditMessage(editing) || editing.content != originalText) return;
+      // Only switch the visible path. All original turns and their preferred
+      // continuations remain in the saved graph.
+      _setActivePath(messages.sublist(0, messages.indexOf(editing)));
+      _selectionRevision++;
+    } else {
+      final previous = messages.lastOrNull;
+      if (previous?.quotaError != null && previous!.content.isEmpty) {
+        _removeAssistantMessage(previous);
+      }
     }
 
     _appendMessage(userMessage);
@@ -1012,7 +1118,7 @@ class ChatConversationController extends ChangeNotifier {
     }
     _preferredChildren.remove(assistantMessage.id);
     if (restoreFrom != null) {
-      _messages = _pathTo(_preferredLeaf(restoreFrom).id);
+      _setActivePath(_pathTo(_preferredLeaf(restoreFrom).id));
       _preferredChildren.addAll(_choicesForPath(_messages));
     }
   }

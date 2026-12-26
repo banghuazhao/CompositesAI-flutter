@@ -10,6 +10,7 @@ import 'package:url_launcher/url_launcher.dart';
 
 import '../model/chat_citation.dart';
 import '../model/chat_passage_draft.dart';
+import '../model/chat_quote.dart';
 import '../viewModels/chat_view_model.dart';
 import 'knowledge_document_page.dart';
 
@@ -117,13 +118,12 @@ String _draftSourceText(S? strings, ChatPassage passage) {
   final labels = _locationLabels(strings, passage.location, passage.revision);
   final title = passage.sourceTitle;
   final uri = passage.sourceUri;
-  final quotedLines = passage.excerpt.replaceAll('\r\n', '\n').split('\n');
   return [
     strings?.Chat_passage_source(title) ?? 'Source: $title',
     if (labels.isNotEmpty) labels.join(' · '),
     if (uri != null) uri.toString(),
     '',
-    for (final line in quotedLines) line.isEmpty ? '>' : '> $line',
+    chatBlockquote(passage.excerpt),
   ].join('\n');
 }
 
@@ -178,7 +178,7 @@ class _CitationSession {
                 identical(_messageHistory, model.messages)));
   }
 
-  bool get canDraft => isCurrent && model?.canDraftCitationPassage == true;
+  bool get canDraft => isCurrent && model?.canDraftReply == true;
 
   Widget guard(WidgetBuilder content,
       {Widget fallback = const SizedBox.shrink()}) {

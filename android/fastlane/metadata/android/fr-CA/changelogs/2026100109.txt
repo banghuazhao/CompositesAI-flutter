@@ -1,0 +1,4 @@
+- Modifiez un message envoyé et passez d’une version de la conversation à l’autre.
+- Citez tout ou partie d’une réponse de Chat, ou utilisez Ask AI pour la simplifier, la résumer ou la traduire.
+- Poursuivez la discussion avec les questions de suivi suggérées.
+- Retrouvez vos conversations grâce à l’historique groupé et aux filtres de brouillons et de conversations archivées.

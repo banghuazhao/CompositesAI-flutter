@@ -63,58 +63,63 @@ class MessageLookup extends MessageLookupByLibrary {
   static String m18(modulus, stress, length, loads) =>
       "Moduli ${modulus} · stress ${stress} · length ${length} · loads ${loads}";
 
-  static String m19(question) => "Ask: ${question}";
+  static String m19(language) =>
+      "Translate this answer into ${language}. Preserve technical terms, symbols, numbers and units.";
 
-  static String m20(count) =>
+  static String m20(question) => "Ask: ${question}";
+
+  static String m21(count) =>
       "${Intl.plural(count, one: '${count} attachment', other: '${count} attachments')}";
 
-  static String m21(number) => "View source ${number}";
+  static String m22(number) => "View source ${number}";
 
-  static String m22(title) => "Branch of ${title}";
+  static String m23(title) => "Branch of ${title}";
 
-  static String m23(page) => "Page ${page}";
+  static String m24(page) => "Page ${page}";
 
-  static String m24(revision) => "Revision ${revision}";
+  static String m25(revision) => "Revision ${revision}";
 
-  static String m25(row) => "Row ${row}";
+  static String m26(row) => "Row ${row}";
 
-  static String m26(section) => "Section ${section}";
+  static String m27(section) => "Section ${section}";
 
-  static String m27(table) => "Table ${table}";
+  static String m28(table) => "Table ${table}";
 
-  static String m28(language) => "${language} - streaming";
+  static String m29(language) => "${language} - streaming";
 
-  static String m29(name) => "Delete “${name}”? This cannot be undone.";
+  static String m30(name) => "Delete “${name}”? This cannot be undone.";
 
-  static String m30(count) => "${count} failed";
+  static String m31(count) => "${count} failed";
 
-  static String m31(count) => "${count} files";
+  static String m32(count) => "${count} files";
 
-  static String m32(value, unit) => "Ply thickness: ${value} ${unit}";
+  static String m33(topic) => "Can you give a practical example of “${topic}”?";
 
-  static String m33(dateTime) => "Message time: ${dateTime}";
+  static String m34(value, unit) => "Ply thickness: ${value} ${unit}";
 
-  static String m34(title) => "Source: ${title}";
+  static String m35(dateTime) => "Message time: ${dateTime}";
 
-  static String m35(name) => "Preview ${name}";
+  static String m36(title) => "Source: ${title}";
 
-  static String m36(error) => "Processing failed: ${error}";
+  static String m37(name) => "Preview ${name}";
 
-  static String m37(dateTime) => "Your allowance resets at ${dateTime}.";
+  static String m38(error) => "Processing failed: ${error}";
 
-  static String m38(name) => "Read ${name}";
+  static String m39(dateTime) => "Your allowance resets at ${dateTime}.";
 
-  static String m39(name) => "Remove ${name}";
+  static String m40(name) => "Read ${name}";
 
-  static String m40(position, total) => "${position} of ${total}";
+  static String m41(name) => "Remove ${name}";
 
-  static String m41(name) => "Retry upload for ${name}";
+  static String m42(position, total) => "${position} of ${total}";
 
-  static String m42(query) => "Search \"${query}\"";
+  static String m43(name) => "Retry upload for ${name}";
 
-  static String m43(count) => "${count} matching messages";
+  static String m44(query) => "Search \"${query}\"";
 
-  static String m44(name) => "Welcome, ${name}";
+  static String m45(count) => "${count} matching messages";
+
+  static String m46(name) => "Welcome, ${name}";
 
   final messages = _notInlinedMessages(_notInlinedMessages);
   static Map<String, Function> _notInlinedMessages(_) => <String, Function>{
@@ -471,11 +476,40 @@ class MessageLookup extends MessageLookupByLibrary {
     "Chat_ask_about_passage": MessageLookupByLibrary.simpleMessage(
       "Ask about this passage",
     ),
-    "Chat_ask_question": m19,
+    "Chat_ask_ai": MessageLookupByLibrary.simpleMessage("Ask AI"),
+    "Chat_ask_ai_elaborate": MessageLookupByLibrary.simpleMessage("Elaborate"),
+    "Chat_ask_ai_examples": MessageLookupByLibrary.simpleMessage(
+      "Give examples",
+    ),
+    "Chat_ask_ai_hint": MessageLookupByLibrary.simpleMessage(
+      "Send a follow-up about this answer",
+    ),
+    "Chat_ask_ai_language": MessageLookupByLibrary.simpleMessage("Language"),
+    "Chat_ask_ai_more_languages": MessageLookupByLibrary.simpleMessage(
+      "Other language…",
+    ),
+    "Chat_ask_ai_prompt_elaborate": MessageLookupByLibrary.simpleMessage(
+      "Expand on this answer. Walk me through the reasoning, assumptions and any calculations.",
+    ),
+    "Chat_ask_ai_prompt_examples": MessageLookupByLibrary.simpleMessage(
+      "Give me practical examples that illustrate this answer.",
+    ),
+    "Chat_ask_ai_prompt_simplify": MessageLookupByLibrary.simpleMessage(
+      "Explain this answer in simpler terms. Keep the key numbers, units and assumptions.",
+    ),
+    "Chat_ask_ai_prompt_summarize": MessageLookupByLibrary.simpleMessage(
+      "Summarize this answer in a few bullet points. Keep the key numbers, units and caveats.",
+    ),
+    "Chat_ask_ai_prompt_translate": m19,
+    "Chat_ask_ai_send": MessageLookupByLibrary.simpleMessage("Send"),
+    "Chat_ask_ai_simplify": MessageLookupByLibrary.simpleMessage("Simplify"),
+    "Chat_ask_ai_summarize": MessageLookupByLibrary.simpleMessage("Summarize"),
+    "Chat_ask_ai_translate": MessageLookupByLibrary.simpleMessage("Translate"),
+    "Chat_ask_question": m20,
     "Chat_attach_knowledge_sources": MessageLookupByLibrary.simpleMessage(
       "Attach RAG sources",
     ),
-    "Chat_attachment_count": m20,
+    "Chat_attachment_count": m21,
     "Chat_audit_assertions": MessageLookupByLibrary.simpleMessage(
       "Engineering assertions",
     ),
@@ -520,12 +554,12 @@ class MessageLookup extends MessageLookupByLibrary {
     "Chat_audit_value_unmatched": MessageLookupByLibrary.simpleMessage(
       "Value not found in cited excerpts",
     ),
-    "Chat_audit_view_citation": m21,
+    "Chat_audit_view_citation": m22,
     "Chat_bad_response": MessageLookupByLibrary.simpleMessage("Bad response"),
     "Chat_branch_from_here": MessageLookupByLibrary.simpleMessage(
       "Branch in new chat",
     ),
-    "Chat_branch_title": m22,
+    "Chat_branch_title": m23,
     "Chat_camera": MessageLookupByLibrary.simpleMessage("Camera"),
     "Chat_cancel": MessageLookupByLibrary.simpleMessage("Cancel"),
     "Chat_changing_conversation": MessageLookupByLibrary.simpleMessage(
@@ -537,14 +571,14 @@ class MessageLookup extends MessageLookupByLibrary {
     "Chat_citation_open_passage": MessageLookupByLibrary.simpleMessage(
       "Open passage",
     ),
-    "Chat_citation_page": m23,
+    "Chat_citation_page": m24,
     "Chat_citation_passage_unavailable": MessageLookupByLibrary.simpleMessage(
       "The cited passage could not be located in this version.",
     ),
-    "Chat_citation_revision": m24,
-    "Chat_citation_row": m25,
-    "Chat_citation_section": m26,
-    "Chat_citation_table": m27,
+    "Chat_citation_revision": m25,
+    "Chat_citation_row": m26,
+    "Chat_citation_section": m27,
+    "Chat_citation_table": m28,
     "Chat_clear": MessageLookupByLibrary.simpleMessage("Clear"),
     "Chat_clear_draft": MessageLookupByLibrary.simpleMessage("Clear draft"),
     "Chat_clear_search": MessageLookupByLibrary.simpleMessage("Clear search"),
@@ -555,9 +589,12 @@ class MessageLookup extends MessageLookupByLibrary {
     "Chat_code_copy_failed": MessageLookupByLibrary.simpleMessage(
       "Could not copy this code.",
     ),
-    "Chat_code_streaming": m28,
+    "Chat_code_streaming": m29,
     "Chat_collapse_answer": MessageLookupByLibrary.simpleMessage(
       "Collapse answer",
+    ),
+    "Chat_composer_compact_hint": MessageLookupByLibrary.simpleMessage(
+      "Ask anything…",
     ),
     "Chat_composer_done": MessageLookupByLibrary.simpleMessage("Done"),
     "Chat_composer_hint": MessageLookupByLibrary.simpleMessage(
@@ -577,7 +614,7 @@ class MessageLookup extends MessageLookupByLibrary {
     "Chat_copy_link": MessageLookupByLibrary.simpleMessage("Copy link"),
     "Chat_copy_message": MessageLookupByLibrary.simpleMessage("Copy message"),
     "Chat_delete": MessageLookupByLibrary.simpleMessage("Delete"),
-    "Chat_delete_chat_message": m29,
+    "Chat_delete_chat_message": m30,
     "Chat_delete_chat_title": MessageLookupByLibrary.simpleMessage(
       "Delete chat?",
     ),
@@ -588,12 +625,20 @@ class MessageLookup extends MessageLookupByLibrary {
     "Chat_draft_cleared": MessageLookupByLibrary.simpleMessage(
       "Draft cleared.",
     ),
+    "Chat_edit_attachments": MessageLookupByLibrary.simpleMessage(
+      "Original attachments",
+    ),
+    "Chat_edit_explanation": MessageLookupByLibrary.simpleMessage(
+      "Sending creates a new version. You can switch back to the original conversation at any time.",
+    ),
+    "Chat_edit_message": MessageLookupByLibrary.simpleMessage("Edit message"),
     "Chat_edit_negative_feedback": MessageLookupByLibrary.simpleMessage(
       "Edit negative feedback",
     ),
     "Chat_edit_positive_feedback": MessageLookupByLibrary.simpleMessage(
       "Edit positive feedback",
     ),
+    "Chat_edit_send": MessageLookupByLibrary.simpleMessage("Send edit"),
     "Chat_engineering_copilot": MessageLookupByLibrary.simpleMessage(
       "Composites engineering copilot",
     ),
@@ -618,7 +663,7 @@ class MessageLookup extends MessageLookupByLibrary {
     "Chat_export_failed": MessageLookupByLibrary.simpleMessage(
       "Could not export this conversation.",
     ),
-    "Chat_failed_upload_count": m30,
+    "Chat_failed_upload_count": m31,
     "Chat_feedback_accurate": MessageLookupByLibrary.simpleMessage("Accurate"),
     "Chat_feedback_additional_details": MessageLookupByLibrary.simpleMessage(
       "Additional details",
@@ -688,15 +733,110 @@ class MessageLookup extends MessageLookupByLibrary {
     "Chat_feedback_useful_detail": MessageLookupByLibrary.simpleMessage(
       "Useful detail",
     ),
-    "Chat_file_count": m31,
+    "Chat_file_count": m32,
     "Chat_files": MessageLookupByLibrary.simpleMessage("Files"),
     "Chat_find_in_chat": MessageLookupByLibrary.simpleMessage("Find in chat"),
     "Chat_folder_name": MessageLookupByLibrary.simpleMessage("Folder name"),
+    "Chat_follow_up_assumptions": MessageLookupByLibrary.simpleMessage(
+      "Which assumption affects the result most?",
+    ),
+    "Chat_follow_up_compare": MessageLookupByLibrary.simpleMessage(
+      "When would the other option be better?",
+    ),
+    "Chat_follow_up_curing": MessageLookupByLibrary.simpleMessage(
+      "How would changing the cure temperature affect the part?",
+    ),
+    "Chat_follow_up_delamination": MessageLookupByLibrary.simpleMessage(
+      "How can I keep delamination from spreading?",
+    ),
+    "Chat_follow_up_environment": MessageLookupByLibrary.simpleMessage(
+      "How would I test for long-term environmental effects?",
+    ),
+    "Chat_follow_up_example": MessageLookupByLibrary.simpleMessage(
+      "Can you show me a practical example?",
+    ),
+    "Chat_follow_up_failure": MessageLookupByLibrary.simpleMessage(
+      "Which test would distinguish the likely failure modes?",
+    ),
+    "Chat_follow_up_fatigue": MessageLookupByLibrary.simpleMessage(
+      "How would a different load cycle affect fatigue life?",
+    ),
+    "Chat_follow_up_impact": MessageLookupByLibrary.simpleMessage(
+      "How can I assess hidden damage after an impact?",
+    ),
+    "Chat_follow_up_infusion": MessageLookupByLibrary.simpleMessage(
+      "How can I prevent dry spots during infusion?",
+    ),
+    "Chat_follow_up_inspection": MessageLookupByLibrary.simpleMessage(
+      "Which defects could this inspection miss?",
+    ),
+    "Chat_follow_up_layup": MessageLookupByLibrary.simpleMessage(
+      "What would change if I reordered the plies?",
+    ),
+    "Chat_follow_up_limits": MessageLookupByLibrary.simpleMessage(
+      "When might this explanation no longer apply?",
+    ),
+    "Chat_follow_up_materials": MessageLookupByLibrary.simpleMessage(
+      "How do cost and weight affect the material choice?",
+    ),
+    "Chat_follow_up_sources": MessageLookupByLibrary.simpleMessage(
+      "Which claims are directly supported by the cited sources?",
+    ),
+    "Chat_follow_up_steps": MessageLookupByLibrary.simpleMessage(
+      "Can you walk me through the calculation step by step?",
+    ),
+    "Chat_follow_up_stiffness": MessageLookupByLibrary.simpleMessage(
+      "How could I increase stiffness without adding weight?",
+    ),
+    "Chat_follow_up_topic": m33,
+    "Chat_follow_up_verify": MessageLookupByLibrary.simpleMessage(
+      "How could I check this experimentally?",
+    ),
+    "Chat_follow_up_voids": MessageLookupByLibrary.simpleMessage(
+      "Which process changes could reduce voids?",
+    ),
+    "Chat_follow_ups": MessageLookupByLibrary.simpleMessage(
+      "Follow-up questions",
+    ),
     "Chat_generating_response_stop": MessageLookupByLibrary.simpleMessage(
       "Generating response. Stop generating",
     ),
     "Chat_get_response": MessageLookupByLibrary.simpleMessage("Get response"),
     "Chat_good_response": MessageLookupByLibrary.simpleMessage("Good response"),
+    "Chat_history_collapse": MessageLookupByLibrary.simpleMessage("Collapse"),
+    "Chat_history_draft_hint": MessageLookupByLibrary.simpleMessage(
+      "Unsent messages in your loaded chats appear here.",
+    ),
+    "Chat_history_drafts": MessageLookupByLibrary.simpleMessage("Drafts"),
+    "Chat_history_earlier": MessageLookupByLibrary.simpleMessage("Earlier"),
+    "Chat_history_empty_archived": MessageLookupByLibrary.simpleMessage(
+      "No archived chats",
+    ),
+    "Chat_history_empty_drafts": MessageLookupByLibrary.simpleMessage(
+      "No drafts yet",
+    ),
+    "Chat_history_expand": MessageLookupByLibrary.simpleMessage("Expand"),
+    "Chat_history_folders": MessageLookupByLibrary.simpleMessage("Folders"),
+    "Chat_history_month": MessageLookupByLibrary.simpleMessage(
+      "Previous 30 days",
+    ),
+    "Chat_history_more": MessageLookupByLibrary.simpleMessage(
+      "Load more chats",
+    ),
+    "Chat_history_open_folder": MessageLookupByLibrary.simpleMessage(
+      "Open folder",
+    ),
+    "Chat_history_results": MessageLookupByLibrary.simpleMessage(
+      "Search results",
+    ),
+    "Chat_history_search_hint": MessageLookupByLibrary.simpleMessage(
+      "Try a different word from the chat title.",
+    ),
+    "Chat_history_today": MessageLookupByLibrary.simpleMessage("Today"),
+    "Chat_history_week": MessageLookupByLibrary.simpleMessage(
+      "Previous 7 days",
+    ),
+    "Chat_history_yesterday": MessageLookupByLibrary.simpleMessage("Yesterday"),
     "Chat_image_preview": MessageLookupByLibrary.simpleMessage("Image preview"),
     "Chat_image_preview_unavailable": MessageLookupByLibrary.simpleMessage(
       "Image preview is unavailable.",
@@ -729,12 +869,12 @@ class MessageLookup extends MessageLookupByLibrary {
     "Chat_knowledge_file": MessageLookupByLibrary.simpleMessage(
       "Knowledge file",
     ),
-    "Chat_layup_ply_thickness": m32,
+    "Chat_layup_ply_thickness": m34,
     "Chat_layup_preview": MessageLookupByLibrary.simpleMessage("Layup preview"),
     "Chat_link_copied": MessageLookupByLibrary.simpleMessage(
       "Link copied to clipboard",
     ),
-    "Chat_message_time": m33,
+    "Chat_message_time": m35,
     "Chat_models": MessageLookupByLibrary.simpleMessage("Models"),
     "Chat_more": MessageLookupByLibrary.simpleMessage("More"),
     "Chat_more_actions": MessageLookupByLibrary.simpleMessage("More actions"),
@@ -743,6 +883,9 @@ class MessageLookup extends MessageLookupByLibrary {
     ),
     "Chat_new_chat": MessageLookupByLibrary.simpleMessage("New chat"),
     "Chat_new_folder": MessageLookupByLibrary.simpleMessage("New folder"),
+    "Chat_next_question": MessageLookupByLibrary.simpleMessage(
+      "Next message version",
+    ),
     "Chat_next_response": MessageLookupByLibrary.simpleMessage("Next response"),
     "Chat_no_chats": MessageLookupByLibrary.simpleMessage("No chats yet"),
     "Chat_no_chats_found": MessageLookupByLibrary.simpleMessage(
@@ -767,11 +910,14 @@ class MessageLookup extends MessageLookupByLibrary {
     "Chat_passage_question": MessageLookupByLibrary.simpleMessage(
       "How does this passage apply to my question?",
     ),
-    "Chat_passage_source": m34,
+    "Chat_passage_source": m36,
     "Chat_photo_library": MessageLookupByLibrary.simpleMessage("Photo Library"),
     "Chat_pin": MessageLookupByLibrary.simpleMessage("Pin"),
     "Chat_pinned": MessageLookupByLibrary.simpleMessage("Pinned"),
-    "Chat_preview_image": m35,
+    "Chat_preview_image": m37,
+    "Chat_previous_question": MessageLookupByLibrary.simpleMessage(
+      "Previous message version",
+    ),
     "Chat_previous_response": MessageLookupByLibrary.simpleMessage(
       "Previous response",
     ),
@@ -781,14 +927,14 @@ class MessageLookup extends MessageLookupByLibrary {
     "Chat_processing_failed": MessageLookupByLibrary.simpleMessage(
       "Processing failed",
     ),
-    "Chat_processing_failed_detail": m36,
+    "Chat_processing_failed_detail": m38,
     "Chat_quota_can_retry": MessageLookupByLibrary.simpleMessage(
       "You can request this response again.",
     ),
     "Chat_quota_query_title": MessageLookupByLibrary.simpleMessage(
       "Daily query limit reached",
     ),
-    "Chat_quota_reset_at": m37,
+    "Chat_quota_reset_at": m39,
     "Chat_quota_retry": MessageLookupByLibrary.simpleMessage("Retry response"),
     "Chat_quota_token_title": MessageLookupByLibrary.simpleMessage(
       "Daily token limit reached",
@@ -796,14 +942,18 @@ class MessageLookup extends MessageLookupByLibrary {
     "Chat_quota_wait": MessageLookupByLibrary.simpleMessage(
       "You can request a response again when your allowance resets.",
     ),
-    "Chat_read_file": m38,
+    "Chat_quote_answer": MessageLookupByLibrary.simpleMessage(
+      "Quote full answer",
+    ),
+    "Chat_quote_reply": MessageLookupByLibrary.simpleMessage("Quote and reply"),
+    "Chat_read_file": m40,
     "Chat_refresh_knowledge": MessageLookupByLibrary.simpleMessage(
       "Refresh knowledge",
     ),
     "Chat_regenerate_response": MessageLookupByLibrary.simpleMessage(
       "Regenerate response",
     ),
-    "Chat_remove_attachment": m39,
+    "Chat_remove_attachment": m41,
     "Chat_remove_from_folder": MessageLookupByLibrary.simpleMessage(
       "Remove from folder",
     ),
@@ -819,8 +969,9 @@ class MessageLookup extends MessageLookupByLibrary {
     "Chat_response_interrupted": MessageLookupByLibrary.simpleMessage(
       "Response interrupted",
     ),
-    "Chat_response_variant": m40,
-    "Chat_retry_upload": m41,
+    "Chat_response_variant": m42,
+    "Chat_restore": MessageLookupByLibrary.simpleMessage("Restore"),
+    "Chat_retry_upload": m43,
     "Chat_save": MessageLookupByLibrary.simpleMessage("Save"),
     "Chat_search_all": MessageLookupByLibrary.simpleMessage("All"),
     "Chat_search_answers": MessageLookupByLibrary.simpleMessage("Answers"),
@@ -839,14 +990,14 @@ class MessageLookup extends MessageLookupByLibrary {
     "Chat_search_excerpt_copied": MessageLookupByLibrary.simpleMessage(
       "Excerpt copied",
     ),
-    "Chat_search_history_title": m42,
+    "Chat_search_history_title": m44,
     "Chat_search_knowledge": MessageLookupByLibrary.simpleMessage(
       "Search knowledge",
     ),
     "Chat_search_loaded_messages": MessageLookupByLibrary.simpleMessage(
       "Search loaded messages",
     ),
-    "Chat_search_match_count": m43,
+    "Chat_search_match_count": m45,
     "Chat_search_no_matches": MessageLookupByLibrary.simpleMessage(
       "No matching messages.",
     ),
@@ -935,7 +1086,7 @@ class MessageLookup extends MessageLookupByLibrary {
     "Chat_welcome_description": MessageLookupByLibrary.simpleMessage(
       "Ask about materials, laminate design, failure analysis, manufacturing, or engineering calculations.",
     ),
-    "Chat_welcome_name": m44,
+    "Chat_welcome_name": m46,
     "Chat_working_on": MessageLookupByLibrary.simpleMessage(
       "What are you working on?",
     ),

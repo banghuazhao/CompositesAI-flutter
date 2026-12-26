@@ -6,7 +6,8 @@ import 'package:swiftcomp/generated/l10n.dart';
 ///
 /// [child] must contain the vertical scrollable using [scrollController]. The
 /// wrapper observes its metrics notifications, including changes from streaming
-/// content and viewport resizing. It never scrolls automatically. The parent
+/// content and viewport resizing. When [keepLatestVisible] is enabled, changes
+/// to the layout keep readers at the end only if they were already there. The parent
 /// positions the action above its composer using [bottomOffset], and marks the
 /// conversation unavailable while loading, logged out, or starting a new chat.
 class ChatLatestOverlay extends StatefulWidget {
@@ -18,6 +19,7 @@ class ChatLatestOverlay extends StatefulWidget {
     required this.sessionToken,
     required this.isConversationLoaded,
     this.bottomOffset = 12,
+    this.keepLatestVisible = false,
   });
 
   final Widget child;
@@ -28,6 +30,7 @@ class ChatLatestOverlay extends StatefulWidget {
   final Object sessionToken;
   final bool isConversationLoaded;
   final double bottomOffset;
+  final bool keepLatestVisible;
 
   @override
   State<ChatLatestOverlay> createState() => _ChatLatestOverlayState();
@@ -44,6 +47,7 @@ class _ChatLatestOverlayState extends State<ChatLatestOverlay> {
   ScrollPosition? _jumpPosition;
   double? _lastJumpPixels;
   bool _applyingJump = false;
+  ScrollPosition? _pinnedPosition;
 
   bool get _available =>
       widget.isConversationLoaded &&
@@ -61,7 +65,10 @@ class _ChatLatestOverlayState extends State<ChatLatestOverlay> {
   void didChangeDependencies() {
     super.didChangeDependencies();
     _routeCurrent = ModalRoute.isCurrentOf(context) ?? true;
-    if (!_routeCurrent) _cancelJump();
+    if (!_routeCurrent) {
+      _pinnedPosition = null;
+      _cancelJump();
+    }
     _scheduleRefresh();
   }
 
@@ -79,6 +86,7 @@ class _ChatLatestOverlayState extends State<ChatLatestOverlay> {
       _identityRevision++;
       _refreshQueued = false;
       _visible = false;
+      _pinnedPosition = null;
       _cancelJump();
     }
     _scheduleRefresh();
@@ -98,6 +106,7 @@ class _ChatLatestOverlayState extends State<ChatLatestOverlay> {
   }
 
   void _onScrollChanged() {
+    if (widget.keepLatestVisible) _rememberEnd(_position());
     if (!_applyingJump && _jumpPosition != null) {
       final position = _position();
       // An intervening drag, wheel/scrollbar action or external scroll takes
@@ -108,6 +117,15 @@ class _ChatLatestOverlayState extends State<ChatLatestOverlay> {
       }
     }
     _scheduleRefresh();
+  }
+
+  void _rememberEnd(ScrollPosition? position) {
+    _pinnedPosition = widget.keepLatestVisible &&
+            _available &&
+            position != null &&
+            position.extentAfter <= 0.5
+        ? position
+        : null;
   }
 
   ScrollPosition? _position() {
@@ -122,7 +140,7 @@ class _ChatLatestOverlayState extends State<ChatLatestOverlay> {
         !position.pixels.isFinite ||
         !position.maxScrollExtent.isFinite ||
         !position.minScrollExtent.isFinite ||
-        position.maxScrollExtent <= position.minScrollExtent) {
+        position.maxScrollExtent < position.minScrollExtent) {
       return null;
     }
     return position;
@@ -137,6 +155,18 @@ class _ChatLatestOverlayState extends State<ChatLatestOverlay> {
       if (!mounted || revision != _identityRevision) return;
       _refreshQueued = false;
       final position = _available ? _position() : null;
+      // Scroll metrics update after viewport, padding and lazy-list changes.
+      // Keep the old end anchored, even when a short thread just grew taller
+      // than the space left above the keyboard.
+      if (widget.keepLatestVisible &&
+          position != null &&
+          identical(position, _pinnedPosition) &&
+          _jumpPosition == null &&
+          !position.isScrollingNotifier.value &&
+          position.extentAfter > 0.5) {
+        _jumpToLatest(revision);
+      }
+      _rememberEnd(position);
       final visible = position != null &&
           position.extentAfter.isFinite &&
           position.extentAfter >= _minimumExtentAfter;
@@ -229,6 +259,7 @@ class _ChatLatestOverlayState extends State<ChatLatestOverlay> {
                       notification.dragDetails != null) ||
                   (notification is UserScrollNotification &&
                       notification.direction != ScrollDirection.idle))) {
+            _pinnedPosition = null;
             _cancelJump();
           }
           return false;

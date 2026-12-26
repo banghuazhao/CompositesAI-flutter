@@ -1,4 +1,4 @@
-- Ouvrez les passages cités et préparez une question de suivi à partir du texte sélectionné.
-- Créez des branches de conversation et passez d’une version enregistrée d’une réponse à l’autre.
-- Vérifiez les données ambiguës avant l’envoi et affichez un aperçu de l’empilement des plis dans Chat.
-- Vérifiez les hypothèses des réponses et remontez aux sources ou aux résultats de calcul.
+- Modifiez un message envoyé et passez d’une version de la conversation à l’autre.
+- Citez tout ou partie d’une réponse de Chat, ou utilisez Ask AI pour la simplifier, la résumer ou la traduire.
+- Poursuivez la discussion avec les questions de suivi suggérées.
+- Retrouvez vos conversations grâce à l’historique groupé et aux filtres de brouillons et de conversations archivées.

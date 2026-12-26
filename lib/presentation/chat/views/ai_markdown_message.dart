@@ -1,6 +1,8 @@
 import 'dart:async';
 
+import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart' show SelectedContent;
 import 'package:flutter/services.dart';
 import 'package:flutter_math_fork/flutter_math.dart';
 import 'package:gpt_markdown/custom_widgets/markdown_config.dart';
@@ -18,11 +20,13 @@ class AiMarkdownMessage extends StatelessWidget {
     required this.markdown,
     this.citations = const [],
     this.onCitationDraftApplied,
+    this.onQuoteReply,
   });
 
   final String markdown;
   final List<ChatCitation> citations;
   final VoidCallback? onCitationDraftApplied;
+  final ValueChanged<String>? onQuoteReply;
 
   @override
   Widget build(BuildContext context) {
@@ -44,26 +48,32 @@ class AiMarkdownMessage extends StatelessWidget {
       highlightColor: scheme.tertiaryContainer,
     );
 
-    return SelectionArea(
-      child: GptMarkdownTheme(
-        gptThemeData: markdownTheme,
-        child: GptMarkdown(
-          ChatCitationParser.normalizeMarkdown(markdown),
-          style: baseStyle,
-          followLinkColor: true,
-          useDollarSignsForLatex: true,
-          latexBuilder: _buildLatex,
-          codeBuilder: _buildCodeBlock,
-          inlineComponents: [
-            for (final component in MarkdownComponent.inlineComponents)
-              if (component is SourceTag)
-                _CitationTag(citations, onCitationDraftApplied)
-              else
-                component,
-          ],
-          onLinkTap: (url, title) => _openLink(context, url, title),
-        ),
+    final content = GptMarkdownTheme(
+      gptThemeData: markdownTheme,
+      child: GptMarkdown(
+        ChatCitationParser.normalizeMarkdown(markdown),
+        style: baseStyle,
+        followLinkColor: true,
+        useDollarSignsForLatex: true,
+        latexBuilder: _buildLatex,
+        codeBuilder: _buildCodeBlock,
+        inlineComponents: [
+          for (final component in MarkdownComponent.inlineComponents)
+            if (component is SourceTag)
+              _CitationTag(citations, onCitationDraftApplied)
+            else
+              component,
+        ],
+        onLinkTap: (url, title) => _openLink(context, url, title),
       ),
+    );
+    final quote = onQuoteReply;
+    if (quote == null) return SelectionArea(child: content);
+    return _QuoteSelection(
+      // Retire the selection and any open toolbar when an answer changes.
+      key: ValueKey(markdown),
+      onQuoteReply: quote,
+      child: content,
     );
   }
 
@@ -112,7 +122,7 @@ class AiMarkdownMessage extends StatelessWidget {
     );
   }
 
-  static Widget _buildCodeBlock(
+  Widget _buildCodeBlock(
     BuildContext context,
     String language,
     String code,
@@ -124,6 +134,100 @@ class AiMarkdownMessage extends StatelessWidget {
           : language.trim(),
       code: code,
       isStreaming: !closed,
+      useAnswerSelection: onQuoteReply != null,
+    );
+  }
+}
+
+class _QuoteSelection extends StatefulWidget {
+  const _QuoteSelection({
+    super.key,
+    required this.onQuoteReply,
+    required this.child,
+  });
+
+  final ValueChanged<String> onQuoteReply;
+  final Widget child;
+
+  @override
+  State<_QuoteSelection> createState() => _QuoteSelectionState();
+}
+
+class _QuoteSelectionState extends State<_QuoteSelection> {
+  final _area = GlobalKey<SelectionAreaState>();
+  final _selection = ValueNotifier<SelectedContent?>(null);
+
+  @override
+  void dispose() {
+    _selection.dispose();
+    super.dispose();
+  }
+
+  void _quote(SelectedContent selected) {
+    if (!mounted ||
+        !identical(selected, _selection.value) ||
+        ModalRoute.of(context)?.isCurrent == false) {
+      return;
+    }
+    final region = _area.currentState?.selectableRegion;
+    if (region == null) return;
+    region.hideToolbar();
+    region.clearSelection();
+    widget.onQuoteReply(selected.plainText);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final label = S.maybeOf(context)?.Chat_quote_reply ?? 'Quote and reply';
+    final area = SelectionArea(
+      key: _area,
+      onSelectionChanged: (selection) {
+        _selection.value =
+            selection?.plainText.trim().isNotEmpty == true ? selection : null;
+      },
+      contextMenuBuilder: (_, region) {
+        final selected = _selection.value;
+        final actions = region.contextMenuButtonItems;
+        return AdaptiveTextSelectionToolbar.buttonItems(
+          anchors: region.contextMenuAnchors,
+          buttonItems: [
+            // Keep Copy first and Quote visible on narrow mobile toolbars.
+            ...actions.take(1),
+            if (selected != null)
+              ContextMenuButtonItem(
+                label: label,
+                onPressed: () => _quote(selected),
+              ),
+            ...actions.skip(1),
+          ],
+        );
+      },
+      child: widget.child,
+    );
+    // A mouse drag doesn't open the toolbar. Browsers may also replace it.
+    final platform = Theme.of(context).platform;
+    if (!kIsWeb &&
+        platform != TargetPlatform.linux &&
+        platform != TargetPlatform.macOS &&
+        platform != TargetPlatform.windows) {
+      return area;
+    }
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        area,
+        ValueListenableBuilder(
+          valueListenable: _selection,
+          builder: (_, selected, __) => selected == null
+              ? const SizedBox.shrink()
+              : TextButton.icon(
+                  onPressed: () => _quote(selected),
+                  icon: const Icon(Icons.format_quote_rounded),
+                  label: Text(label),
+                ),
+        ),
+      ],
     );
   }
 }
@@ -173,11 +277,13 @@ class _CodeBlock extends StatefulWidget {
     required this.language,
     required this.code,
     required this.isStreaming,
+    required this.useAnswerSelection,
   });
 
   final String language;
   final String code;
   final bool isStreaming;
+  final bool useAnswerSelection;
 
   @override
   State<_CodeBlock> createState() => _CodeBlockState();
@@ -262,12 +368,14 @@ class _CodeBlockState extends State<_CodeBlock> {
             child: Row(
               children: [
                 Expanded(
-                  child: Text(
-                    languageLabel,
-                    maxLines: 2,
-                    overflow: TextOverflow.ellipsis,
-                    style: ChatReadingStyle.metadata(context)
-                        .copyWith(fontWeight: FontWeight.w600),
+                  child: SelectionContainer.disabled(
+                    child: Text(
+                      languageLabel,
+                      maxLines: 2,
+                      overflow: TextOverflow.ellipsis,
+                      style: ChatReadingStyle.metadata(context)
+                          .copyWith(fontWeight: FontWeight.w600),
+                    ),
                   ),
                 ),
                 IconButton(
@@ -309,10 +417,11 @@ class _CodeBlockState extends State<_CodeBlock> {
           SingleChildScrollView(
             scrollDirection: Axis.horizontal,
             padding: const EdgeInsets.all(14),
-            child: SelectableText(
-              widget.code,
-              style: ChatReadingStyle.code(context),
-            ),
+            // SelectableText would create its own menu outside the answer.
+            child: widget.useAnswerSelection
+                ? Text(widget.code, style: ChatReadingStyle.code(context))
+                : SelectableText(widget.code,
+                    style: ChatReadingStyle.code(context)),
           ),
         ],
       ),

@@ -1,0 +1,4 @@
+- Edita mensajes enviados y cambia entre versiones de la conversación.
+- Cita toda o parte de una respuesta de Chat, o usa Ask AI para simplificarla, resumirla o traducirla.
+- Continúa con las preguntas de seguimiento sugeridas.
+- Encuentra chats más rápido con el historial agrupado y los filtros de borradores y chats archivados.

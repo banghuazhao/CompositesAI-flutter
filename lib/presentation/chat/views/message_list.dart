@@ -1,17 +1,22 @@
 import 'dart:typed_data';
 
 import 'package:domain/domain.dart';
+import 'package:flutter/foundation.dart' show listEquals;
 import 'package:flutter/material.dart';
 import 'package:flutter/scheduler.dart';
 import 'package:provider/provider.dart';
 import 'package:swiftcomp/generated/l10n.dart';
 
 import '../model/chat_citation.dart';
+import '../model/chat_quote.dart';
 import '../viewModels/chat_view_model.dart';
 import 'ai_markdown_message.dart';
+import 'chat_answer_actions.dart';
 import 'chat_answer_audit_sheet.dart';
 import 'chat_answer_collapse_state.dart';
 import 'chat_copy_exchange_button.dart';
+import 'chat_edit_message.dart';
+import 'chat_follow_up_questions.dart';
 import 'chat_layup_previews.dart';
 import 'chat_layout.dart';
 import 'chat_message_timestamp.dart';
@@ -71,23 +76,17 @@ class _MessageActionsMenuState extends State<_MessageActionsMenu> {
         maximumSize: WidgetStatePropertyAll(Size(width, double.infinity)),
       ),
       menuChildren: widget.items(_controller),
-      builder: (context, controller, _) => Tooltip(
-        message: strings?.Chat_more_actions ?? 'More actions',
-        child: TextButton.icon(
-          key: ValueKey('chat-message-more-${widget.messageId}'),
-          onPressed: widget.enabled
-              ? () {
-                  if (!mounted || !widget.isCurrent()) return;
-                  controller.isOpen ? controller.close() : controller.open();
-                }
-              : null,
-          style: TextButton.styleFrom(
-            minimumSize: const Size(48, 48),
-            foregroundColor: Theme.of(context).colorScheme.onSurfaceVariant,
-          ),
-          icon: const Icon(Icons.more_horiz, size: ChatReadingStyle.iconSize),
-          label: Text(strings?.Chat_more ?? 'More'),
-        ),
+      builder: (context, controller, _) => IconButton(
+        tooltip: strings?.Chat_more_actions ?? 'More actions',
+        key: ValueKey('chat-message-more-${widget.messageId}'),
+        onPressed: widget.enabled
+            ? () {
+                if (!mounted || !widget.isCurrent()) return;
+                controller.isOpen ? controller.close() : controller.open();
+              }
+            : null,
+        constraints: const BoxConstraints(minWidth: 48, minHeight: 48),
+        icon: const Icon(Icons.more_horiz_rounded, size: 21),
       ),
     );
   }
@@ -206,6 +205,9 @@ class _MessageListState extends State<MessageList> {
 
   Widget buildUserMessage(ChatViewModel viewModel, Message message) {
     final scheme = Theme.of(context).colorScheme;
+    final style =
+        ChatReadingStyle.body(context, color: scheme.onPrimaryContainer);
+    final quoted = splitChatReply(message.content);
     final maxWidth =
         ChatLayout.contentWidthFor(MediaQuery.sizeOf(context).width)
             .clamp(0.0, 620.0);
@@ -228,15 +230,31 @@ class _MessageListState extends State<MessageList> {
                   bottomEnd: Radius.circular(5),
                 ),
               ),
-              child: SelectableText(
-                message.content,
-                style: ChatReadingStyle.body(context,
-                    color: scheme.onPrimaryContainer),
-              ),
+              child: quoted == null
+                  ? SelectableText(message.content, style: style)
+                  : SelectionArea(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        spacing: 8,
+                        children: [
+                          Container(
+                            decoration: BoxDecoration(
+                              border: BorderDirectional(
+                                start:
+                                    BorderSide(color: scheme.primary, width: 3),
+                              ),
+                            ),
+                            padding:
+                                const EdgeInsetsDirectional.only(start: 10),
+                            child: Text(quoted.quote,
+                                style: style.copyWith(fontSize: 14)),
+                          ),
+                          Text(quoted.reply, style: style),
+                        ],
+                      ),
+                    ),
             ),
           ),
-        if (message.content.isNotEmpty || message.files.isNotEmpty)
-          buildMessageTimestamp(viewModel, message),
         buildMessageActions(viewModel, message),
       ],
     );
@@ -446,11 +464,40 @@ class _MessageListState extends State<MessageList> {
         identical(viewModel.messages.last, message) &&
         viewModel.canRegenerate;
     final canBranch = viewModel.canBranchFrom(message);
+    final edit = viewModel.canEditMessage(message)
+        ? _editAction(viewModel, message)
+        : null;
+    final editLabel = S.maybeOf(context)?.Chat_edit_message ?? 'Edit message';
+    final variants = viewModel.questionVariants(message);
+    final variantIndex = variants.indexOf(message);
     return Wrap(
+      alignment: WrapAlignment.end,
       crossAxisAlignment: WrapCrossAlignment.center,
       children: [
+        if (message.content.isNotEmpty || message.files.isNotEmpty)
+          buildMessageTimestamp(viewModel, message),
+        if (variants.length > 1 && variantIndex >= 0)
+          _variantControl(
+            viewModel,
+            message,
+            viewModel.messages.indexOf(message),
+            variants,
+            variantIndex,
+          ),
         buildCopyIconButton(viewModel, message),
-        if (isUnansweredLast || message.content.trim().isNotEmpty || canBranch)
+        if (edit != null)
+          IconButton(
+            key: ValueKey('chat-inline-edit-${message.id}'),
+            tooltip: editLabel,
+            constraints: const BoxConstraints(minWidth: 48, minHeight: 48),
+            onPressed: edit,
+            icon: const Icon(Icons.edit_outlined,
+                size: ChatReadingStyle.iconSize),
+          ),
+        if (isUnansweredLast ||
+            message.content.trim().isNotEmpty ||
+            canBranch ||
+            edit != null)
           _moreMenu(
               viewModel,
               message,
@@ -459,6 +506,16 @@ class _MessageListState extends State<MessageList> {
                       buildRegenerateMenuItem(viewModel, message,
                           label: S.maybeOf(context)?.Chat_get_response ??
                               'Get response'),
+                    if (edit != null)
+                      MenuItemButton(
+                        key: ValueKey('chat-edit-${message.id}'),
+                        leadingIcon: const Icon(Icons.edit_outlined,
+                            size: ChatReadingStyle.iconSize),
+                        style: const ButtonStyle(
+                            minimumSize: WidgetStatePropertyAll(Size(48, 48))),
+                        onPressed: edit,
+                        child: Text(editLabel),
+                      ),
                     if (message.content.trim().isNotEmpty)
                       ChatUseAsDraftButton(
                         key: ValueKey(('reuse', message)),
@@ -475,6 +532,31 @@ class _MessageListState extends State<MessageList> {
                   ]),
       ],
     );
+  }
+
+  VoidCallback _editAction(ChatViewModel model, Message message) {
+    final scope = _answerScope(model);
+    final revision = _answerControlRevision;
+    final content = message.content;
+    final files = List.of(message.files);
+    final index = model.messages.indexOf(message);
+    return () async {
+      if (!_messageActionCurrent(
+              model, message, scope, revision, content, index) ||
+          !model.canEditMessage(message)) {
+        return;
+      }
+      widget.onBeforeReuse?.call();
+      await showChatMessageEditor(
+        context,
+        model: model,
+        message: message,
+        isCurrent: () =>
+            _messageCurrent(model, message, scope, content, index) &&
+            model.canDraftReply &&
+            listEquals(message.files, files),
+      );
+    };
   }
 
   Widget _branchMenuItem(ChatViewModel model, Message message) {
@@ -619,6 +701,7 @@ class _MessageListState extends State<MessageList> {
     Message message,
     int messageIndex,
     ChatCitationResolver citations,
+    ValueChanged<String>? onQuote,
   ) {
     final isSubmitting = viewModel.isSubmittingFeedbackFor(message);
     final isLast = viewModel.messages.isNotEmpty &&
@@ -626,17 +709,47 @@ class _MessageListState extends State<MessageList> {
     final variants = viewModel.responseVariants(message);
     final variantIndex =
         variants.indexWhere((variant) => variant.id == message.id);
-    return Wrap(
+    final scope = _answerScope(viewModel);
+    final content = message.content;
+    final quoteLabel =
+        S.maybeOf(context)?.Chat_quote_answer ?? 'Quote full answer';
+    void quoteAnswer() =>
+        onQuote?.call(ChatCitationParser.normalizeMarkdown(content));
+    bool canAct() =>
+        _messageCurrent(viewModel, message, scope, content, messageIndex) &&
+        viewModel.canActOnAnswer(message);
+    final actions = Wrap(
       crossAxisAlignment: WrapCrossAlignment.center,
       children: [
         buildCopyIconButton(viewModel, message),
+        if (onQuote != null)
+          IconButton(
+            key: ValueKey('chat-inline-quote-${message.id}'),
+            tooltip: quoteLabel,
+            onPressed: quoteAnswer,
+            icon: const Icon(Icons.format_quote_rounded, size: 21),
+            constraints: const BoxConstraints(minWidth: 48, minHeight: 48),
+          ),
         if (variants.length > 1 && variantIndex >= 0)
-          _responseVariantControl(
+          _variantControl(
             viewModel,
             message,
             messageIndex,
             variants,
             variantIndex,
+          ),
+        if (viewModel.canActOnAnswer(message))
+          ChatAnswerActions(
+            key: ValueKey(('actions', scope, message, content)),
+            messageId: message.id,
+            isCurrent: canAct,
+            onAction: (instruction) {
+              if (!canAct() || ModalRoute.of(context)?.isCurrent != true) {
+                return;
+              }
+              widget.onBeforeReuse?.call();
+              viewModel.sendAnswerAction(message, instruction);
+            },
           ),
         _moreMenu(
             viewModel,
@@ -648,6 +761,17 @@ class _MessageListState extends State<MessageList> {
                     answer: message,
                     menuItem: true,
                   ),
+                  if (onQuote != null)
+                    MenuItemButton(
+                      key: ValueKey('chat-quote-answer-${message.id}'),
+                      leadingIcon: const Icon(Icons.format_quote_rounded,
+                          size: ChatReadingStyle.iconSize),
+                      style: const ButtonStyle(
+                        minimumSize: WidgetStatePropertyAll(Size(48, 48)),
+                      ),
+                      onPressed: quoteAnswer,
+                      child: Text(quoteLabel),
+                    ),
                   if (isLast && viewModel.canRegenerate)
                     buildRegenerateMenuItem(viewModel, message),
                   if (message.content.trim().isNotEmpty)
@@ -676,6 +800,17 @@ class _MessageListState extends State<MessageList> {
                 color: Theme.of(context).colorScheme.onSurfaceVariant),
           ),
       ],
+    );
+    return SizedBox(
+      width: double.infinity,
+      child: Wrap(
+        alignment: WrapAlignment.spaceBetween,
+        crossAxisAlignment: WrapCrossAlignment.center,
+        children: [
+          actions,
+          if (content.isNotEmpty) buildMessageTimestamp(viewModel, message),
+        ],
+      ),
     );
   }
 
@@ -727,7 +862,7 @@ class _MessageListState extends State<MessageList> {
     );
   }
 
-  Widget _responseVariantControl(
+  Widget _variantControl(
     ChatViewModel model,
     Message message,
     int messageIndex,
@@ -740,12 +875,18 @@ class _MessageListState extends State<MessageList> {
     final strings = S.maybeOf(context);
     final position = variantIndex + 1;
     final total = variants.length;
+    final question = message.role == 'user';
+    final kind = question ? 'question' : 'response';
 
     Future<void> select(int index) async {
       if (_messageActionCurrent(
               model, message, scope, revision, content, messageIndex) &&
           model.canSelectResponseVariant) {
-        await model.selectResponseVariant(message, variants[index]);
+        if (question) {
+          await model.selectQuestionVariant(message, variants[index]);
+        } else {
+          await model.selectResponseVariant(message, variants[index]);
+        }
       }
     }
 
@@ -753,8 +894,10 @@ class _MessageListState extends State<MessageList> {
       mainAxisSize: MainAxisSize.min,
       children: [
         IconButton(
-          key: ValueKey('chat-response-previous-${message.id}'),
-          tooltip: strings?.Chat_previous_response ?? 'Previous response',
+          key: ValueKey('chat-$kind-previous-${message.id}'),
+          tooltip: question
+              ? strings?.Chat_previous_question ?? 'Previous message version'
+              : strings?.Chat_previous_response ?? 'Previous response',
           onPressed: model.canSelectResponseVariant && variantIndex > 0
               ? () => select(variantIndex - 1)
               : null,
@@ -762,17 +905,22 @@ class _MessageListState extends State<MessageList> {
               size: ChatReadingStyle.iconSize),
           constraints: const BoxConstraints(minWidth: 48, minHeight: 48),
         ),
-        Semantics(
-          liveRegion: true,
-          child: Text(
-            strings?.Chat_response_variant(position, total) ??
-                '$position of $total',
-            style: ChatReadingStyle.metadata(context),
+        Flexible(
+          child: Semantics(
+            liveRegion: true,
+            child: Text(
+              strings?.Chat_response_variant(position, total) ??
+                  '$position of $total',
+              textAlign: TextAlign.center,
+              style: ChatReadingStyle.metadata(context),
+            ),
           ),
         ),
         IconButton(
-          key: ValueKey('chat-response-next-${message.id}'),
-          tooltip: strings?.Chat_next_response ?? 'Next response',
+          key: ValueKey('chat-$kind-next-${message.id}'),
+          tooltip: question
+              ? strings?.Chat_next_question ?? 'Next message version'
+              : strings?.Chat_next_response ?? 'Next response',
           onPressed: model.canSelectResponseVariant && variantIndex < total - 1
               ? () => select(variantIndex + 1)
               : null,
@@ -817,6 +965,41 @@ class _MessageListState extends State<MessageList> {
       return const SizedBox.shrink();
     }
 
+    final content = message.content;
+    final scope = _answerScope(viewModel);
+    final revision = _answerControlRevision;
+    final canReply = viewModel.canDraftReply &&
+        message.role == 'assistant' &&
+        quota == null &&
+        content.trim().isNotEmpty;
+    bool current() => _messageActionCurrent(
+        viewModel, message, scope, revision, content, messageIndex);
+
+    void quote(String selection) {
+      if (current() && viewModel.quoteAnswer(selection)) {
+        widget.onDraftApplied?.call();
+      }
+    }
+
+    void followUp(String question) {
+      if (current() &&
+          identical(viewModel.messages.lastOrNull, message) &&
+          viewModel.draftFollowUp(question)) {
+        widget.onDraftApplied?.call();
+      }
+    }
+
+    final showFollowUps = canReply &&
+        isLast &&
+        !collapsed &&
+        !message.statusHistory.any((status) =>
+            status.action == 'response_interrupted' ||
+            status.action == 'response_stopped');
+    final previous =
+        messageIndex > 0 ? viewModel.messages[messageIndex - 1] : null;
+    final resolved = !collapsed && content.isNotEmpty
+        ? citations.resolve(message)
+        : const <ChatCitation>[];
     final maxContentWidth =
         ChatLayout.contentWidthFor(MediaQuery.sizeOf(context).width);
 
@@ -855,27 +1038,45 @@ class _MessageListState extends State<MessageList> {
                         crossAxisAlignment: CrossAxisAlignment.stretch,
                         children: [
                           AiMarkdownMessage(
-                            key: ValueKey((_answerScope(viewModel), message)),
-                            markdown: message.content,
-                            citations: citations.resolve(message),
+                            key: ValueKey((scope, message)),
+                            markdown: content,
+                            citations: resolved,
                             onCitationDraftApplied: widget.onDraftApplied,
+                            onQuoteReply: canReply ? quote : null,
                           ),
                           if (!hasVisibleActivity && quota == null)
                             ChatLayupPreviews(content: message.content),
                         ],
                       ),
               ),
-            if (message.content.isNotEmpty)
+            if (isStreaming && message.content.isNotEmpty)
               buildMessageTimestamp(viewModel, message),
             if (!isStreaming && (quota == null || message.content.isNotEmpty))
-              Padding(
-                padding: const EdgeInsets.only(top: 2),
-                child: buildAssistantMessageActions(
-                  viewModel,
-                  message,
-                  messageIndex,
-                  citations,
-                ),
+              buildAssistantMessageActions(
+                viewModel,
+                message,
+                messageIndex,
+                citations,
+                canReply ? quote : null,
+              ),
+            if (showFollowUps)
+              ChatFollowUpQuestions(
+                messageId: message.id,
+                previousQuestions: viewModel.messages.reversed
+                    .skip(2)
+                    .where((turn) => turn.role == 'user')
+                    .take(3)
+                    .map((turn) => turn.content)
+                    .toList(growable: false),
+                question: previous != null &&
+                        previous.role == 'user' &&
+                        (message.parentId == null ||
+                            message.parentId == previous.id)
+                    ? previous.content
+                    : '',
+                answer: content,
+                hasSources: resolved.isNotEmpty,
+                onSelected: followUp,
               ),
           ],
         ),

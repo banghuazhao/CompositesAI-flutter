@@ -24,88 +24,83 @@ class ChatHero extends StatelessWidget {
     final theme = Theme.of(context);
     final scheme = theme.colorScheme;
     final textScale = MediaQuery.textScalerOf(context).scale(16) / 16;
-    final ink = Color.lerp(scheme.onPrimaryContainer, const Color(0xFF171835),
-        theme.brightness == Brightness.dark ? 1 : 0.55)!;
-
-    return LayoutBuilder(builder: (context, constraints) {
-      final showInlineArt =
-          !expanded && constraints.maxWidth >= 290 && textScale <= 1.3;
-      final artWidth = math.min(164.0, constraints.maxWidth * 0.36);
-      return DecoratedBox(
-        decoration: BoxDecoration(
-          gradient: LinearGradient(
-            begin: AlignmentDirectional.topStart,
-            end: AlignmentDirectional.bottomEnd,
-            colors: [ink, Color.lerp(ink, const Color(0xFF5149B1), 0.43)!],
+    final heading = Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        if (expanded)
+          const SizedBox(
+            height: 146,
+            width: double.infinity,
+            child: _LaminateIllustration(),
           ),
-          borderRadius: BorderRadius.circular(AppRadii.lg),
+        if (eyebrow != null) ...[
+          Text(
+            eyebrow!,
+            maxLines: expanded ? null : 1,
+            overflow: expanded ? null : TextOverflow.ellipsis,
+            style: theme.textTheme.labelLarge?.copyWith(
+              color: expanded ? const Color(0xFFC9C7FF) : scheme.primary,
+            ),
+          ),
+          const SizedBox(height: AppSpacing.xxs),
+        ],
+        Semantics(
+          header: true,
+          child: Text(
+            title,
+            style: theme.textTheme.headlineMedium?.copyWith(
+              color: expanded ? Colors.white : scheme.onSurface,
+              height: 1.13,
+              fontWeight: FontWeight.w700,
+              letterSpacing: -0.5,
+            ),
+          ),
         ),
-        child: Stack(
+        if (description != null) ...[
+          const SizedBox(height: AppSpacing.sm),
+          Text(
+            description!,
+            style: theme.textTheme.bodyMedium?.copyWith(
+              color:
+                  expanded ? const Color(0xFFE1E2F8) : scheme.onSurfaceVariant,
+            ),
+          ),
+        ],
+      ],
+    );
+
+    if (!expanded) {
+      return LayoutBuilder(builder: (context, constraints) {
+        if (constraints.maxWidth < 300 || textScale > 1.3) return heading;
+        return Row(
           children: [
-            if (showInlineArt)
-              PositionedDirectional(
-                top: 0,
-                bottom: 0,
-                end: 4,
-                width: artWidth,
-                child: const _LaminateIllustration(),
-              ),
-            Padding(
-              padding: EdgeInsetsDirectional.fromSTEB(
-                AppSpacing.lg,
-                expanded ? AppSpacing.lg : AppSpacing.md + 4,
-                showInlineArt ? artWidth + AppSpacing.xs : AppSpacing.lg,
-                expanded ? AppSpacing.lg : AppSpacing.md + 4,
-              ),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  if (expanded)
-                    const SizedBox(
-                      height: 146,
-                      width: double.infinity,
-                      child: _LaminateIllustration(),
-                    ),
-                  if (eyebrow != null) ...[
-                    Text(
-                      eyebrow!,
-                      style: theme.textTheme.labelLarge?.copyWith(
-                        color: const Color(0xFFC9C7FF),
-                      ),
-                    ),
-                    const SizedBox(height: AppSpacing.xxs),
-                  ],
-                  Semantics(
-                    header: true,
-                    child: Text(
-                      title,
-                      style: (expanded
-                              ? theme.textTheme.headlineMedium
-                              : theme.textTheme.headlineSmall)
-                          ?.copyWith(
-                        color: Colors.white,
-                        height: 1.13,
-                        fontWeight: FontWeight.w700,
-                        letterSpacing: -0.5,
-                      ),
-                    ),
-                  ),
-                  if (description != null) ...[
-                    const SizedBox(height: AppSpacing.sm),
-                    Text(
-                      description!,
-                      style: theme.textTheme.bodyMedium?.copyWith(
-                        color: const Color(0xFFE1E2F8),
-                      ),
-                    ),
-                  ],
-                ],
-              ),
+            Expanded(child: heading),
+            SizedBox(
+              width: math.min(120, constraints.maxWidth * .33),
+              height: 88,
+              child: const _LaminateIllustration(),
             ),
           ],
+        );
+      });
+    }
+
+    final ink = Color.lerp(scheme.onPrimaryContainer, const Color(0xFF171835),
+        theme.brightness == Brightness.dark ? 1 : 0.55)!;
+    return DecoratedBox(
+      decoration: BoxDecoration(
+        gradient: LinearGradient(
+          begin: AlignmentDirectional.topStart,
+          end: AlignmentDirectional.bottomEnd,
+          colors: [ink, Color.lerp(ink, const Color(0xFF5149B1), 0.43)!],
         ),
-      );
-    });
+        borderRadius: BorderRadius.circular(AppRadii.lg),
+      ),
+      child: Padding(
+        padding: const EdgeInsets.all(AppSpacing.lg),
+        child: heading,
+      ),
+    );
   }
 }
 

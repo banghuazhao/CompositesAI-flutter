@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:domain/chat/chat_use_case.dart';
 import 'package:domain/chat/entities/chat.dart';
+import 'package:domain/chat/entities/chat_calculator_quantity.dart';
 import 'package:domain/chat/entities/chat_file.dart';
 import 'package:domain/chat/entities/chat_history.dart';
 import 'package:domain/chat/entities/chat_model.dart';
@@ -10,7 +11,21 @@ import 'package:domain/chat/entities/message.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:swiftcomp/presentation/chat/controllers/chat_conversation_controller.dart';
+import 'package:swiftcomp/util/chat_limiter.dart';
 import 'package:swiftcomp/util/others.dart';
+
+class _LinearUseCase extends Fake implements ChatUseCase {}
+
+class _AdmissionGate extends ChatLimiter {
+  final decision = Completer<bool>();
+  int checks = 0;
+
+  @override
+  Future<bool> reachChatLimit() {
+    checks++;
+    return decision.future;
+  }
+}
 
 class _HistoryUseCase extends Fake implements ChatUseCase, ChatHistoryUseCase {
   final saved = <String, ChatHistory>{};
@@ -74,22 +89,202 @@ void main() {
   late List<Chat> openedBranches;
   late List<String> errors;
 
+  ChatConversationController newController(ChatUseCase useCase,
+          {ChatLimiter? limiter}) =>
+      ChatConversationController(
+        chatUseCase: useCase,
+        chatLimiter: limiter,
+        onChatCreated: (_) async => fail('Expected the branch callback'),
+        onChatBranched: (chat) async => openedBranches.add(chat),
+        onError: (error, {retry}) => errors.add(error.message),
+        onScrollRequested: ({required force}) {},
+      );
+
   setUp(() async {
     SharedPreferences.setMockInitialValues({});
     await SharedPreferencesHelper.init();
     useCase = _HistoryUseCase();
     openedBranches = [];
     errors = [];
-    controller = ChatConversationController(
-      chatUseCase: useCase,
-      onChatCreated: (_) async => fail('Expected the branch callback'),
-      onChatBranched: (chat) async => openedBranches.add(chat),
-      onError: (error, {retry}) => errors.add(error.message),
-      onScrollRequested: ({required force}) {},
-    );
+    controller = newController(useCase);
   });
 
   tearDown(() => controller.dispose());
+
+  test('editing a root creates a new path and preserves each continuation',
+      () async {
+    final question = Message(
+      role: 'user',
+      content: 'Original',
+      files: [
+        const ChatFile(id: 'file', name: 'Datasheet', url: ''),
+      ],
+      calculatorQuantities: [
+        const ChatCalculatorQuantity(label: 'Stress', value: '10', unit: 'MPa'),
+      ],
+    );
+    final answer = _assistant('Original answer', question)
+      ..feedbackId = 'original-feedback';
+    final later = Message(role: 'user', content: 'Later');
+    final laterAnswer = _assistant('Later answer', later);
+    useCase.saved[original.id] =
+        ChatHistory.linear([question, answer, later, laterAnswer]);
+    await controller.selectChat(original);
+    final before = controller.selectionRevision;
+    await controller.editMessage(question, '  Revision  ', toolIds: [],
+        onMessageAccepted: () {
+      expect(controller.messages.first, same(question));
+      expect(controller.messages.last, same(laterAnswer));
+    });
+
+    expect(controller.selectionRevision, greaterThan(before));
+    expect(controller.selectedChat?.id, original.id);
+    expect(openedBranches, isEmpty);
+    expect(useCase.requests.single, ['Revision']);
+    final revision = controller.messages.first;
+    expect(revision.parentId, isNull);
+    expect(revision.id, isNot(question.id));
+    expect(revision.files.single.id, 'file');
+    expect(revision.calculatorQuantities, isEmpty);
+    expect(controller.messages.last.feedbackId, isNull);
+    expect(controller.canEditMessage(question), isFalse);
+    expect(controller.questionVariants(revision), [question, revision]);
+    expect(useCase.saved[original.id]!.messagesById, hasLength(6));
+
+    await controller.editMessage(revision, 'Third', toolIds: []);
+    await controller.selectChat(original);
+    final roots = controller.questionVariants(controller.messages.first);
+    expect(_content(roots), ['Original', 'Revision', 'Third']);
+    await controller.selectQuestionVariant(roots.last, roots.first);
+    expect(_content(controller.messages),
+        ['Original', 'Original answer', 'Later', 'Later answer']);
+    expect(controller.messages.first.calculatorQuantities.single.value, '10');
+    expect(controller.messages[1].feedbackId, 'original-feedback');
+    await controller.selectChat(original);
+    expect(controller.messages.last.id, laterAnswer.id);
+    final restored = controller.questionVariants(controller.messages.first);
+    await controller.selectQuestionVariant(restored.first, restored[1]);
+    expect(_content(controller.messages), ['Revision', 'Next answer']);
+    expect(useCase.saved[original.id]!.messagesById, hasLength(8));
+    expect(errors, isEmpty);
+  });
+
+  test('a nested edit sends just its prefix and restores preferred descendants',
+      () async {
+    final first = Message(role: 'user', content: 'First');
+    final parent = _assistant('Parent', first);
+    final old = Message(role: 'user', content: 'Old', parentId: parent.id);
+    final preferred = _assistant('Preferred', old);
+    final other = _assistant('Other', old);
+    useCase.saved[original.id] = ChatHistory(
+      messages: [first, parent, old, preferred, other],
+      currentId: preferred.id,
+    );
+    await controller.selectChat(original);
+    await controller.editMessage(old, 'New', toolIds: []);
+    expect(useCase.requests.single, ['First', 'Parent', 'New']);
+    final edited = controller.messages[2];
+    expect(edited.parentId, parent.id);
+    expect(parent.childrenIds, [old.id, edited.id]);
+    expect(controller.questionVariants(edited), [old, edited]);
+    expect(controller.questionVariants(first), [first]);
+    expect(controller.questionVariants(old), isEmpty);
+    await controller.selectQuestionVariant(edited, first);
+    expect(controller.messages[2], same(edited));
+    await controller.selectQuestionVariant(edited, old);
+    expect(controller.messages.last, same(preferred));
+    expect(controller.responseVariants(preferred), [preferred, other]);
+    await controller.selectChat(original);
+    expect(controller.messages.last.id, preferred.id);
+    expect(controller.questionVariants(controller.messages[2]), hasLength(2));
+    expect(useCase.saved[original.id]!.messagesById, hasLength(7));
+  });
+
+  test('cancelling an edit leaves a retryable question and both versions',
+      () async {
+    final originalPrompt = Message(role: 'user', content: 'Old');
+    final reply = _assistant('Saved', originalPrompt);
+    useCase.saved[original.id] = ChatHistory.linear([originalPrompt, reply]);
+    useCase.reply = const ChatStreamEvent(cancelled: true);
+    await controller.selectChat(original);
+    await controller.editMessage(originalPrompt, 'New', toolIds: []);
+    await controller.selectChat(original);
+    expect(controller.messages.single.content, 'New');
+    expect(controller.canRegenerate, isTrue);
+    final edited = controller.messages.single;
+    final variants = controller.questionVariants(edited);
+    expect(_content(variants), ['Old', 'New']);
+    useCase.failHistoryWrite = true;
+    await controller.selectQuestionVariant(edited, variants.first);
+    expect(controller.messages.single, same(edited));
+    expect(errors, hasLength(1));
+    useCase.failHistoryWrite = false;
+    await controller.selectQuestionVariant(edited, variants.first);
+    expect(controller.messages.last.id, reply.id);
+    expect(useCase.saved[original.id]!.messagesById, hasLength(3));
+  });
+
+  test('edits reject stale, blank, unchanged and non-user messages', () async {
+    final question = Message(role: 'user', content: 'Old');
+    final answer = _assistant('Answer', question);
+    useCase.saved[original.id] = ChatHistory.linear([question, answer]);
+    await controller.selectChat(original);
+    final stale = Message.fromJson(question.toJson());
+    expect(controller.canEditMessage(stale), isFalse);
+    expect(controller.canEditMessage(answer), isFalse);
+    await controller.editMessage(question, '  ', toolIds: []);
+    await controller.editMessage(question, ' Old ', toolIds: []);
+    await controller.editMessage(stale, 'New', toolIds: []);
+    await controller.editMessage(answer, 'New', toolIds: []);
+    expect(controller.messages, [question, answer]);
+    expect(useCase.requests, isEmpty);
+    expect(errors, isEmpty);
+  });
+
+  test('linear-only storage cannot edit a question', () async {
+    controller.dispose();
+    controller = newController(_LinearUseCase());
+    final question = Message(role: 'user', content: 'Old');
+    controller.selectedChat = original;
+    controller.messages = [question];
+    expect(controller.canEditMessage(question), isFalse);
+    await controller.editMessage(question, 'New', toolIds: []);
+    expect(controller.messages.single, same(question));
+    expect(controller.questionVariants(question), isEmpty);
+    expect(errors, isEmpty);
+  });
+
+  for (final blocked in [true, false]) {
+    test(
+        'pending edit ignores duplicate submissions and ${blocked ? "a quota denial" : "a stale request"}',
+        () async {
+      final limiter = _AdmissionGate();
+      controller.dispose();
+      controller = newController(useCase, limiter: limiter);
+      final question = Message(role: 'user', content: 'Old');
+      final answer = _assistant('Answer', question);
+      useCase.saved[original.id] = ChatHistory.linear([question, answer]);
+      await controller.selectChat(original);
+      final selection = controller.selectionRevision;
+      var current = true;
+      final pending = controller.editMessage(question, 'New',
+          toolIds: [],
+          isCurrentRequest: () => current,
+          onMessageAccepted: () => fail('Edit should not be accepted'));
+      expect(controller.canEditMessage(question), isFalse);
+      await controller.editMessage(question, 'New', toolIds: []);
+      expect(limiter.checks, 1);
+      expect(controller.messages, [question, answer]);
+      current = blocked;
+      limiter.decision.complete(blocked);
+      await pending;
+      expect(controller.messages, [question, answer]);
+      expect(controller.selectionRevision, selection);
+      expect(controller.canEditMessage(question), isTrue);
+      expect(useCase.requests, isEmpty);
+      expect(errors, hasLength(blocked ? 1 : 0));
+    });
+  }
 
   test('switching a sibling restores its preferred continuation after reload',
       () async {

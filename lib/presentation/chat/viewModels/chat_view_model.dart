@@ -14,7 +14,9 @@ import 'package:flutter/services.dart';
 import '../controllers/chat_attachment_controller.dart';
 import '../controllers/chat_composer_controller.dart';
 import '../controllers/chat_conversation_controller.dart';
+import '../model/chat_citation.dart';
 import '../model/chat_error.dart';
+import '../model/chat_quote.dart';
 import '../../../util/chat_limiter.dart';
 
 /// An opaque snapshot of the source question and the draft it may replace.
@@ -139,6 +141,7 @@ class ChatViewModel extends ChangeNotifier {
   ChatFolder? selectedChatFolder;
   bool showingArchivedChats = false;
   int _chatFilterRequestId = 0;
+  final _pendingRestores = <(Object, String)>{};
   Set<String> selectedToolIds = <String>{};
   ChatConfiguration _chatConfiguration = const ChatConfiguration(
     defaultModelIds: [_fallbackDefaultModelId],
@@ -339,7 +342,7 @@ class ChatViewModel extends ChangeNotifier {
     return true;
   }
 
-  bool get canDraftCitationPassage =>
+  bool get canDraftReply =>
       !_isDisposed &&
       isLoggedIn &&
       selectedChat != null &&
@@ -347,34 +350,76 @@ class ChatViewModel extends ChangeNotifier {
       !isSendingMessage &&
       !isChangingBranch;
 
+  /// Keep the quotation separate from the user's own question, including when
+  /// it spans multiple paragraphs. The draft stays editable until Send.
+  bool quoteAnswer(String selection) {
+    if (selection.trim().isEmpty) return false;
+    final quote = chatBlockquote(selection);
+    return _editReplyDraft((draft) {
+      final prefix = '$quote\n\n';
+      if (draft.text.startsWith(prefix)) return draft;
+      return TextEditingValue(
+        text: '$prefix${draft.text}',
+        selection: draft.selection.isValid
+            ? draft.selection.copyWith(
+                baseOffset: prefix.length + draft.selection.baseOffset,
+                extentOffset: prefix.length + draft.selection.extentOffset,
+              )
+            : TextSelection.collapsed(
+                offset: prefix.length + draft.text.length),
+      );
+    });
+  }
+
+  bool draftFollowUp(String question) {
+    final text = question.trim();
+    if (text.isEmpty) return false;
+    return _editReplyDraft((draft) {
+      final existing = draft.text;
+      if (existing == text || existing.endsWith('\n$text')) return draft;
+      final separator = existing.isEmpty || existing.endsWith('\n\n')
+          ? ''
+          : existing.endsWith('\n')
+              ? '\n'
+              : '\n\n';
+      final next = '$existing$separator$text';
+      return TextEditingValue(
+        text: next,
+        selection: TextSelection.collapsed(offset: next.length),
+      );
+    });
+  }
+
   /// Add source context to the latest draft in the active conversation.
   bool appendCitationToDraft({
     required String question,
     required String passage,
   }) {
-    if (!canDraftCitationPassage ||
-        question.trim().isEmpty ||
-        passage.trim().isEmpty) {
-      return false;
-    }
+    if (question.trim().isEmpty || passage.trim().isEmpty) return false;
+    return _editReplyDraft((draft) {
+      final hasDraft = draft.text.trim().isNotEmpty;
+      final prefix = hasDraft ? draft.text : question;
+      return TextEditingValue(
+        text: '$prefix\n\n$passage',
+        selection: hasDraft
+            ? draft.selection
+            : TextSelection.collapsed(offset: question.length),
+      );
+    });
+  }
+
+  bool _editReplyDraft(TextEditingValue Function(TextEditingValue) edit) {
+    if (!canDraftReply) return false;
     final session = chatSessionKey;
     final selection = chatSelectionRevision;
     _syncComposerState();
-    if (!canDraftCitationPassage ||
+    if (!canDraftReply ||
         chatSessionKey != session ||
         chatSelectionRevision != selection) {
       return false;
     }
     final ticket = _composer.takeTicket();
-    final existing = ticket.value.text;
-    final hasDraft = existing.trim().isNotEmpty;
-    final prefix = hasDraft ? existing : question;
-    final replacement = TextEditingValue(
-      text: '$prefix\n\n$passage',
-      selection: hasDraft
-          ? ticket.value.selection
-          : TextSelection.collapsed(offset: question.length),
-    );
+    final replacement = edit(ticket.value);
     _composerReplacementRevision++;
     _draftClearUndo = null;
     if (!_composer.replaceValueIfCurrent(ticket, replacement)) return false;
@@ -683,6 +728,13 @@ class ChatViewModel extends ChangeNotifier {
     await refreshChatOrganization();
   }
 
+  /// Refresh the source of the visible drawer rows without resetting its filter.
+  Future<void> refreshChatHistory() {
+    if (showingArchivedChats) return showArchivedChats();
+    if (selectedChatFolder != null) return _refreshFolderRows();
+    return fetchChats();
+  }
+
   Future<void> fetchTools() async {
     if (!isLoggedIn) return;
     final generation = _sessionGeneration;
@@ -921,6 +973,7 @@ class ChatViewModel extends ChangeNotifier {
     } finally {
       if (_isCurrentSession(generation)) {
         isLoadingMoreChats = false;
+        _refreshLocalSearch();
         notifyListeners();
       }
     }
@@ -946,7 +999,7 @@ class ChatViewModel extends ChangeNotifier {
     try {
       final folders = await _chatUseCase.fetchFolders();
       if (!_isCurrentSession(generation)) return;
-      chatFolders = folders;
+      _setChatFolders(folders);
     } catch (e) {
       if (!_isCurrentSession(generation)) return;
       if (kDebugMode) {
@@ -1042,11 +1095,29 @@ class ChatViewModel extends ChangeNotifier {
 
   void clearChatFilters() {
     _chatFilterRequestId++;
+    isLoadingChatFilters = false;
     chatSearchQuery = '';
     selectedChatFolder = null;
     showingArchivedChats = false;
     filteredChats = [];
     notifyListeners();
+  }
+
+  void _refreshLocalSearch() {
+    if (chatSearchQuery.isNotEmpty) {
+      filteredChats = _localSearchChats(chatSearchQuery);
+    }
+  }
+
+  void _setChatFolders(List<ChatFolder> folders) {
+    chatFolders = folders;
+    final selected = selectedChatFolder;
+    if (selected != null) {
+      selectedChatFolder =
+          folders.where((folder) => folder.id == selected.id).firstOrNull ??
+              selected;
+    }
+    _refreshLocalSearch();
   }
 
   List<Chat> _localSearchChats(String query) {
@@ -1055,7 +1126,6 @@ class ChatViewModel extends ChangeNotifier {
       ...pinnedChats,
       ...chats,
       ...chatFolders.expand((folder) => folder.chats),
-      ...filteredChats,
     ]);
     return allKnownChats
         .where((chat) => chat.title.toLowerCase().contains(normalized))
@@ -1135,6 +1205,7 @@ class ChatViewModel extends ChangeNotifier {
     } finally {
       if (_isCurrentSession(generation)) {
         if (showLoading) isLoadingChats = false;
+        _refreshLocalSearch();
         notifyListeners();
       }
     }
@@ -1150,6 +1221,9 @@ class ChatViewModel extends ChangeNotifier {
     _syncComposerSession();
     if (adoptDraft) {
       _composer.adoptNewChat(newChat.id);
+      // The original send may have requested a scroll while the welcome
+      // screen was still waiting for this conversation to be created.
+      scrollToBottom(force: true);
     } else {
       _composer.selectChat(newChat.id);
     }
@@ -1164,6 +1238,7 @@ class ChatViewModel extends ChangeNotifier {
       selectedChat = chats[index];
     } else {
       chats.insert(0, newChat);
+      _refreshLocalSearch();
       selectedChat = newChat;
       notifyListeners();
     }
@@ -1179,7 +1254,7 @@ class ChatViewModel extends ChangeNotifier {
       await _chatUseCase.deleteChat(chat);
       if (!_isCurrentSession(generation)) return;
       _composer.removeChat(chat.id);
-      _removeChatFromLists(chat.id);
+      _updateChatRows(chat.id);
       if (selectedChat?.id == chat.id) {
         onTapNewChat();
       } else {
@@ -1203,7 +1278,9 @@ class ChatViewModel extends ChangeNotifier {
     try {
       final updated = await _chatUseCase.updateChatTitle(chat, newTitle);
       if (!_isCurrentSession(generation)) return;
-      _replaceChatInLists(updated);
+      _updateChatRows(chat.id, replacement: updated);
+      if (selectedChat?.id == chat.id) selectedChat = updated;
+      notifyListeners();
     } catch (e) {
       if (!_isCurrentSession(generation)) return;
       if (kDebugMode) debugPrint('Update error: $e');
@@ -1225,6 +1302,9 @@ class ChatViewModel extends ChangeNotifier {
       await _chatUseCase.togglePin(chat);
       if (!_isCurrentSession(generation)) return;
       await _loadChatLists(showLoading: false);
+      if (_isCurrentSession(generation) && chatFolders.isNotEmpty) {
+        await _refreshFolderRows();
+      }
     } catch (e) {
       if (!_isCurrentSession(generation)) return;
       if (kDebugMode) debugPrint('Pin/Unpin error: $e');
@@ -1244,7 +1324,7 @@ class ChatViewModel extends ChangeNotifier {
     try {
       await _chatUseCase.archiveChat(chat);
       if (!_isCurrentSession(generation)) return;
-      _removeChatFromLists(chat.id);
+      _updateChatRows(chat.id);
       if (selectedChat?.id == chat.id) {
         onTapNewChat();
       } else {
@@ -1263,13 +1343,76 @@ class ChatViewModel extends ChangeNotifier {
     }
   }
 
+  /// The archive endpoint toggles state. Only an actual row in the current
+  /// archive can be restored, and concurrent taps must not toggle it twice.
+  Future<void> restoreChat(Chat chat) async {
+    final session = chatSessionKey;
+    final key = (session, chat.id);
+    if (_isDisposed ||
+        !isLoggedIn ||
+        !showingArchivedChats ||
+        isLoadingChatFilters ||
+        !filteredChats.contains(chat) ||
+        !_pendingRestores.add(key)) {
+      return;
+    }
+    bool current() => !_isDisposed && chatSessionKey == session;
+    try {
+      await _chatUseCase.archiveChat(chat);
+      if (!current()) return;
+      archivedChats = archivedChats.where((row) => row.id != chat.id).toList();
+      if (showingArchivedChats) {
+        if (isLoadingChatFilters) {
+          // Supersede a refresh that started before the toggle completed.
+          await showArchivedChats();
+          if (!current()) return;
+        } else {
+          filteredChats =
+              filteredChats.where((row) => row.id != chat.id).toList();
+          notifyListeners();
+        }
+      }
+      // Archived summaries do not tell us whether this belongs under pinned,
+      // a folder, or recent chats. Leave the open conversation and draft alone.
+      await _loadChatLists(showLoading: false);
+      if (current()) await _refreshFolderRows();
+    } catch (error) {
+      if (!current()) return;
+      _reportError(ChatErrorMapper.from(
+        error,
+        operation: ChatOperation.updateChat,
+        fallbackMessage: 'The chat could not be restored. Please try again.',
+      ));
+    } finally {
+      _pendingRestores.remove(key);
+    }
+  }
+
+  Future<void> _refreshFolderRows() async {
+    final generation = _sessionGeneration;
+    final request = _chatFilterRequestId;
+    await refreshChatOrganization();
+    final folder = selectedChatFolder;
+    if (_isCurrentSession(generation) &&
+        request == _chatFilterRequestId &&
+        folder != null) {
+      await filterChatsByFolder(folder);
+    }
+  }
+
   Future<void> moveChatToFolder(Chat chat, String? folderId) async {
     final generation = _sessionGeneration;
     try {
       final updated = await _chatUseCase.updateChatFolder(chat, folderId);
       if (!_isCurrentSession(generation)) return;
-      _replaceChatInLists(updated);
-      await refreshChatOrganization();
+      // A move also unpins the chat. Refresh folder membership (including
+      // child folders) without dropping previously loaded pages of recent chats.
+      _updateChatRows(chat.id);
+      if (folderId == null) chats.insert(0, updated);
+      if (selectedChat?.id == chat.id) selectedChat = updated;
+      _refreshLocalSearch();
+      notifyListeners();
+      await _refreshFolderRows();
     } catch (e) {
       if (!_isCurrentSession(generation)) return;
       if (kDebugMode) debugPrint('Move chat error: $e');
@@ -1304,37 +1447,31 @@ class ChatViewModel extends ChangeNotifier {
     }
   }
 
-  void _removeChatFromLists(String chatId) {
-    chats.removeWhere((c) => c.id == chatId);
-    pinnedChats.removeWhere((c) => c.id == chatId);
-    filteredChats.removeWhere((c) => c.id == chatId);
-    archivedChats.removeWhere((c) => c.id == chatId);
-    chatFolders = [
+  /// Rewrite all representations, including immutable nested folder summaries.
+  /// Omitting the replacement removes the row from its current locations.
+  void _updateChatRows(String chatId, {Chat? replacement}) {
+    List<Chat> rewrite(List<Chat> rows) => [
+          for (final chat in rows)
+            if (chat.id != chatId)
+              chat
+            else if (replacement != null)
+              replacement,
+        ];
+
+    chats = rewrite(chats);
+    pinnedChats = rewrite(pinnedChats);
+    filteredChats = rewrite(filteredChats);
+    archivedChats = rewrite(archivedChats);
+    _setChatFolders([
       for (final folder in chatFolders)
         ChatFolder(
           id: folder.id,
           name: folder.name,
           parentId: folder.parentId,
           isExpanded: folder.isExpanded,
-          chats: [
-            for (final chat in folder.chats)
-              if (chat.id != chatId) chat,
-          ],
+          chats: rewrite(folder.chats),
         ),
-    ];
-  }
-
-  void _replaceChatInLists(Chat updated) {
-    void replaceIn(List<Chat> list) {
-      final index = list.indexWhere((chat) => chat.id == updated.id);
-      if (index >= 0) list[index] = updated;
-    }
-
-    replaceIn(chats);
-    replaceIn(pinnedChats);
-    replaceIn(filteredChats);
-    if (selectedChat?.id == updated.id) selectedChat = updated;
-    notifyListeners();
+    ]);
   }
 
   /// Calls share API, copies link to clipboard. Returns true if success. No need to store the link.
@@ -1422,25 +1559,44 @@ class ChatViewModel extends ChangeNotifier {
   }
 
   void scrollToBottom({bool force = false}) {
-    final shouldScroll = force ||
-        !scrollController.hasClients ||
-        scrollController.position.extentAfter < 180;
-    if (!shouldScroll) return;
-
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (scrollController.hasClients) {
-        final target = scrollController.position.maxScrollExtent;
-        if (force) {
-          scrollController.jumpTo(target);
-        } else {
-          scrollController.animateTo(
-            target,
-            duration: const Duration(milliseconds: 140),
-            curve: Curves.easeOut,
-          );
-        }
+    if (_isDisposed || isLoadingMessages) return;
+    final session = chatSessionKey;
+    final selection = chatSelectionRevision;
+    final before = scrollController.positions.singleOrNull;
+    // An explicit send or chat switch may be waiting for a new list to mount.
+    // Streaming, however, should only follow someone already reading the end.
+    if (!force &&
+        (before == null ||
+            !before.hasPixels ||
+            !before.hasContentDimensions ||
+            before.isScrollingNotifier.value ||
+            before.extentAfter > 0.5)) {
+      return;
+    }
+    final pixels = force ? null : before?.pixels;
+    final binding = WidgetsBinding.instance;
+    binding.addPostFrameCallback((_) {
+      if (_isDisposed ||
+          isLoadingMessages ||
+          session != chatSessionKey ||
+          selection != chatSelectionRevision) {
+        return;
       }
+      final position = scrollController.positions.singleOrNull;
+      if (position == null ||
+          !position.hasPixels ||
+          !position.hasContentDimensions ||
+          !position.maxScrollExtent.isFinite ||
+          position.isScrollingNotifier.value ||
+          (!force &&
+              (!identical(position, before) || position.pixels != pixels))) {
+        return;
+      }
+      // Tokens can arrive every 40ms. Repeated animations lag behind the
+      // response and can cancel a drag that began after the previous token.
+      if (position.extentAfter > 0.5) position.jumpTo(position.maxScrollExtent);
     });
+    binding.ensureVisualUpdate();
   }
 
   Future<void> selectChat(Chat chat) async {
@@ -1487,6 +1643,92 @@ class ChatViewModel extends ChangeNotifier {
         if (!_isDisposed && chatSessionKey == session) _composer.accept(ticket);
       },
     );
+  }
+
+  bool canActOnAnswer(Message answer) =>
+      canDraftReply &&
+      !isUploadingFile &&
+      !isSubmittingFeedback &&
+      answer.role == 'assistant' &&
+      answer.content.trim().isNotEmpty &&
+      answer.quotaError == null &&
+      !answer.statusHistory.any((status) =>
+          status.action == 'response_stopped' ||
+          status.action == 'response_interrupted');
+
+  /// The latest answer is already the model's immediate context. Quote earlier
+  /// answers explicitly so the request stays unambiguous in a long thread.
+  Future<void> sendAnswerAction(Message answer, String instruction) async {
+    final prompt = instruction.trim();
+    if (prompt.isEmpty ||
+        !canActOnAnswer(answer) ||
+        !messages.contains(answer)) {
+      return;
+    }
+    final session = chatSessionKey;
+    final selection = chatSelectionRevision;
+    final content = answer.content;
+    final source = ChatCitationParser.normalizeMarkdown(content);
+    if (source.trim().isEmpty) return;
+    final latest = messages.last;
+    final text = identical(latest, answer)
+        ? prompt
+        : '${chatBlockquote(source)}\n\n$prompt';
+    var accepted = false;
+    // An inline action is a separate turn. Never submit or clear pending
+    // files, typed notes, or calculator metadata belonging to the composer.
+    await _conversation.sendMessage(
+      text: text,
+      attachments: const [],
+      toolIds: selectedToolIds.toList(growable: false),
+      model: selectedModel,
+      onMessageAccepted: () => accepted = true,
+      isCurrentRequest: () =>
+          !_isDisposed &&
+          chatSessionKey == session &&
+          chatSelectionRevision == selection &&
+          answer.content == content &&
+          messages.contains(answer) &&
+          (accepted || identical(messages.lastOrNull, latest)),
+    );
+  }
+
+  bool canEditMessage(Message message) =>
+      canDraftReply &&
+      !isUploadingFile &&
+      _conversation.canEditMessage(message);
+
+  Future<void> editMessage(
+    Message message,
+    String text, {
+    VoidCallback? onMessageAccepted,
+    bool Function()? isCurrent,
+  }) async {
+    if (!canEditMessage(message)) return;
+    final session = chatSessionKey;
+    var accepted = false;
+    await _conversation.editMessage(
+      message,
+      text,
+      toolIds: selectedToolIds.toList(growable: false),
+      model: selectedModel,
+      isCurrentRequest: () =>
+          !_isDisposed &&
+          chatSessionKey == session &&
+          (accepted || isCurrent?.call() != false),
+      onMessageAccepted: () {
+        accepted = true;
+        onMessageAccepted?.call();
+      },
+    );
+  }
+
+  List<Message> questionVariants(Message message) =>
+      _conversation.questionVariants(message);
+
+  Future<void> selectQuestionVariant(Message displayed, Message variant) async {
+    if (!canSelectResponseVariant) return;
+    await _conversation.selectQuestionVariant(displayed, variant);
   }
 
   bool get canRegenerate => _conversation.canRegenerate;

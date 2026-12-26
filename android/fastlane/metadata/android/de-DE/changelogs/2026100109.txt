@@ -1,0 +1,4 @@
+- Bearbeite gesendete Nachrichten und wechsle zwischen Gesprächsversionen.
+- Zitiere Chat-Antworten ganz oder teilweise oder nutze Ask AI zum Vereinfachen, Zusammenfassen und Übersetzen.
+- Setze Gespräche mit vorgeschlagenen Folgefragen fort.
+- Finde Chats schneller dank gruppiertem Verlauf und Filtern für Entwürfe und archivierte Chats.

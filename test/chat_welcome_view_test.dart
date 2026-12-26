@@ -152,6 +152,34 @@ void main() {
     expect(selected, [0]);
   });
 
+  testWidgets('the first three starters fit above the phone composer',
+      (tester) async {
+    const screen = Size(390, 788);
+    const composerHeight = 130.0;
+    await _mount(tester,
+        size: screen,
+        data: _WelcomeData(
+          [
+            'What are the differences between carbon and glass fibers?',
+            'How can I estimate the longitudinal modulus of a laminate?',
+            'What causes delamination and how can I prevent it?',
+            'How does ply orientation affect stiffness?',
+          ],
+          tasks: const [0, 1, 2, 3],
+          user: User(
+              email: 'engineering-team@example.test',
+              name: 'An exceptionally long full name for a small display'),
+          bottomPadding: composerHeight,
+        ),
+        selected: []);
+    for (var i = 0; i < 3; i++) {
+      expect(tester.getSize(_starter(i)).height, greaterThanOrEqualTo(48));
+      expect(tester.getBottomRight(_starter(i)).dy,
+          lessThanOrEqualTo(screen.height - composerHeight));
+    }
+    expect(tester.takeException(), isNull);
+  });
+
   testWidgets('missing or invalid task mappings remain generic',
       (tester) async {
     await _mount(tester,
@@ -172,13 +200,26 @@ void main() {
         'A long question with the original trailing spaces.  ';
     await _mount(tester,
         data: const _WelcomeData([question]), selected: selected);
+    expect(
+        tester.getSemantics(_preview(0)),
+        isSemantics(
+            hasExpandedState: true, isExpanded: false, hasTapAction: true));
     await _tap(tester, _preview(0));
+    expect(
+        tester.getSemantics(_preview(0)),
+        isSemantics(
+            hasExpandedState: true, isExpanded: true, hasTapAction: true));
     expect(tester.widget<SelectableText>(_fullQuestion(0)).data, question);
+    expect(find.descendant(of: _starter(0), matching: find.text(question)),
+        findsNothing);
+    expect(tester.getSize(_starter(0)).height, greaterThanOrEqualTo(48));
     expect(selected, isEmpty);
     expect(find.byTooltip(_strings(tester).Chat_starter_hide_preview),
         findsOneWidget);
     await _tap(tester, _preview(0));
     expect(_fullQuestion(0), findsNothing);
+    expect(find.descendant(of: _starter(0), matching: find.text(question)),
+        findsOneWidget);
     expect(selected, isEmpty);
     await _tap(tester, _starter(0));
     expect(selected, [0]);

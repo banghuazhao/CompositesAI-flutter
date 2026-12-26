@@ -2172,6 +2172,16 @@ class S {
     );
   }
 
+  /// `Ask anything…`
+  String get Chat_composer_compact_hint {
+    return Intl.message(
+      'Ask anything…',
+      name: 'Chat_composer_compact_hint',
+      desc: '',
+      args: [],
+    );
+  }
+
   /// `Voice input is unavailable. Please check microphone permissions.`
   String get Chat_voice_unavailable {
     return Intl.message(
@@ -2684,6 +2694,171 @@ class S {
     return Intl.message('Archived', name: 'Chat_archived', desc: '', args: []);
   }
 
+  /// `Drafts`
+  String get Chat_history_drafts {
+    return Intl.message(
+      'Drafts',
+      name: 'Chat_history_drafts',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Today`
+  String get Chat_history_today {
+    return Intl.message(
+      'Today',
+      name: 'Chat_history_today',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Yesterday`
+  String get Chat_history_yesterday {
+    return Intl.message(
+      'Yesterday',
+      name: 'Chat_history_yesterday',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Previous 7 days`
+  String get Chat_history_week {
+    return Intl.message(
+      'Previous 7 days',
+      name: 'Chat_history_week',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Previous 30 days`
+  String get Chat_history_month {
+    return Intl.message(
+      'Previous 30 days',
+      name: 'Chat_history_month',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Earlier`
+  String get Chat_history_earlier {
+    return Intl.message(
+      'Earlier',
+      name: 'Chat_history_earlier',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Search results`
+  String get Chat_history_results {
+    return Intl.message(
+      'Search results',
+      name: 'Chat_history_results',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Folders`
+  String get Chat_history_folders {
+    return Intl.message(
+      'Folders',
+      name: 'Chat_history_folders',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Open folder`
+  String get Chat_history_open_folder {
+    return Intl.message(
+      'Open folder',
+      name: 'Chat_history_open_folder',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Expand`
+  String get Chat_history_expand {
+    return Intl.message(
+      'Expand',
+      name: 'Chat_history_expand',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Collapse`
+  String get Chat_history_collapse {
+    return Intl.message(
+      'Collapse',
+      name: 'Chat_history_collapse',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Load more chats`
+  String get Chat_history_more {
+    return Intl.message(
+      'Load more chats',
+      name: 'Chat_history_more',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `No drafts yet`
+  String get Chat_history_empty_drafts {
+    return Intl.message(
+      'No drafts yet',
+      name: 'Chat_history_empty_drafts',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `No archived chats`
+  String get Chat_history_empty_archived {
+    return Intl.message(
+      'No archived chats',
+      name: 'Chat_history_empty_archived',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Unsent messages in your loaded chats appear here.`
+  String get Chat_history_draft_hint {
+    return Intl.message(
+      'Unsent messages in your loaded chats appear here.',
+      name: 'Chat_history_draft_hint',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Try a different word from the chat title.`
+  String get Chat_history_search_hint {
+    return Intl.message(
+      'Try a different word from the chat title.',
+      name: 'Chat_history_search_hint',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Restore`
+  String get Chat_restore {
+    return Intl.message('Restore', name: 'Chat_restore', desc: '', args: []);
+  }
+
   /// `New chat`
   String get Chat_new_chat {
     return Intl.message('New chat', name: 'Chat_new_chat', desc: '', args: []);
@@ -2964,6 +3139,436 @@ class S {
     return Intl.message(
       'Ask about this passage',
       name: 'Chat_ask_about_passage',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Quote and reply`
+  String get Chat_quote_reply {
+    return Intl.message(
+      'Quote and reply',
+      name: 'Chat_quote_reply',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Quote full answer`
+  String get Chat_quote_answer {
+    return Intl.message(
+      'Quote full answer',
+      name: 'Chat_quote_answer',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Ask AI`
+  String get Chat_ask_ai {
+    return Intl.message('Ask AI', name: 'Chat_ask_ai', desc: '', args: []);
+  }
+
+  /// `Send a follow-up about this answer`
+  String get Chat_ask_ai_hint {
+    return Intl.message(
+      'Send a follow-up about this answer',
+      name: 'Chat_ask_ai_hint',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Simplify`
+  String get Chat_ask_ai_simplify {
+    return Intl.message(
+      'Simplify',
+      name: 'Chat_ask_ai_simplify',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Elaborate`
+  String get Chat_ask_ai_elaborate {
+    return Intl.message(
+      'Elaborate',
+      name: 'Chat_ask_ai_elaborate',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Summarize`
+  String get Chat_ask_ai_summarize {
+    return Intl.message(
+      'Summarize',
+      name: 'Chat_ask_ai_summarize',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Give examples`
+  String get Chat_ask_ai_examples {
+    return Intl.message(
+      'Give examples',
+      name: 'Chat_ask_ai_examples',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Translate`
+  String get Chat_ask_ai_translate {
+    return Intl.message(
+      'Translate',
+      name: 'Chat_ask_ai_translate',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Other language…`
+  String get Chat_ask_ai_more_languages {
+    return Intl.message(
+      'Other language…',
+      name: 'Chat_ask_ai_more_languages',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Language`
+  String get Chat_ask_ai_language {
+    return Intl.message(
+      'Language',
+      name: 'Chat_ask_ai_language',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Send`
+  String get Chat_ask_ai_send {
+    return Intl.message('Send', name: 'Chat_ask_ai_send', desc: '', args: []);
+  }
+
+  /// `Explain this answer in simpler terms. Keep the key numbers, units and assumptions.`
+  String get Chat_ask_ai_prompt_simplify {
+    return Intl.message(
+      'Explain this answer in simpler terms. Keep the key numbers, units and assumptions.',
+      name: 'Chat_ask_ai_prompt_simplify',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Expand on this answer. Walk me through the reasoning, assumptions and any calculations.`
+  String get Chat_ask_ai_prompt_elaborate {
+    return Intl.message(
+      'Expand on this answer. Walk me through the reasoning, assumptions and any calculations.',
+      name: 'Chat_ask_ai_prompt_elaborate',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Summarize this answer in a few bullet points. Keep the key numbers, units and caveats.`
+  String get Chat_ask_ai_prompt_summarize {
+    return Intl.message(
+      'Summarize this answer in a few bullet points. Keep the key numbers, units and caveats.',
+      name: 'Chat_ask_ai_prompt_summarize',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Give me practical examples that illustrate this answer.`
+  String get Chat_ask_ai_prompt_examples {
+    return Intl.message(
+      'Give me practical examples that illustrate this answer.',
+      name: 'Chat_ask_ai_prompt_examples',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Translate this answer into {language}. Preserve technical terms, symbols, numbers and units.`
+  String Chat_ask_ai_prompt_translate(String language) {
+    return Intl.message(
+      'Translate this answer into $language. Preserve technical terms, symbols, numbers and units.',
+      name: 'Chat_ask_ai_prompt_translate',
+      desc: '',
+      args: [language],
+    );
+  }
+
+  /// `Edit message`
+  String get Chat_edit_message {
+    return Intl.message(
+      'Edit message',
+      name: 'Chat_edit_message',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Sending creates a new version. You can switch back to the original conversation at any time.`
+  String get Chat_edit_explanation {
+    return Intl.message(
+      'Sending creates a new version. You can switch back to the original conversation at any time.',
+      name: 'Chat_edit_explanation',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Original attachments`
+  String get Chat_edit_attachments {
+    return Intl.message(
+      'Original attachments',
+      name: 'Chat_edit_attachments',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Send edit`
+  String get Chat_edit_send {
+    return Intl.message(
+      'Send edit',
+      name: 'Chat_edit_send',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Previous message version`
+  String get Chat_previous_question {
+    return Intl.message(
+      'Previous message version',
+      name: 'Chat_previous_question',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Next message version`
+  String get Chat_next_question {
+    return Intl.message(
+      'Next message version',
+      name: 'Chat_next_question',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Follow-up questions`
+  String get Chat_follow_ups {
+    return Intl.message(
+      'Follow-up questions',
+      name: 'Chat_follow_ups',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `How can I keep delamination from spreading?`
+  String get Chat_follow_up_delamination {
+    return Intl.message(
+      'How can I keep delamination from spreading?',
+      name: 'Chat_follow_up_delamination',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Which defects could this inspection miss?`
+  String get Chat_follow_up_inspection {
+    return Intl.message(
+      'Which defects could this inspection miss?',
+      name: 'Chat_follow_up_inspection',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `How can I prevent dry spots during infusion?`
+  String get Chat_follow_up_infusion {
+    return Intl.message(
+      'How can I prevent dry spots during infusion?',
+      name: 'Chat_follow_up_infusion',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `How would a different load cycle affect fatigue life?`
+  String get Chat_follow_up_fatigue {
+    return Intl.message(
+      'How would a different load cycle affect fatigue life?',
+      name: 'Chat_follow_up_fatigue',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `How can I assess hidden damage after an impact?`
+  String get Chat_follow_up_impact {
+    return Intl.message(
+      'How can I assess hidden damage after an impact?',
+      name: 'Chat_follow_up_impact',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Which process changes could reduce voids?`
+  String get Chat_follow_up_voids {
+    return Intl.message(
+      'Which process changes could reduce voids?',
+      name: 'Chat_follow_up_voids',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `How would changing the cure temperature affect the part?`
+  String get Chat_follow_up_curing {
+    return Intl.message(
+      'How would changing the cure temperature affect the part?',
+      name: 'Chat_follow_up_curing',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Which test would distinguish the likely failure modes?`
+  String get Chat_follow_up_failure {
+    return Intl.message(
+      'Which test would distinguish the likely failure modes?',
+      name: 'Chat_follow_up_failure',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `What would change if I reordered the plies?`
+  String get Chat_follow_up_layup {
+    return Intl.message(
+      'What would change if I reordered the plies?',
+      name: 'Chat_follow_up_layup',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `How could I increase stiffness without adding weight?`
+  String get Chat_follow_up_stiffness {
+    return Intl.message(
+      'How could I increase stiffness without adding weight?',
+      name: 'Chat_follow_up_stiffness',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `How do cost and weight affect the material choice?`
+  String get Chat_follow_up_materials {
+    return Intl.message(
+      'How do cost and weight affect the material choice?',
+      name: 'Chat_follow_up_materials',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `How would I test for long-term environmental effects?`
+  String get Chat_follow_up_environment {
+    return Intl.message(
+      'How would I test for long-term environmental effects?',
+      name: 'Chat_follow_up_environment',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `When would the other option be better?`
+  String get Chat_follow_up_compare {
+    return Intl.message(
+      'When would the other option be better?',
+      name: 'Chat_follow_up_compare',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Can you walk me through the calculation step by step?`
+  String get Chat_follow_up_steps {
+    return Intl.message(
+      'Can you walk me through the calculation step by step?',
+      name: 'Chat_follow_up_steps',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Which assumption affects the result most?`
+  String get Chat_follow_up_assumptions {
+    return Intl.message(
+      'Which assumption affects the result most?',
+      name: 'Chat_follow_up_assumptions',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Which claims are directly supported by the cited sources?`
+  String get Chat_follow_up_sources {
+    return Intl.message(
+      'Which claims are directly supported by the cited sources?',
+      name: 'Chat_follow_up_sources',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Can you give a practical example of “{topic}”?`
+  String Chat_follow_up_topic(String topic) {
+    return Intl.message(
+      'Can you give a practical example of “$topic”?',
+      name: 'Chat_follow_up_topic',
+      desc: '',
+      args: [topic],
+    );
+  }
+
+  /// `Can you show me a practical example?`
+  String get Chat_follow_up_example {
+    return Intl.message(
+      'Can you show me a practical example?',
+      name: 'Chat_follow_up_example',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `When might this explanation no longer apply?`
+  String get Chat_follow_up_limits {
+    return Intl.message(
+      'When might this explanation no longer apply?',
+      name: 'Chat_follow_up_limits',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `How could I check this experimentally?`
+  String get Chat_follow_up_verify {
+    return Intl.message(
+      'How could I check this experimentally?',
+      name: 'Chat_follow_up_verify',
       desc: '',
       args: [],
     );

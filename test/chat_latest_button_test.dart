@@ -1,12 +1,37 @@
 import 'dart:ui' show SemanticsAction;
 
+import 'package:domain/auth/mocks/auth_use_case_mock.dart';
+import 'package:domain/auth/mocks/user_use_case_mock.dart';
+import 'package:domain/chat/chat_use_case.dart';
+import 'package:domain/chat/entities/chat.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:swiftcomp/generated/l10n.dart';
+import 'package:swiftcomp/presentation/chat/viewModels/chat_view_model.dart';
 import 'package:swiftcomp/presentation/chat/views/chat_latest_button.dart';
 
 const _button = ValueKey('chat-jump-to-latest');
+
+class _UseCase extends Fake implements ChatUseCase {}
+
+class _Model extends ChatViewModel {
+  _Model()
+      : super(
+          chatUseCase: _UseCase(),
+          authUseCase: MockAuthUseCase(),
+          userUserCase: MockUserUseCase(),
+        );
+
+  @override
+  Future<void> fetchChats() async {}
+}
+
+ChatViewModel _model() {
+  final model = _Model()..selectedChat = Chat(id: 'a', title: 'A');
+  addTearDown(model.dispose);
+  return model;
+}
 
 Future<_HarnessState> _mount(
   WidgetTester tester, {
@@ -59,6 +84,117 @@ void main() {
   late _InspectableScrollController controller;
   setUp(() => controller = _InspectableScrollController());
   tearDown(() => controller.dispose());
+
+  testWidgets(
+      'keyboard, composer and response growth keep a pinned end visible',
+      (tester) async {
+    final host = await _mount(tester, controller: controller);
+    host.update(() {
+      host.keepLatestVisible = true;
+      host.rows = 8;
+    });
+    await tester.pumpAndSettle();
+    expect(controller.position.maxScrollExtent, 0);
+    host.update(() => host.viewportHeight = 240);
+    await tester.pumpAndSettle();
+    expect(controller.offset, 80);
+    host.update(() => host.listPadding = 120);
+    await tester.pumpAndSettle();
+    expect(controller.offset, 200);
+    host.rows += 12;
+    await tester.pumpAndSettle();
+    expect(controller.position.extentAfter, 0);
+    expect(find.byKey(_button), findsNothing);
+
+    // A small deliberate scroll should be respected even before the explicit
+    // jump button is visible.
+    controller.jumpTo(controller.offset - 30);
+    final readingAt = controller.offset;
+    host.update(() {
+      host.rows += 10;
+      host.viewportHeight = 200;
+    });
+    await tester.pumpAndSettle();
+    expect(controller.offset, readingAt);
+    await tester.tap(find.byKey(_button));
+    await tester.pumpAndSettle();
+    host.rows++;
+    await tester.pumpAndSettle();
+    expect(controller.position.extentAfter, 0);
+  });
+
+  testWidgets('a pinned end cannot follow a different chat or branch',
+      (tester) async {
+    final host = await _mount(tester, controller: controller);
+    host.update(() => host.keepLatestVisible = true);
+    await tester.pumpAndSettle();
+    controller.jumpTo(controller.position.maxScrollExtent);
+    await tester.pumpAndSettle();
+    final previous = controller.offset;
+    host.update(() {
+      host.sessionToken++;
+      host.rows += 10;
+    });
+    await tester.pumpAndSettle();
+    expect(controller.offset, previous);
+    expect(find.byKey(_button), findsOneWidget);
+  });
+
+  testWidgets('queued stream scrolling respects a new reader position or chat',
+      (tester) async {
+    final model = _model();
+    final scroll = model.scrollController;
+    final host = await _mount(tester, controller: scroll);
+    model.scrollToBottom(force: true);
+    await tester.pumpAndSettle();
+    expect(scroll.position.extentAfter, 0);
+    host.rows += 3;
+    model.scrollToBottom();
+    await tester.pump();
+    expect(scroll.position.extentAfter, 0);
+    host.rows++;
+    model.scrollToBottom();
+    scroll.jumpTo(scroll.offset - 24);
+    final readingAt = scroll.offset;
+    await tester.pumpAndSettle();
+    expect(scroll.offset, readingAt);
+    model.scrollToBottom();
+    await tester.pumpAndSettle();
+    expect(scroll.offset, readingAt);
+    model.scrollToBottom(force: true);
+    model.selectedChat = Chat(id: 'b', title: 'B');
+    await tester.pumpAndSettle();
+    expect(scroll.offset, readingAt);
+  });
+
+  testWidgets('opening the first chat settles a changing estimate of its end',
+      (tester) async {
+    final model = _model();
+    final scroll = model.scrollController;
+    model.onTapNewChat();
+    model.scrollToBottom(force: true);
+    await tester.pump();
+    expect(scroll.hasClients, isFalse);
+    model.selectedChat = Chat(id: 'a', title: 'A');
+    await model.updateNewChat(model.selectedChat!);
+    await tester.pumpWidget(MaterialApp(
+      home: ChatLatestOverlay(
+        conversationId: 'a',
+        sessionToken: 1,
+        isConversationLoaded: true,
+        keepLatestVisible: true,
+        scrollController: scroll,
+        child: ListView.builder(
+          controller: scroll,
+          itemCount: 50,
+          itemBuilder: (_, index) => SizedBox(height: index < 24 ? 40 : 120),
+        ),
+      ),
+    ));
+    await tester.pumpAndSettle();
+    expect(scroll.position.extentAfter, 0);
+    expect(scroll.position.maxScrollExtent, 24 * 40 + 26 * 120 - 600);
+  });
 
   testWidgets('threshold, semantics and tap return to the current bottom',
       (tester) async {
@@ -364,6 +500,8 @@ class _HarnessState extends State<_Harness> {
   set rows(int value) => _rows.value = value;
   double viewportHeight = 400;
   double bottomOffset = 92;
+  double listPadding = 0;
+  bool keepLatestVisible = false;
 
   void update(VoidCallback change) => setState(change);
 
@@ -372,6 +510,7 @@ class _HarnessState extends State<_Harness> {
         builder: (_, count, __) => ListView.builder(
           key: ValueKey(key),
           controller: controller,
+          padding: EdgeInsets.only(bottom: listPadding),
           itemCount: count,
           itemExtent: 40,
           itemBuilder: (_, index) => Text('Message $index'),
@@ -394,6 +533,7 @@ class _HarnessState extends State<_Harness> {
             conversationId: conversationId,
             sessionToken: sessionToken,
             isConversationLoaded: loaded,
+            keepLatestVisible: keepLatestVisible,
             bottomOffset: bottomOffset,
             child: !connected
                 ? const SizedBox.shrink()

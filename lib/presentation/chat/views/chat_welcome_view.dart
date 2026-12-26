@@ -122,7 +122,7 @@ class _ChatWelcomeViewState extends State<ChatWelcomeView> {
         keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
         slivers: [
           SliverPadding(
-            padding: EdgeInsets.fromLTRB(padding, AppSpacing.lg, padding, 0),
+            padding: EdgeInsets.fromLTRB(padding, AppSpacing.md, padding, 0),
             sliver: SliverToBoxAdapter(
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -132,7 +132,7 @@ class _ChatWelcomeViewState extends State<ChatWelcomeView> {
                     title:
                         strings?.Chat_working_on ?? 'What are you working on?',
                   ),
-                  const SizedBox(height: AppSpacing.lg),
+                  const SizedBox(height: AppSpacing.md),
                   if (_questions.isEmpty)
                     Text(
                       strings?.Chat_starter_empty ??
@@ -171,38 +171,36 @@ class _ChatWelcomeViewState extends State<ChatWelcomeView> {
                   index < _tasks.length ? _tasks[index] : null,
                   strings,
                 );
-                return Padding(
-                  padding: const EdgeInsets.only(bottom: AppSpacing.sm),
-                  child: _StarterCard(
-                    key: ValueKey('chat-starter-card-$revision-$index'),
-                    index: index,
-                    title: task.$1,
-                    icon: task.$2,
-                    question: _questions[index],
-                    previewing: _previews.contains(index),
-                    onSelect: () => _selectQuestion(index, revision),
-                    onPreview: () {
-                      if (!_isCurrent(revision)) {
-                        return;
+                return _StarterCard(
+                  key: ValueKey('chat-starter-card-$revision-$index'),
+                  index: index,
+                  last: index == count - 1,
+                  title: task.$1,
+                  icon: task.$2,
+                  question: _questions[index],
+                  previewing: _previews.contains(index),
+                  onSelect: () => _selectQuestion(index, revision),
+                  onPreview: () {
+                    if (!_isCurrent(revision)) {
+                      return;
+                    }
+                    setState(() {
+                      if (!_previews.remove(index)) {
+                        _previews.add(index);
                       }
-                      setState(() {
-                        if (!_previews.remove(index)) {
-                          _previews.add(index);
-                        }
-                      });
-                    },
-                  ),
+                    });
+                  },
                 );
               },
             ),
           ),
           SliverPadding(
-            padding: EdgeInsets.fromLTRB(
-                padding, 0, padding, bottomPadding + AppSpacing.lg),
+            padding: EdgeInsets.fromLTRB(padding, AppSpacing.xxs, padding,
+                bottomPadding + AppSpacing.lg),
             sliver: SliverToBoxAdapter(
               child: _questions.length > _initialCount
                   ? Align(
-                      alignment: AlignmentDirectional.centerStart,
+                      alignment: Alignment.center,
                       child: TextButton.icon(
                         key: const ValueKey('chat-welcome-more'),
                         style: TextButton.styleFrom(
@@ -262,6 +260,7 @@ class _StarterCard extends StatelessWidget {
   const _StarterCard({
     super.key,
     required this.index,
+    required this.last,
     required this.title,
     required this.icon,
     required this.question,
@@ -271,6 +270,7 @@ class _StarterCard extends StatelessWidget {
   });
 
   final int index;
+  final bool last;
   final String title;
   final IconData icon;
   final String question;
@@ -287,11 +287,18 @@ class _StarterCard extends StatelessWidget {
     final previewLabel = previewing
         ? (strings?.Chat_starter_hide_preview ?? 'Hide question')
         : (strings?.Chat_starter_preview ?? 'Preview question');
+    const corner = Radius.circular(AppRadii.lg);
     return Card(
-      color: scheme.surfaceContainerLow,
+      margin: EdgeInsets.zero,
+      elevation: 0,
+      color: theme.brightness == Brightness.dark
+          ? scheme.surfaceContainerLow
+          : scheme.surface,
       shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(AppRadii.md),
-        side: BorderSide(color: scheme.outlineVariant),
+        borderRadius: BorderRadius.vertical(
+          top: index == 0 ? corner : Radius.zero,
+          bottom: last ? corner : Radius.zero,
+        ),
       ),
       clipBehavior: Clip.antiAlias,
       child: Column(
@@ -301,6 +308,7 @@ class _StarterCard extends StatelessWidget {
             children: [
               Expanded(
                 child: Semantics(
+                  container: true,
                   label: '$useLabel: $title. $question',
                   button: true,
                   enabled: question.trim().isNotEmpty,
@@ -309,36 +317,33 @@ class _StarterCard extends StatelessWidget {
                   child: InkWell(
                     key: ValueKey('chat-starter-$index'),
                     onTap: question.trim().isEmpty ? null : onSelect,
-                    child: Padding(
+                    child: Container(
+                      constraints: const BoxConstraints(minHeight: 48),
                       padding: const EdgeInsetsDirectional.fromSTEB(
-                          AppSpacing.sm, AppSpacing.sm, 0, AppSpacing.sm),
+                          AppSpacing.md, 10, 0, 10),
                       child: Row(
                         children: [
-                          Container(
-                            width: 40,
-                            height: 40,
-                            decoration: BoxDecoration(
-                              color: scheme.primaryContainer,
-                              borderRadius: BorderRadius.circular(AppRadii.sm),
-                            ),
-                            child: Icon(icon,
-                                size: 20, color: scheme.onPrimaryContainer),
-                          ),
+                          Icon(icon, size: 22, color: scheme.primary),
                           const SizedBox(width: AppSpacing.sm),
                           Expanded(
                             child: Column(
                               crossAxisAlignment: CrossAxisAlignment.start,
                               children: [
-                                Text(title, style: theme.textTheme.titleSmall),
-                                const SizedBox(height: 2),
-                                Text(
-                                  question,
-                                  maxLines: 2,
-                                  overflow: TextOverflow.ellipsis,
-                                  style: theme.textTheme.bodySmall?.copyWith(
-                                    color: scheme.onSurfaceVariant,
+                                Text(title,
+                                    style: theme.textTheme.titleSmall
+                                        ?.copyWith(fontSize: 15)),
+                                if (!previewing) ...[
+                                  const SizedBox(height: 2),
+                                  Text(
+                                    question,
+                                    maxLines: 2,
+                                    overflow: TextOverflow.ellipsis,
+                                    style: theme.textTheme.bodySmall?.copyWith(
+                                      fontSize: 13,
+                                      color: scheme.onSurfaceVariant,
+                                    ),
                                   ),
-                                ),
+                                ],
                               ],
                             ),
                           ),
@@ -350,40 +355,47 @@ class _StarterCard extends StatelessWidget {
               ),
               Padding(
                 padding: const EdgeInsetsDirectional.only(end: AppSpacing.xxs),
-                child: IconButton(
-                  key: ValueKey('chat-starter-preview-$index'),
-                  tooltip: previewLabel,
-                  style: IconButton.styleFrom(
-                    minimumSize: const Size(48, 48),
-                    tapTargetSize: MaterialTapTargetSize.padded,
+                child: MergeSemantics(
+                  child: Semantics(
+                    expanded: previewing,
+                    child: IconButton(
+                      key: ValueKey('chat-starter-preview-$index'),
+                      tooltip: previewLabel,
+                      style: IconButton.styleFrom(
+                        minimumSize: const Size(48, 48),
+                        tapTargetSize: MaterialTapTargetSize.padded,
+                      ),
+                      onPressed: onPreview,
+                      icon: Icon(
+                          previewing
+                              ? Icons.expand_less_rounded
+                              : Icons.expand_more_rounded,
+                          color: previewing
+                              ? scheme.primary
+                              : scheme.onSurfaceVariant,
+                          size: 22),
+                    ),
                   ),
-                  onPressed: onPreview,
-                  icon: Icon(
-                      previewing
-                          ? Icons.expand_less_rounded
-                          : Icons.expand_more_rounded,
-                      size: 20),
                 ),
               ),
             ],
           ),
-          if (previewing) ...[
-            const Divider(height: 1),
-            ColoredBox(
-              color: scheme.surfaceContainerLowest,
-              child: ConstrainedBox(
-                constraints: const BoxConstraints(maxHeight: 240),
-                child: SingleChildScrollView(
-                  padding: const EdgeInsets.all(AppSpacing.md),
-                  child: SelectableText(
-                    question,
-                    key: ValueKey('chat-starter-full-question-$index'),
-                    style: theme.textTheme.bodyMedium,
-                  ),
+          if (previewing)
+            ConstrainedBox(
+              constraints: const BoxConstraints(maxHeight: 240),
+              child: SingleChildScrollView(
+                padding: const EdgeInsets.fromLTRB(
+                    AppSpacing.md, 0, AppSpacing.md, AppSpacing.md),
+                child: SelectableText(
+                  question,
+                  key: ValueKey('chat-starter-full-question-$index'),
+                  style: theme.textTheme.bodyMedium,
                 ),
               ),
             ),
-          ],
+          if (!last)
+            const Divider(
+                height: 1, indent: AppSpacing.md, endIndent: AppSpacing.md),
         ],
       ),
     );

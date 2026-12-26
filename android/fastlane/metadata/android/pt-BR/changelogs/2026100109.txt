@@ -1,0 +1,4 @@
+- Edite mensagens enviadas e alterne entre versões da conversa.
+- Cite toda ou parte de uma resposta do Chat ou use Ask AI para simplificar, resumir ou traduzir a resposta.
+- Continue a conversa com perguntas sugeridas.
+- Encontre conversas mais rápido com o histórico agrupado e filtros de rascunhos e conversas arquivadas.

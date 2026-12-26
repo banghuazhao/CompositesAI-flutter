@@ -1,0 +1,4 @@
+- Edit a sent message and switch between versions of the conversation.
+- Quote part or all of a Chat answer, or use Ask AI to simplify, summarize, or translate it.
+- Keep the conversation going with suggested follow-up questions.
+- Find conversations faster with grouped history and filters for drafts and archived chats.
