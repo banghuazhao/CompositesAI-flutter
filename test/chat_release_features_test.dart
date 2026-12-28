@@ -83,9 +83,11 @@ const _image = ChatFile(id: 'image-a', name: 'layup.png', url: '');
 Finder get _composer => find.byKey(const Key('chat-composer'));
 
 Future<void> _pump(WidgetTester tester, _FeatureModel model,
-    {Locale locale = const Locale('en'), double scale = 1}) async {
-  tester.view.devicePixelRatio = 1;
-  tester.view.physicalSize = const Size(390, 820);
+    {Locale locale = const Locale('en'),
+    double scale = 1,
+    double dpr = 1}) async {
+  tester.view.devicePixelRatio = dpr;
+  tester.view.physicalSize = const Size(390, 820) * dpr;
   addTearDown(tester.view.reset);
   await tester.pumpWidget(ChangeNotifierProvider<ChatViewModel>.value(
     value: model,
@@ -109,21 +111,28 @@ Future<void> _pump(WidgetTester tester, _FeatureModel model,
   await tester.pumpAndSettle();
 }
 
+Future<Uint8List> _png(int width, int height) async {
+  final recorder = ui.PictureRecorder();
+  Canvas(recorder).drawColor(Colors.blue, BlendMode.src);
+  final picture = recorder.endRecording();
+  final image = await picture.toImage(width, height);
+  try {
+    return (await image.toByteData(format: ui.ImageByteFormat.png))!
+        .buffer
+        .asUint8List();
+  } finally {
+    image.dispose();
+    picture.dispose();
+  }
+}
+
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
   late _FeatureModel model;
   late Uint8List imageBytes;
 
   setUpAll(() async {
-    final recorder = ui.PictureRecorder();
-    Canvas(recorder).drawColor(Colors.blue, BlendMode.src);
-    final picture = recorder.endRecording();
-    final image = await picture.toImage(4, 3);
-    imageBytes = (await image.toByteData(format: ui.ImageByteFormat.png))!
-        .buffer
-        .asUint8List();
-    image.dispose();
-    picture.dispose();
+    imageBytes = await _png(4, 3);
   });
   setUp(() {
     SharedPreferences.setMockInitialValues({});
@@ -265,6 +274,54 @@ void main() {
     await tester.pumpAndSettle();
     expect(latest, findsNothing);
     expect(tester.takeException(), isNull);
+    await tester.pumpWidget(const SizedBox.shrink());
+  });
+
+  testWidgets('sent photos decode at thumbnail size until tapped',
+      (tester) async {
+    final photo = (await tester.runAsync(() => _png(2400, 1800)))!;
+    model.previews[_image.id] = photo;
+    model.show(_chatA, history: [
+      Message(role: 'user', files: const [_image]),
+    ]);
+    await _pump(tester, model, dpr: 3);
+
+    final photos = find.byWidgetPredicate((widget) {
+      if (widget is! Image || widget.image is! ResizeImage) return false;
+      final source = (widget.image as ResizeImage).imageProvider;
+      return source is MemoryImage && identical(source.bytes, photo);
+    });
+    Future<void> checkPixels(Finder finder, int width, int height) async {
+      final raw = find.descendant(of: finder, matching: find.byType(RawImage));
+      for (var i = 0; i < 100; i++) {
+        if (tester.widget<RawImage>(raw).image != null) break;
+        await tester.runAsync(
+            () => Future<void>.delayed(const Duration(milliseconds: 20)));
+        await tester.pump();
+      }
+      final decoded = tester.widget<RawImage>(raw).image!;
+      expect(decoded.width, width);
+      expect(decoded.height, height);
+    }
+
+    expect(photos, findsOneWidget);
+    await checkPixels(photos, 480, 360);
+    expect(tester.getSize(photos), const Size(160, 120));
+    await tester.tap(photos);
+    await tester.pumpAndSettle();
+    final preview =
+        find.descendant(of: find.byType(InteractiveViewer), matching: photos);
+    await checkPixels(preview, 2048, 1536);
+    final provider = tester.widget<Image>(preview).image;
+    await tester.tap(preview);
+    await tester.pumpAndSettle();
+    expect(find.byType(InteractiveViewer), findsNothing);
+    expect(
+        (await provider.obtainCacheStatus(
+                configuration: ImageConfiguration.empty))
+            ?.tracked,
+        isFalse);
+    expect(model.previews[_image.id], same(photo));
     await tester.pumpWidget(const SizedBox.shrink());
   });
 

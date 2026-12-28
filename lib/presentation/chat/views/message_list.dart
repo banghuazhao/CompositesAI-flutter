@@ -371,42 +371,72 @@ class _MessageListState extends State<MessageList> {
 
   Widget _buildMessageImageThumb(ChatViewModel viewModel, ChatFile file) {
     final bytes = viewModel.pendingImageBytes[file.id];
+    const size = Size(160, 120);
+    final density = MediaQuery.devicePixelRatioOf(context).clamp(1.0, 4.0);
+    final hasImage = bytes != null && bytes.isNotEmpty;
+    Widget placeholder() => Center(
+          child: Icon(
+            Icons.image_outlined,
+            size: 36,
+            color: Theme.of(context).colorScheme.onSurfaceVariant,
+          ),
+        );
     return GestureDetector(
-      onTap: bytes != null ? () => _showFullImage(bytes) : null,
+      onTap: hasImage ? () => _showFullImage(bytes) : null,
       child: Container(
-        width: 160,
-        height: 120,
+        width: size.width,
+        height: size.height,
         decoration: BoxDecoration(
           borderRadius: BorderRadius.circular(ChatReadingStyle.codeRadius),
           color: Theme.of(context).colorScheme.surfaceContainerHighest,
         ),
         child: ClipRRect(
           borderRadius: BorderRadius.circular(ChatReadingStyle.codeRadius),
-          child: bytes != null
-              ? Image.memory(bytes, fit: BoxFit.cover)
-              : Center(
-                  child: Icon(
-                    Icons.image_outlined,
-                    size: 36,
-                    color: Theme.of(context).colorScheme.onSurfaceVariant,
+          child: hasImage
+              ? Image(
+                  image: ResizeImage(
+                    MemoryImage(bytes),
+                    width: (size.width * density).ceil(),
+                    height: (size.height * density).ceil(),
+                    policy: ResizeImagePolicy.fit,
                   ),
-                ),
+                  fit: BoxFit.cover,
+                  errorBuilder: (_, __, ___) => placeholder(),
+                )
+              : placeholder(),
         ),
       ),
     );
   }
 
-  void _showFullImage(Uint8List bytes) {
-    showDialog(
-      context: context,
-      builder: (_) => Dialog(
-        backgroundColor: Colors.transparent,
-        child: GestureDetector(
-          onTap: () => Navigator.pop(context),
-          child: InteractiveViewer(child: Image.memory(bytes)),
-        ),
-      ),
+  Future<void> _showFullImage(Uint8List bytes) async {
+    // Match the composer preview budget. Uploads still use the original bytes.
+    final preview = ResizeImage(
+      MemoryImage(bytes),
+      width: 2048,
+      height: 2048,
+      policy: ResizeImagePolicy.fit,
     );
+    try {
+      await showDialog<void>(
+        context: context,
+        builder: (dialogContext) => Dialog(
+          backgroundColor: Colors.transparent,
+          child: GestureDetector(
+            onTap: () => Navigator.pop(dialogContext),
+            child: InteractiveViewer(
+              child: Image(
+                image: preview,
+                errorBuilder: (_, __, ___) =>
+                    const Icon(Icons.image_not_supported_outlined, size: 48),
+              ),
+            ),
+          ),
+        ),
+      );
+    } finally {
+      await preview.evict();
+    }
   }
 
   bool _messageCurrent(
