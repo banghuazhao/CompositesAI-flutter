@@ -1,5 +1,6 @@
 package com.banghuazhao.swiftcomp
 
+import android.os.Bundle
 import android.content.pm.PackageManager
 import android.os.Build
 import android.util.Base64
@@ -9,6 +10,11 @@ import io.flutter.plugin.common.MethodChannel
 import java.security.MessageDigest
 
 class MainActivity : FlutterActivity() {
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        lifecycle.addObserver(PlayUpdates(this))
+    }
+
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
         super.configureFlutterEngine(flutterEngine)
         MethodChannel(

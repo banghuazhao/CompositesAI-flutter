@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="play_update_ready">The update is ready. Restart the app now to install it?</string>
+    <string name="play_update_restart">Restart</string>
+</resources>
