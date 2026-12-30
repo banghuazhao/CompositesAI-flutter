@@ -115,7 +115,7 @@ class _CalculatorFormState extends State<CalculatorForm> {
     ({String message, bool isError})? feedback;
     try {
       final inputs = widget.captureInputs!();
-      final name = await _requestSetupName(context);
+      final name = await requestSetupName(context);
       if (!mounted || name == null) return;
       await CalculatorSetupStore.save(CalculatorSetup.capture(
         name: name,
@@ -253,54 +253,6 @@ class _CalculatorFormState extends State<CalculatorForm> {
       ),
     );
   }
-}
-
-Future<String?> _requestSetupName(BuildContext context) {
-  final formKey = GlobalKey<FormState>();
-  final strings = S.of(context);
-  var name = '';
-  return showDialog<String>(
-    context: context,
-    builder: (dialogContext) {
-      void submit() {
-        if (ModalRoute.of(dialogContext)?.isCurrent == true &&
-            formKey.currentState?.validate() == true) {
-          Navigator.pop(dialogContext, name.trim());
-        }
-      }
-
-      return AlertDialog(
-        title: Text(strings.Calculator_save_setup),
-        scrollable: true,
-        content: Form(
-          key: formKey,
-          child: TextFormField(
-            autofocus: true,
-            textCapitalization: TextCapitalization.sentences,
-            textInputAction: TextInputAction.done,
-            decoration:
-                InputDecoration(labelText: strings.Calculator_setup_name),
-            onChanged: (value) => name = value,
-            onFieldSubmitted: (_) => submit(),
-            validator: (value) => value == null || value.trim().isEmpty
-                ? strings.Calculator_setup_name_required
-                : null,
-          ),
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(dialogContext),
-            child:
-                Text(MaterialLocalizations.of(dialogContext).cancelButtonLabel),
-          ),
-          FilledButton(
-            onPressed: submit,
-            child: Text(strings.Chat_save),
-          ),
-        ],
-      );
-    },
-  );
 }
 
 /// Forwards the editor's unit scope across the Navigator route boundary.

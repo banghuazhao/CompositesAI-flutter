@@ -73,9 +73,9 @@ class _LocalizedModel extends ChatViewModel {
   }
 
   @override
-  Future<bool> copyShareLink(Chat chat) async {
+  Future<String?> createChatShareLink(Chat chat) async {
     shared++;
-    return true;
+    return 'https://example.test/s/shared';
   }
 }
 
@@ -184,8 +184,13 @@ void main() {
         await _tap(tester, find.byTooltip(strings.Chat_export_conversation));
         expect(find.text(strings.Chat_share_markdown), findsOneWidget);
         expect(find.text(strings.Chat_share_pdf), findsOneWidget);
-        Navigator.of(tester.element(find.byType(ChatScreen))).pop();
-        await tester.pumpAndSettle();
+        expect(find.text(strings.Chat_history_export_more), findsOneWidget);
+        await _tap(tester, find.text(strings.Chat_share_markdown));
+        expect(find.text(strings.Chat_history_export_ready), findsOneWidget);
+        expect(find.text(strings.Chat_history_export_summary(1, 2)),
+            findsOneWidget);
+        await _tap(tester, find.byKey(const Key('chat-history-export-close')));
+        expect(model.shared, 0);
 
         await _tap(tester, find.byTooltip(strings.Chat_add_attachment));
         for (final label in [

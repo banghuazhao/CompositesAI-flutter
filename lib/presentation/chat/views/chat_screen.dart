@@ -5,7 +5,6 @@ import 'package:domain/chat/chat_use_case.dart';
 import 'package:domain/chat/entities/chat_file.dart';
 import 'package:domain/chat/entities/chat_knowledge.dart';
 import 'package:domain/chat/entities/chat_model.dart';
-import 'package:domain/chat/entities/message.dart';
 import 'package:flutter/foundation.dart' show listEquals;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -21,11 +20,14 @@ import 'package:swiftcomp/util/platform_support.dart';
 import '../../auth/login_page.dart';
 import '../../conponents/base64-image.dart';
 import '../../settings/views/settings_page.dart';
+import '../../tools/model/unit_system.dart';
 import '../../tools/page/tool_page.dart';
-import '../../../util/export/file_share.dart';
+import '../../tools/widget/unit_system_picker.dart';
 import '../controllers/chat_attachment_controller.dart';
-import '../model/chat_export.dart';
+import '../controllers/chat_dictation.dart';
+import '../model/chat_export_bundle.dart';
 import '../model/chat_input_check.dart';
+import '../model/chat_message_search.dart';
 import '../viewModels/chat_view_model.dart';
 import 'chat_error_snack_bar.dart';
 import 'chat_clear_draft_button.dart';
@@ -33,7 +35,7 @@ import 'chat_composer_layout.dart';
 import 'chat_composer_more_menu.dart';
 import 'chat_expanded_composer.dart';
 import 'chat_header_title.dart';
-import 'chat_hero.dart';
+import 'chat_guest_view.dart';
 import 'chat_input_check_dialog.dart';
 import 'chat_layout.dart';
 import 'chat_suggested_draft.dart';
@@ -42,7 +44,13 @@ import 'chat_list.dart';
 import 'chat_welcome_view.dart';
 import 'knowledge_document_page.dart';
 import 'chat_latest_button.dart';
+import 'chat_history_switcher.dart';
+import 'chat_history_export.dart';
+import 'chat_history_share.dart';
+import 'chat_reading_position.dart';
+import 'chat_search_navigation.dart';
 import 'chat_search_sheet.dart';
+import 'chat_turn_navigation.dart';
 import 'pending_image_attachment.dart';
 
 class ChatScreen extends StatefulWidget {
@@ -190,7 +198,7 @@ class _KnowledgePickerCard extends StatelessWidget {
   }
 }
 
-enum _ExportFormat { markdown, pdf }
+enum _ExportAction { markdown, pdf, more, link }
 
 class _ChatScreenState extends State<ChatScreen>
     with
@@ -202,7 +210,9 @@ class _ChatScreenState extends State<ChatScreen>
   bool get wantKeepAlive => true;
   TextEditingController get textController => viewModel.composerTextController;
   final FocusNode focusNode = FocusNode();
+  final _chatFocus = FocusNode(debugLabel: 'Chat shortcuts');
   final GlobalKey _inputBarKey = GlobalKey();
+  final GlobalKey _historyDrawerKey = GlobalKey();
   double _inputBarHeight = 120;
   bool _inputBarMeasurementScheduled = false;
   int? _lastPresentedErrorId;
@@ -211,6 +221,7 @@ class _ChatScreenState extends State<ChatScreen>
 
   // Voice input
   final SpeechToText _speech = SpeechToText();
+  ChatDictation? _dictation;
   bool _isListening = false;
   bool _startingVoiceInput = false;
   int _voiceInputRevision = 0;
@@ -221,8 +232,11 @@ class _ChatScreenState extends State<ChatScreen>
   Future<void>? _voiceStopping;
   SpeechErrorListener? _voiceErrorListener;
   SpeechStatusListener? _voiceStatusListener;
-  bool _isExporting = false;
   bool _isSearchOpen = false;
+  ChatSearchNavigation? _search;
+  int _restoreReadingRevision = 0;
+  final _readingHistory = ChatReadingHistory();
+  ChatTurnNavigation? _turn;
   bool _isComposerExpanded = false;
   ({(Object, int) scope, Object token})? _composerSubmission;
   late AnimationController _pulseController;
@@ -248,12 +262,15 @@ class _ChatScreenState extends State<ChatScreen>
       CurvedAnimation(parent: _pulseController, curve: Curves.easeInOut),
     );
     viewModel.addListener(_onChatContextChanged);
+    viewModel.responseUpdates.addListener(_onResponseChanged);
   }
 
   @override
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
     viewModel.removeListener(_onChatContextChanged);
+    viewModel.responseUpdates.removeListener(_onResponseChanged);
+    _dictation?.dispose();
     _voiceInputRevision++;
     if (identical(_speech.errorListener, _voiceErrorListener)) {
       _speech.errorListener = null;
@@ -262,6 +279,7 @@ class _ChatScreenState extends State<ChatScreen>
       _speech.statusListener = null;
     }
     focusNode.dispose();
+    _chatFocus.dispose();
     _pulseController.dispose();
     _speech.cancel().catchError((Object error) {
       debugPrint('Stopping voice input failed: $error');
@@ -273,13 +291,21 @@ class _ChatScreenState extends State<ChatScreen>
     if (!mounted ||
         viewModel.isDisposed ||
         !viewModel.isLoggedIn ||
+        viewModel.isUploadingFile ||
+        viewModel.isLoadingMessages ||
+        viewModel.isChangingBranch ||
+        viewModel.isSendingMessage ||
         _isComposerExpanded ||
         ModalRoute.of(context)?.isCurrent != true ||
         _startingVoiceInput ||
         _isListening) {
       return;
     }
+    final composing = textController.value.composing;
+    if (composing.isValid && !composing.isCollapsed) return;
     final revision = ++_voiceInputRevision;
+    _dictation?.dispose();
+    _dictation = ChatDictation(textController, _invalidateVoiceInput);
     _voiceInputSession = viewModel.chatSessionKey;
     _voiceInputConversation = viewModel.selectedChat?.id;
     _voiceComposerReplacementRevision = viewModel.composerReplacementRevision;
@@ -340,11 +366,7 @@ class _ChatScreenState extends State<ChatScreen>
       await _speech.listen(
         onResult: (result) {
           if (!_isCurrentVoiceInput(revision)) return;
-          textController.text = result.recognizedWords;
-          textController.selection = TextSelection.fromPosition(
-            TextPosition(offset: textController.text.length),
-          );
-          setState(() {});
+          _dictation?.accept(result.recognizedWords);
         },
         listenOptions: SpeechListenOptions(
           listenFor: const Duration(seconds: 60),
@@ -355,7 +377,7 @@ class _ChatScreenState extends State<ChatScreen>
     } catch (error) {
       if (!_isCurrentVoiceInput(revision)) return;
       debugPrint('Voice input failed: $error');
-      _resetVoiceInput();
+      _invalidateVoiceInput();
       _showVoiceInputError();
     } finally {
       if (identical(_voiceInitialization, initialization)) {
@@ -375,7 +397,19 @@ class _ChatScreenState extends State<ChatScreen>
       _voiceComposerReplacementRevision ==
           viewModel.composerReplacementRevision;
 
+  void _onResponseChanged() {
+    if (_search?.isCurrent(viewModel) == false ||
+        _turn?.isCurrent(viewModel) == false) {
+      _closeNavigation();
+    }
+  }
+
   void _onChatContextChanged() {
+    if (viewModel.isDisposed || !viewModel.isLoggedIn) _readingHistory.clear();
+    // The Consumer rebuilds on the same notification. Never carry a result
+    // across a chat, branch, account or message replacement.
+    if (_search?.isCurrent(viewModel) == false) _search = null;
+    if (_turn?.isCurrent(viewModel) == false) _turn = null;
     // A recognizer may report notListening before its final result. Keep
     // tracking that attempt until it is invalidated, even after its UI stops.
     if (_voiceInputSession != null &&
@@ -385,6 +419,8 @@ class _ChatScreenState extends State<ChatScreen>
   }
 
   void _invalidateVoiceInput() {
+    _dictation?.dispose();
+    _dictation = null;
     _voiceInputRevision++;
     _voiceInputSession = null;
     _voiceInputConversation = null;
@@ -457,6 +493,14 @@ class _ChatScreenState extends State<ChatScreen>
           _lastPresentedErrorId = activeError.id;
           WidgetsBinding.instance.addPostFrameCallback((_) {
             if (!mounted || viewModel.activeError?.id != activeError.id) return;
+            final issue = viewModel.responseIssue;
+            if (issue != null &&
+                issue.inline &&
+                identical(issue.failure, activeError.failure)) {
+              // The durable action sits with its question or partial answer.
+              viewModel.dismissError(activeError.id);
+              return;
+            }
             final messenger = ScaffoldMessenger.of(context);
             messenger.hideCurrentSnackBar();
             final controller = messenger.showSnackBar(
@@ -477,18 +521,23 @@ class _ChatScreenState extends State<ChatScreen>
         }
 
         return Focus(
+          focusNode: _chatFocus,
           autofocus: true,
           skipTraversal: true,
           includeSemantics: false,
           onKeyEvent: _handleChatKeyEvent,
           child: Scaffold(
             appBar: _buildAppBar(context),
-            drawer: viewModel.isLoggedIn ? const ChatList() : null,
+            drawer:
+                viewModel.isLoggedIn ? ChatList(key: _historyDrawerKey) : null,
             body: Stack(
               children: [
                 if (viewModel.isLoggedIn) ...[
                   Positioned.fill(
-                    child: viewModel.selectedChat != null
+                    child: viewModel.selectedChat != null ||
+                            viewModel.hasUnsentPrompt ||
+                            (viewModel.isSendingMessage &&
+                                viewModel.messages.isNotEmpty)
                         ? (viewModel.isLoadingMessages
                             ? const Center(child: CircularProgressIndicator())
                             : ChatLatestOverlay(
@@ -498,11 +547,20 @@ class _ChatScreenState extends State<ChatScreen>
                                   viewModel.chatSessionKey,
                                   viewModel.chatSelectionRevision
                                 ),
-                                keepLatestVisible: true,
+                                keepLatestVisible:
+                                    _search == null && _turn == null,
+                                isStreaming: viewModel.isSendingMessage,
+                                onJumpToLatest: _closeNavigation,
                                 isConversationLoaded: viewModel.isLoggedIn &&
                                     !viewModel.isLoadingMessages,
                                 bottomOffset: _inputBarHeight + 12,
                                 child: MessageList(
+                                  readingHistory: _readingHistory,
+                                  searchTarget: _search?.selection.match,
+                                  restoreReadingRevision:
+                                      _restoreReadingRevision,
+                                  turnTarget: _turn,
+                                  onViewSource: _goToTurn,
                                   onBeforeReuse: () {
                                     if (_voiceInputSession != null) {
                                       _invalidateVoiceInput();
@@ -521,9 +579,21 @@ class _ChatScreenState extends State<ChatScreen>
                               ))
                         : _buildWelcome(),
                   ),
-                  Positioned(left: 0, right: 0, bottom: 0, child: inputBar()),
+                  Positioned.fill(
+                    child: LayoutBuilder(
+                      builder: (_, constraints) => Align(
+                        alignment: Alignment.bottomCenter,
+                        child: inputBar(constraints.maxHeight),
+                      ),
+                    ),
+                  ),
                 ] else
-                  noLoginView(),
+                  Positioned.fill(
+                    child: ChatGuestView(
+                      onSignIn: _openLogin,
+                      onOpenCalculators: _openCompositeCalculators,
+                    ),
+                  ),
               ],
             ),
           ),
@@ -540,11 +610,70 @@ class _ChatScreenState extends State<ChatScreen>
         !viewModel.isLoadingMessages &&
         viewModel.messages.isNotEmpty;
     final isWide = MediaQuery.sizeOf(context).width >= 600;
+    final search = _search;
+    final turn = _turn;
+    PreferredSizeWidget? toolbar;
+    if (turn != null) {
+      toolbar = ChatTurnToolbar(
+        navigation: turn,
+        onShowTurns: () {
+          if (identical(_turn, turn)) _openTurns();
+        },
+        onNavigate: (target) {
+          if (identical(_turn, turn)) _goToTurn(target);
+        },
+        onClose: () {
+          if (identical(_turn, turn)) _closeNavigation();
+        },
+      );
+    } else if (search != null) {
+      toolbar = ChatSearchToolbar(
+        navigation: search,
+        onResults: () {
+          if (_search == search) _openChatSearch();
+        },
+        onStep: (step) => _stepSearch(search, step),
+        onRestore: () {
+          if (_search != search ||
+              !_canFindInChat ||
+              !search.isCurrent(viewModel)) {
+            return;
+          }
+          _chatFocus.requestFocus();
+          setState(() {
+            _search = null;
+            _restoreReadingRevision++;
+          });
+        },
+        onClose: () {
+          if (_search == search) _closeNavigation();
+        },
+      );
+    }
+    final hasTurns = hasMessages &&
+        viewModel.messages
+            .where((message) => message.role == 'user')
+            .skip(1)
+            .isNotEmpty;
     return AppBar(
       centerTitle: false,
+      bottom: toolbar,
+      leading: viewModel.isLoggedIn
+          ? Builder(
+              builder: (context) => IconButton(
+                    key: const Key('chat-open-history'),
+                    tooltip:
+                        MaterialLocalizations.of(context).openAppDrawerTooltip,
+                    onPressed: Scaffold.of(context).openDrawer,
+                    onLongPress: () =>
+                        showChatHistorySwitcher(context, viewModel),
+                    icon: const DrawerButtonIcon(),
+                  ))
+          : null,
       titleSpacing: viewModel.isLoggedIn ? AppSpacing.xxs : AppSpacing.md,
       title: viewModel.isLoggedIn
-          ? ChatHeaderTitle(viewModel: viewModel)
+          ? ChatHeaderTitle(
+              viewModel: viewModel, onShowTurns: hasTurns ? _openTurns : null)
           : Row(
               children: [
                 ClipRRect(
@@ -553,18 +682,22 @@ class _ChatScreenState extends State<ChatScreen>
                     'images/app_icon.png',
                     width: 30,
                     height: 30,
+                    cacheWidth: 96,
                     excludeFromSemantics: true,
                   ),
                 ),
                 const SizedBox(width: AppSpacing.xs),
-                Flexible(child: ChatHeaderTitle(viewModel: viewModel)),
+                const Flexible(
+                  child: Text('CompositesAI',
+                      maxLines: 1, overflow: TextOverflow.ellipsis),
+                ),
               ],
             ),
       actionsPadding: const EdgeInsetsDirectional.only(end: AppSpacing.sm),
       shape: Border(bottom: BorderSide(color: scheme.outlineVariant)),
       actions: [
         if (viewModel.isLoggedIn) ...[
-          if (hasConversation)
+          if (hasConversation || viewModel.hasUnsentPrompt)
             IconButton(
               tooltip: strings?.Chat_new_chat ?? 'New chat',
               icon: const Icon(Icons.edit_square, size: 21),
@@ -573,7 +706,7 @@ class _ChatScreenState extends State<ChatScreen>
                 viewModel.onTapNewChat();
               },
             ),
-          if (!hasConversation || isWide)
+          if ((!hasConversation && !viewModel.hasUnsentPrompt) || isWide)
             IconButton(
               tooltip: strings?.Chat_composite_calculators ??
                   'Composite Calculators',
@@ -589,7 +722,8 @@ class _ChatScreenState extends State<ChatScreen>
             ),
           if (hasMessages) _buildExportMenu(),
           _buildAccountButton(context),
-        ],
+        ] else if (context.read<UnitSettings?>() != null)
+          const UnitSystemButton(),
       ],
     );
   }
@@ -665,7 +799,16 @@ class _ChatScreenState extends State<ChatScreen>
   Widget _buildWelcome() {
     final session = viewModel.chatSessionKey;
     final selection = viewModel.chatSelectionRevision;
-    final questions = List<String>.of(viewModel.defaultQuestions);
+    final strings = S.maybeOf(context);
+    final sources = List<String>.of(viewModel.defaultQuestions);
+    final tasks = List<int?>.generate(
+      sources.length,
+      viewModel.suggestedQuestionTaskIndex,
+    );
+    final questions = [
+      for (var i = 0; i < sources.length; i++)
+        localizedChatStarter(strings, tasks[i]) ?? sources[i],
+    ];
     bool current() =>
         mounted &&
         !viewModel.isDisposed &&
@@ -677,23 +820,24 @@ class _ChatScreenState extends State<ChatScreen>
     return ChatWelcomeView(
       user: viewModel.user,
       questions: questions,
-      taskIndices: [
-        for (var index = 0; index < questions.length; index++)
-          viewModel.suggestedQuestionTaskIndex(index),
-      ],
+      taskIndices: tasks,
       bottomPadding: _inputBarHeight,
       onQuestionSelected: (index) async {
         if (!current() ||
             index < 0 ||
             index >= questions.length ||
             index >= viewModel.defaultQuestions.length ||
-            questions[index] != viewModel.defaultQuestions[index]) {
+            sources[index] != viewModel.defaultQuestions[index]) {
           return;
         }
         if (_voiceInputSession != null) _invalidateVoiceInput();
         if (!current()) return;
-        final applied =
-            await useChatSuggestionAsDraft(context, viewModel, index);
+        final applied = await useChatSuggestionAsDraft(
+          context,
+          viewModel,
+          index,
+          question: questions[index],
+        );
         if (applied && current()) {
           focusNode.requestFocus();
           _scheduleInputBarMeasurement();
@@ -705,106 +849,62 @@ class _ChatScreenState extends State<ChatScreen>
   Widget _buildExportMenu() {
     final session = viewModel.chatSessionKey;
     final selection = viewModel.chatSelectionRevision;
-    return PopupMenuButton<_ExportFormat>(
-      tooltip:
-          S.maybeOf(context)?.Chat_export_conversation ?? 'Export conversation',
-      icon: _isExporting
-          ? const SizedBox(
-              width: 18,
-              height: 18,
-              child: CircularProgressIndicator(strokeWidth: 2),
-            )
-          : const Icon(Icons.ios_share_rounded),
-      enabled: !_isExporting &&
-          !viewModel.isSendingMessage &&
-          !viewModel.isChangingBranch,
-      onSelected: (format) {
-        if (mounted &&
-            !viewModel.isDisposed &&
-            viewModel.chatSessionKey == session &&
-            viewModel.chatSelectionRevision == selection) {
-          _exportConversation(format);
+    final chat = viewModel.selectedChat;
+    final s = S.maybeOf(context) ?? S();
+    PopupMenuItem<_ExportAction> option(
+            _ExportAction action, IconData icon, String label) =>
+        PopupMenuItem(
+          value: action,
+          child: Row(children: [
+            Icon(icon, size: 21),
+            const SizedBox(width: 12),
+            Expanded(child: Text(label)),
+          ]),
+        );
+    return PopupMenuButton<_ExportAction>(
+      tooltip: s.Chat_export_conversation,
+      icon: const Icon(Icons.ios_share_rounded),
+      enabled: chat != null && viewModel.canExportChat(chat),
+      onSelected: (action) {
+        if (!mounted ||
+            chat == null ||
+            viewModel.isDisposed ||
+            viewModel.chatSessionKey != session ||
+            viewModel.chatSelectionRevision != selection ||
+            !viewModel.canExportChat(chat)) {
+          return;
+        }
+        FocusScope.of(context).unfocus();
+        if (action == _ExportAction.link) {
+          showChatShare(context, viewModel, chat);
+        } else {
+          showChatExport(context, viewModel, [chat],
+              initialFormat: switch (action) {
+                _ExportAction.markdown => ChatExportFormat.markdown,
+                _ExportAction.pdf => ChatExportFormat.pdf,
+                _ => null,
+              });
         }
       },
       itemBuilder: (context) => [
-        PopupMenuItem(
-          value: _ExportFormat.markdown,
-          child: ListTile(
-            leading: const Icon(Icons.notes_rounded),
-            title: Text(
-              S.maybeOf(context)?.Chat_share_markdown ?? 'Share as Markdown',
-            ),
-            contentPadding: EdgeInsets.zero,
-          ),
-        ),
-        PopupMenuItem(
-          value: _ExportFormat.pdf,
-          child: ListTile(
-            leading: const Icon(Icons.picture_as_pdf_outlined),
-            title: Text(S.maybeOf(context)?.Chat_share_pdf ?? 'Share as PDF'),
-            contentPadding: EdgeInsets.zero,
-          ),
-        ),
+        option(
+            _ExportAction.markdown, Icons.notes_rounded, s.Chat_share_markdown),
+        option(
+            _ExportAction.pdf, Icons.picture_as_pdf_outlined, s.Chat_share_pdf),
+        option(_ExportAction.more, Icons.download_outlined,
+            s.Chat_history_export_more),
+        const PopupMenuDivider(),
+        option(
+            _ExportAction.link, Icons.link_rounded, s.Chat_history_share_link),
       ],
     );
   }
 
-  Future<void> _exportConversation(_ExportFormat format) async {
-    final chat = viewModel.selectedChat;
-    if (chat == null ||
-        _isExporting ||
-        viewModel.isLoadingMessages ||
-        viewModel.isChangingBranch ||
-        viewModel.isSendingMessage) {
-      return;
-    }
-    final messages = List<Message>.from(viewModel.messages);
-    final messenger = ScaffoldMessenger.of(context);
-    final exportFailureMessage = S.maybeOf(context)?.Chat_export_failed ??
-        'Could not export this conversation.';
-    setState(() => _isExporting = true);
-    try {
-      switch (format) {
-        case _ExportFormat.markdown:
-          await FileShare.shareText(
-            context,
-            text: ChatExport.toMarkdown(title: chat.title, messages: messages),
-            fileName: FileShare.safeFileName(chat.title, 'md'),
-            mimeType: 'text/markdown',
-            subject: chat.title,
-          );
-        case _ExportFormat.pdf:
-          final bytes = await ChatExport.toPdf(
-            title: chat.title,
-            messages: messages,
-          );
-          if (!mounted) return;
-          await FileShare.shareBytes(
-            context,
-            bytes: bytes,
-            fileName: FileShare.safeFileName(chat.title, 'pdf'),
-            mimeType: 'application/pdf',
-            subject: chat.title,
-          );
-      }
-    } catch (error) {
-      debugPrint('Export conversation failed: $error');
-      messenger.showSnackBar(SnackBar(content: Text(exportFailureMessage)));
-    } finally {
-      if (mounted) setState(() => _isExporting = false);
-    }
-  }
-
-  Widget inputBar() {
+  Widget inputBar(double availableHeight) {
     final hPad =
         ChatLayout.horizontalPaddingFor(MediaQuery.sizeOf(context).width);
     final bottomInset = MediaQuery.paddingOf(context).bottom;
-    final editorHeight = ((MediaQuery.sizeOf(context).height -
-                MediaQuery.viewInsetsOf(context).bottom -
-                MediaQuery.paddingOf(context).top -
-                kToolbarHeight) *
-            0.4)
-        .clamp(64.0, 240.0);
+    final editorHeight = (availableHeight * .36).clamp(52.0, 240.0);
     final session = viewModel.chatSessionKey;
     final selection = viewModel.chatSelectionRevision;
     return NotificationListener<SizeChangedLayoutNotification>(
@@ -813,74 +913,111 @@ class _ChatScreenState extends State<ChatScreen>
         return false;
       },
       child: SizeChangedLayoutNotifier(
-        child: Container(
+        child: ColoredBox(
           key: _inputBarKey,
           color: Theme.of(context).scaffoldBackgroundColor,
-          padding: EdgeInsets.fromLTRB(
-            hPad,
-            0,
-            hPad,
-            bottomInset > 0 ? bottomInset : AppSpacing.sm,
-          ),
-          child: ChatClearDraftButton(
-            viewModel: viewModel,
-            isAvailable: () => mounted && !_isComposerExpanded,
-            onBeforeClear: () {
-              if (_voiceInputSession != null) _invalidateVoiceInput();
-            },
-            onDraftChanged: () {
-              if (mounted &&
-                  !viewModel.isDisposed &&
-                  !_isComposerExpanded &&
-                  ModalRoute.of(context)?.isCurrent == true) {
-                focusNode.requestFocus();
-                _scheduleInputBarMeasurement();
-              }
-            },
-            builder: (context, onClear, undoNotice) => Column(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                if (undoNotice != null) ...[
-                  undoNotice,
-                  const SizedBox(height: AppSpacing.xs),
-                ],
-                _buildPendingFiles(editorHeight.clamp(72.0, 160.0)),
-                _ComposerSurface(
-                  focusNode: focusNode,
-                  child: ChatComposerLayout(
-                    controller: textController,
+          // A landscape keyboard, attachments and a quote can exceed the
+          // available height. Keep the editor and Send reachable at the end.
+          child: SingleChildScrollView(
+            primary: false,
+            reverse: true,
+            physics: const ClampingScrollPhysics(),
+            padding: EdgeInsets.fromLTRB(
+              hPad,
+              6,
+              hPad,
+              bottomInset > 0 ? bottomInset : AppSpacing.sm,
+            ),
+            child: ChatClearDraftButton(
+              viewModel: viewModel,
+              quoteInBanner: true,
+              isAvailable: () => mounted && !_isComposerExpanded,
+              onBeforeClear: () {
+                if (_voiceInputSession != null) _invalidateVoiceInput();
+              },
+              onDraftChanged: () {
+                if (mounted &&
+                    !viewModel.isDisposed &&
+                    !_isComposerExpanded &&
+                    ModalRoute.of(context)?.isCurrent == true) {
+                  focusNode.requestFocus();
+                  _scheduleInputBarMeasurement();
+                }
+              },
+              composerBuilder: (context, onClear, removeQuote, undoNotice) =>
+                  Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  if (undoNotice != null) ...[
+                    undoNotice,
+                    const SizedBox(height: AppSpacing.xs),
+                  ],
+                  _buildPendingFiles(editorHeight.clamp(72.0, 160.0)),
+                  _ComposerSurface(
                     focusNode: focusNode,
-                    readOnly: _isComposerExpanded,
-                    editorHeight: editorHeight,
-                    onKeyEvent: _handleComposerKeyEvent,
-                    attachment: _buildAttachButton(),
-                    more: ChatComposerMoreMenu(
+                    child: ChatComposerLayout(
                       key: ValueKey((viewModel, session, selection)),
-                      onClear: onClear,
-                      onExpand: _isComposerExpanded
-                          ? null
-                          : () {
-                              if (!mounted ||
-                                  viewModel.isDisposed ||
-                                  viewModel.chatSessionKey != session ||
-                                  viewModel.chatSelectionRevision !=
-                                      selection ||
-                                  ModalRoute.of(context)?.isCurrent != true) {
-                                return;
-                              }
-                              _expandComposer();
-                            },
-                    ),
-                    modelPicker:
-                        viewModel.isAdmin && viewModel.shouldShowModelSelector
-                            ? viewModel.canSelectModels
-                                ? _buildModelPickerButton()
-                                : _buildModelLoadingChip()
+                      controller: textController,
+                      focusNode: focusNode,
+                      readOnly: _isComposerExpanded,
+                      editorHeight: editorHeight,
+                      onKeyEvent: _handleComposerKeyEvent,
+                      attachment: _buildAttachButton(),
+                      removeQuote: removeQuote,
+                      more: ChatComposerMoreMenu(
+                        key: ValueKey((viewModel, session, selection)),
+                        onClear: onClear,
+                        onDictate: _isListening ||
+                                _isComposerExpanded ||
+                                !_canSendMessage() ||
+                                !textController.value.composing.isCollapsed &&
+                                    textController.value.composing.isValid
+                            ? null
+                            : () {
+                                if (!mounted ||
+                                    viewModel.isDisposed ||
+                                    viewModel.chatSessionKey != session ||
+                                    viewModel.chatSelectionRevision !=
+                                        selection) {
+                                  return;
+                                }
+                                _startListening();
+                              },
+                        // Selection handles can otherwise cover menu actions.
+                        onOpen: () {
+                          if (!textController.selection.isCollapsed) {
+                            focusNode.unfocus();
+                          }
+                        },
+                        onCalculators: viewModel.selectedChat != null &&
+                                MediaQuery.sizeOf(context).width < 600
+                            ? _openCompositeCalculators
                             : null,
-                    primaryAction: _buildRightButton(),
+                        onExpand: _isComposerExpanded
+                            ? null
+                            : () {
+                                if (!mounted ||
+                                    viewModel.isDisposed ||
+                                    viewModel.chatSessionKey != session ||
+                                    viewModel.chatSelectionRevision !=
+                                        selection ||
+                                    ModalRoute.of(context)?.isCurrent != true) {
+                                  return;
+                                }
+                                _expandComposer();
+                              },
+                      ),
+                      modelPicker:
+                          viewModel.isAdmin && viewModel.shouldShowModelSelector
+                              ? viewModel.canSelectModels
+                                  ? _buildModelPickerButton()
+                                  : _buildModelLoadingChip()
+                              : null,
+                      primaryAction: _buildRightButton(),
+                    ),
                   ),
-                ),
-              ],
+                ],
+              ),
             ),
           ),
         ),
@@ -940,31 +1077,120 @@ class _ChatScreenState extends State<ChatScreen>
       ModalRoute.of(context)?.isCurrent == true;
 
   KeyEventResult _handleChatKeyEvent(FocusNode node, KeyEvent event) {
-    if (event is! KeyDownEvent || event.logicalKey != LogicalKeyboardKey.keyF) {
-      return KeyEventResult.ignored;
+    if (event is KeyDownEvent &&
+        event.logicalKey == LogicalKeyboardKey.escape &&
+        (_search != null || _turn != null) &&
+        _canFindInChat &&
+        !focusNode.hasFocus) {
+      _closeNavigation();
+      return KeyEventResult.handled;
     }
+    if (event is! KeyDownEvent) return KeyEventResult.ignored;
     final keyboard = HardwareKeyboard.instance;
-    if (keyboard.isShiftPressed ||
-        keyboard.isAltPressed ||
-        keyboard.isControlPressed == keyboard.isMetaPressed ||
-        !_canFindInChat) {
+    if (event.logicalKey == LogicalKeyboardKey.keyK &&
+        keyboard.isControlPressed != keyboard.isMetaPressed &&
+        !keyboard.isAltPressed &&
+        !keyboard.isShiftPressed &&
+        viewModel.isLoggedIn &&
+        !viewModel.isDisposed &&
+        ModalRoute.of(context)?.isCurrent == true &&
+        textController.value.composing.isCollapsed) {
+      unawaited(showChatHistorySwitcher(
+          _historyDrawerKey.currentContext ?? context, viewModel,
+          keyboard: true));
+      return KeyEventResult.handled;
+    }
+    if (keyboard.isAltPressed || !_canFindInChat) {
       return KeyEventResult.ignored;
     }
     final composing = textController.value.composing;
     if (composing.isValid && !composing.isCollapsed) {
       return KeyEventResult.ignored;
     }
+    final accelerator = keyboard.isControlPressed != keyboard.isMetaPressed;
+    final search = _search;
+    if (search != null &&
+        ((event.logicalKey == LogicalKeyboardKey.f3 &&
+                !keyboard.isControlPressed &&
+                !keyboard.isMetaPressed) ||
+            (accelerator && event.logicalKey == LogicalKeyboardKey.keyG))) {
+      _stepSearch(search, keyboard.isShiftPressed ? -1 : 1);
+      return KeyEventResult.handled;
+    }
+    if (!accelerator ||
+        keyboard.isShiftPressed ||
+        event.logicalKey != LogicalKeyboardKey.keyF) {
+      return KeyEventResult.ignored;
+    }
     unawaited(_openChatSearch());
     return KeyEventResult.handled;
   }
 
+  void _stepSearch(ChatSearchNavigation search, int step) {
+    if (_search != search ||
+        !_canFindInChat ||
+        !search.isCurrent(viewModel) ||
+        search.count < 2) {
+      return;
+    }
+    _chatFocus.requestFocus();
+    setState(() => _search = search.move(viewModel, step));
+  }
+
   Future<void> _openChatSearch() async {
     if (!_canFindInChat) return;
+    final previous = _search?.selection;
     _isSearchOpen = true;
+    final ChatSearchSelection? result;
     try {
-      await showChatSearchSheet(context, viewModel);
+      result = await showChatSearchSheet(
+        context,
+        viewModel,
+        initialQuery: previous?.query ?? '',
+        initialFilter: previous?.filter ?? ChatMessageSearchFilter.all,
+        initialMatch: previous?.match,
+        newestFirst: previous?.newestFirst ?? false,
+      );
     } finally {
       _isSearchOpen = false;
+    }
+    if (result == null || !_canFindInChat) return;
+    final navigation = ChatSearchNavigation.locate(viewModel, result);
+    _chatFocus.requestFocus();
+    setState(() {
+      _turn = null;
+      _search = navigation;
+    });
+  }
+
+  Future<void> _openTurns() async {
+    if (!_canFindInChat) return;
+    _isSearchOpen = true;
+    final ChatTurnNavigation? target;
+    try {
+      target =
+          await showChatTurns(context, viewModel, selectedIndex: _turn?.index);
+    } finally {
+      _isSearchOpen = false;
+    }
+    if (target != null) _goToTurn(target);
+  }
+
+  void _goToTurn(ChatTurnNavigation target) {
+    if (!_canFindInChat || !target.isCurrent(viewModel)) return;
+    _chatFocus.requestFocus();
+    setState(() {
+      _search = null;
+      _turn = target;
+    });
+  }
+
+  void _closeNavigation() {
+    if (mounted && (_search != null || _turn != null)) {
+      setState(() {
+        _search = null;
+        _turn = null;
+      });
     }
   }
 
@@ -1070,6 +1296,7 @@ class _ChatScreenState extends State<ChatScreen>
 
       // Keep keyboard focus at submission time; a late response must not focus
       // the composer in a different conversation or a newly opened route.
+      _closeNavigation();
       focusNode.requestFocus();
       await viewModel.sendComposerMessage();
     } finally {
@@ -1077,13 +1304,16 @@ class _ChatScreenState extends State<ChatScreen>
     }
   }
 
+  bool get _hasComposerContent =>
+      textController.text.trim().isNotEmpty ||
+      viewModel.pendingFiles.isNotEmpty;
+
   bool _canSendMessage() {
     return !viewModel.isSendingMessage &&
         !viewModel.isLoadingMessages &&
         !viewModel.isChangingBranch &&
         !viewModel.isUploadingFile &&
-        (textController.text.trim().isNotEmpty ||
-            viewModel.pendingFiles.isNotEmpty);
+        _hasComposerContent;
   }
 
   Widget _buildModelPickerButton() {
@@ -1205,42 +1435,64 @@ class _ChatScreenState extends State<ChatScreen>
       );
     }
     if (viewModel.isSendingMessage) {
+      final strings = S.maybeOf(context);
+      final stopping = viewModel.isStoppingResponse;
+      final saving = viewModel.isFinalizingResponse;
+      final canStop = !stopping && !saving;
+      final label = stopping
+          ? strings?.Chat_stopping ?? 'Stopping…'
+          : saving
+              ? strings?.Chat_saving_response ?? 'Saving response…'
+              : strings?.Chat_stop_generating ?? 'Stop generating';
+      final session = viewModel.chatSessionKey;
+      final message = viewModel.messages.lastOrNull;
       return Tooltip(
-        message: S.maybeOf(context)?.Chat_stop_generating ?? 'Stop generating',
+        message: label,
+        excludeFromSemantics: true,
         child: Semantics(
           button: true,
+          enabled: canStop,
           liveRegion: true,
-          label: S.maybeOf(context)?.Chat_generating_response_stop ??
-              'Generating response. Stop generating',
+          label: canStop
+              ? strings?.Chat_generating_response_stop ??
+                  'Generating response. Stop generating'
+              : label,
           child: Pressable(
+            key: const ValueKey('chat-stop-generating'),
             haptic: true,
             borderRadius: BorderRadius.circular(AppRadii.sheet),
-            onTap: viewModel.stopGenerating,
-            child: SizedBox(
-              width: 48,
-              height: 48,
-              child: Stack(
-                alignment: Alignment.center,
-                children: [
-                  const SizedBox(
-                    width: 40,
-                    height: 40,
-                    child: CircularProgressIndicator(strokeWidth: 2),
+            onTap: !canStop
+                ? null
+                : () {
+                    if (mounted &&
+                        !viewModel.isDisposed &&
+                        session == viewModel.chatSessionKey &&
+                        identical(message, viewModel.messages.lastOrNull)) {
+                      viewModel.stopGenerating();
+                    }
+                  },
+            child: SizedBox.square(
+              dimension: 48,
+              child: Center(
+                child: Container(
+                  width: 40,
+                  height: 40,
+                  decoration: BoxDecoration(
+                    color: canStop
+                        ? scheme.primary
+                        : scheme.surfaceContainerHighest,
+                    shape: BoxShape.circle,
                   ),
-                  Container(
-                    width: 30,
-                    height: 30,
-                    decoration: BoxDecoration(
-                      color: scheme.onSurface,
-                      shape: BoxShape.circle,
-                    ),
-                    child: Icon(
-                      Icons.stop_rounded,
-                      color: scheme.surface,
-                      size: 18,
-                    ),
+                  child: Icon(
+                    saving
+                        ? Icons.cloud_upload_outlined
+                        : stopping
+                            ? Icons.hourglass_top_rounded
+                            : Icons.stop_rounded,
+                    color: canStop ? scheme.onPrimary : scheme.onSurfaceVariant,
+                    size: canStop ? 24 : 20,
                   ),
-                ],
+                ),
               ),
             ),
           ),
@@ -1280,55 +1532,64 @@ class _ChatScreenState extends State<ChatScreen>
         child: accessibleStopButton,
       );
     }
-    if (_canSendMessage()) {
-      return Tooltip(
-        message: S.maybeOf(context)?.Chat_send_message ?? 'Send message',
-        child: Semantics(
-          button: true,
-          label: S.maybeOf(context)?.Chat_send_message ?? 'Send message',
-          child: Pressable(
-            haptic: true,
-            borderRadius: BorderRadius.circular(AppRadii.md),
-            onTap: _sendComposerMessage,
-            child: Container(
-              width: 48,
-              height: 48,
-              decoration: BoxDecoration(
-                color: scheme.primary,
-                borderRadius: BorderRadius.circular(AppRadii.md),
-              ),
-              child: Icon(
-                Icons.arrow_upward_rounded,
-                color: scheme.onPrimary,
-                size: 22,
-              ),
-            ),
-          ),
-        ),
-      );
+    // Keep a pending send in place during uploads. Changing the command
+    // under a held pointer must never turn a microphone tap into a send.
+    final send = _hasComposerContent;
+    final enabled = !viewModel.isUploadingFile && !viewModel.isLoadingMessages;
+    final session = viewModel.chatSessionKey;
+    final selection = viewModel.chatSelectionRevision;
+    final strings = S.maybeOf(context);
+    final label = send
+        ? strings?.Chat_send_message ?? 'Send message'
+        : strings?.Chat_start_voice_input ?? 'Start voice input';
+    void activate() {
+      if (!mounted ||
+          viewModel.isDisposed ||
+          viewModel.chatSessionKey != session ||
+          viewModel.chatSelectionRevision != selection ||
+          send != _hasComposerContent) {
+        return;
+      }
+      if (send) {
+        _sendComposerMessage();
+      } else {
+        _startListening();
+      }
     }
+
     return Tooltip(
-      message:
-          S.maybeOf(context)?.Chat_start_voice_input ?? 'Start voice input',
+      message: label,
       child: Semantics(
         button: true,
-        label:
-            S.maybeOf(context)?.Chat_start_voice_input ?? 'Start voice input',
+        enabled: enabled,
+        label: label,
         child: Pressable(
-          borderRadius: BorderRadius.circular(AppRadii.md),
+          key: ValueKey((session, selection, send)),
+          borderRadius: BorderRadius.circular(AppRadii.sheet),
           haptic: true,
-          onTap: viewModel.isUploadingFile ? null : _startListening,
+          onTap: enabled ? activate : null,
           child: Container(
             width: 48,
             height: 48,
-            decoration: BoxDecoration(
-              color: scheme.primaryContainer,
-              borderRadius: BorderRadius.circular(AppRadii.md),
-            ),
-            child: Icon(
-              Icons.mic_none_rounded,
-              size: 20,
-              color: scheme.onPrimaryContainer,
+            padding: const EdgeInsets.all(3),
+            child: DecoratedBox(
+              decoration: BoxDecoration(
+                color: !enabled
+                    ? scheme.surfaceContainerHighest
+                    : send
+                        ? scheme.primary
+                        : scheme.primaryContainer,
+                shape: BoxShape.circle,
+              ),
+              child: Icon(
+                send ? Icons.arrow_upward_rounded : Icons.mic_none_rounded,
+                size: send ? 24 : 22,
+                color: !enabled
+                    ? scheme.onSurfaceVariant
+                    : send
+                        ? scheme.onPrimary
+                        : scheme.onPrimaryContainer,
+              ),
             ),
           ),
         ),
@@ -1359,8 +1620,18 @@ class _ChatScreenState extends State<ChatScreen>
                     padding: EdgeInsets.all(14),
                     child: CircularProgressIndicator(strokeWidth: 2),
                   )
-                : Icon(Icons.add_rounded,
-                    size: 23, color: scheme.onSurfaceVariant),
+                : Center(
+                    child: DecoratedBox(
+                    decoration: BoxDecoration(
+                      color: scheme.surfaceContainer,
+                      shape: BoxShape.circle,
+                    ),
+                    child: Padding(
+                      padding: const EdgeInsets.all(7),
+                      child: Icon(Icons.add_rounded,
+                          size: 21, color: scheme.onSurface),
+                    ),
+                  )),
           ),
         ),
       ),
@@ -1975,67 +2246,14 @@ class _ChatScreenState extends State<ChatScreen>
     );
   }
 
-  Widget noLoginView() {
-    final strings = S.maybeOf(context);
-    final theme = Theme.of(context);
-    return SafeArea(
-      child: Center(
-        child: SingleChildScrollView(
-          padding: const EdgeInsets.all(AppSpacing.lg),
-          child: ConstrainedBox(
-            constraints: const BoxConstraints(maxWidth: 430),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                ChatHero(
-                  title: 'CompositesAI',
-                  description: strings?.Chat_welcome_description ??
-                      'Ask about materials, laminate design, failure analysis, manufacturing, or engineering calculations.',
-                  expanded: true,
-                ),
-                const SizedBox(height: AppSpacing.lg),
-                Text(
-                  strings?.Chat_sign_in_description ??
-                      'Sign in to access chat, or use the composite calculators without signing in.',
-                  style: theme.textTheme.bodyMedium?.copyWith(
-                    color: theme.colorScheme.onSurfaceVariant,
-                  ),
-                ),
-                const SizedBox(height: AppSpacing.md),
-                Tooltip(
-                  message: strings?.Chat_sign_in ?? 'Sign In',
-                  excludeFromSemantics: true,
-                  child: FilledButton.icon(
-                    onPressed: _openLogin,
-                    icon: const Icon(Icons.login_rounded, size: 20),
-                    label: Text(
-                        strings?.Chat_sign_in_to_chat ?? 'Sign In to Chat'),
-                  ),
-                ),
-                const SizedBox(height: AppSpacing.xs),
-                Tooltip(
-                  message: strings?.Chat_composite_calculators ??
-                      'Composite Calculators',
-                  excludeFromSemantics: true,
-                  child: OutlinedButton.icon(
-                    onPressed: _openCompositeCalculators,
-                    style: OutlinedButton.styleFrom(
-                      backgroundColor: theme.colorScheme.surface,
-                    ),
-                    icon: const Icon(Icons.calculate_outlined, size: 20),
-                    label: Text(strings?.Chat_open_calculators ??
-                        'Open Composite Calculators'),
-                  ),
-                ),
-              ],
-            ),
-          ),
-        ),
-      ),
-    );
-  }
-
   void _openCompositeCalculators() {
+    if (!mounted ||
+        viewModel.isDisposed ||
+        ModalRoute.of(context)?.isCurrent != true) {
+      return;
+    }
+    if (_voiceInputSession != null) _invalidateVoiceInput();
+    focusNode.unfocus();
     AppHaptics.light();
     Navigator.push(
       context,
@@ -2078,15 +2296,19 @@ class _ComposerSurface extends StatelessWidget {
             : const Duration(milliseconds: 150),
         decoration: BoxDecoration(
           color: scheme.surface,
-          borderRadius: BorderRadius.circular(AppRadii.lg),
+          borderRadius: BorderRadius.circular(AppRadii.sheet),
           border: Border.all(
             color: focusNode.hasFocus ? scheme.primary : scheme.outlineVariant,
           ),
           boxShadow: [
+            if (focusNode.hasFocus)
+              BoxShadow(
+                  color: scheme.primary.withValues(alpha: .09),
+                  spreadRadius: 3),
             BoxShadow(
-              color: scheme.shadow.withValues(alpha: 0.06),
-              offset: const Offset(0, 3),
-              blurRadius: 14,
+              color: scheme.shadow.withValues(alpha: 0.08),
+              offset: const Offset(0, 5),
+              blurRadius: 18,
             ),
           ],
         ),

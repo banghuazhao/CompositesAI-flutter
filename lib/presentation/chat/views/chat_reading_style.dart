@@ -16,6 +16,14 @@ abstract final class ChatReadingStyle {
     );
   }
 
+  static TextStyle heading(BuildContext context, int level) =>
+      body(context).copyWith(
+        fontSize: switch (level) { 1 => 23, 2 => 20, 3 => 18, _ => 16 },
+        fontWeight: FontWeight.w700,
+        height: 1.32,
+        letterSpacing: level <= 2 ? -.25 : 0,
+      );
+
   static TextStyle metadata(BuildContext context, {Color? color}) {
     final theme = Theme.of(context);
     return (theme.textTheme.labelSmall ?? const TextStyle()).copyWith(

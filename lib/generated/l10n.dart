@@ -2419,10 +2419,10 @@ class S {
     );
   }
 
-  /// `Open Composite Calculators`
+  /// `All calculators`
   String get Chat_open_calculators {
     return Intl.message(
-      'Open Composite Calculators',
+      'All calculators',
       name: 'Chat_open_calculators',
       desc: '',
       args: [],
@@ -2669,10 +2669,10 @@ class S {
     );
   }
 
-  /// `Search chats`
+  /// `Titles, labels, folders`
   String get Chat_search_chats {
     return Intl.message(
-      'Search chats',
+      'Titles, labels, folders',
       name: 'Chat_search_chats',
       desc: '',
       args: [],
@@ -2844,10 +2844,10 @@ class S {
     );
   }
 
-  /// `Try a different word from the chat title.`
+  /// `Try another keyword.`
   String get Chat_history_search_hint {
     return Intl.message(
-      'Try a different word from the chat title.',
+      'Try another keyword.',
       name: 'Chat_history_search_hint',
       desc: '',
       args: [],
@@ -2879,10 +2879,10 @@ class S {
     );
   }
 
-  /// `Composites engineering copilot`
+  /// `Ask about composites`
   String get Chat_engineering_copilot {
     return Intl.message(
-      'Composites engineering copilot',
+      'Ask about composites',
       name: 'Chat_engineering_copilot',
       desc: '',
       args: [],
@@ -2899,10 +2899,10 @@ class S {
     );
   }
 
-  /// `Ask about materials, laminate design, failure analysis, manufacturing, or engineering calculations.`
+  /// `Ask AI to compare materials, layups and failure modes.`
   String get Chat_welcome_description {
     return Intl.message(
-      'Ask about materials, laminate design, failure analysis, manufacturing, or engineering calculations.',
+      'Ask AI to compare materials, layups and failure modes.',
       name: 'Chat_welcome_description',
       desc: '',
       args: [],
@@ -4694,6 +4694,2461 @@ class S {
     return Intl.message(
       'Write your question below to begin.',
       name: 'Chat_starter_empty',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Search by name, calculator or units`
+  String get Calculator_search_setups {
+    return Intl.message(
+      'Search by name, calculator or units',
+      name: 'Calculator_search_setups',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `No saved setups match your search.`
+  String get Calculator_no_setup_matches {
+    return Intl.message(
+      'No saved setups match your search.',
+      name: 'Calculator_no_setup_matches',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Rename setup`
+  String get Calculator_rename_setup {
+    return Intl.message(
+      'Rename setup',
+      name: 'Calculator_rename_setup',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Delete setup?`
+  String get Calculator_delete_setup_title {
+    return Intl.message(
+      'Delete setup?',
+      name: 'Calculator_delete_setup_title',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Delete “{name}” from this device? This cannot be undone.`
+  String Calculator_delete_setup_message(String name) {
+    return Intl.message(
+      'Delete “$name” from this device? This cannot be undone.',
+      name: 'Calculator_delete_setup_message',
+      desc: '',
+      args: [name],
+    );
+  }
+
+  /// `Could not delete this setup. Try again.`
+  String get Calculator_delete_setup_failed {
+    return Intl.message(
+      'Could not delete this setup. Try again.',
+      name: 'Calculator_delete_setup_failed',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Search calculators, e.g. ABD`
+  String get Calculator_search_tools {
+    return Intl.message(
+      'Search calculators, e.g. ABD',
+      name: 'Calculator_search_tools',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `No matching calculators`
+  String get Calculator_no_tool_matches {
+    return Intl.message(
+      'No matching calculators',
+      name: 'Calculator_no_tool_matches',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Open calculator`
+  String get Calculator_open_tool {
+    return Intl.message(
+      'Open calculator',
+      name: 'Calculator_open_tool',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Failure runs`
+  String get Calculator_failure_history {
+    return Intl.message(
+      'Failure runs',
+      name: 'Calculator_failure_history',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `In-plane response by fiber angle`
+  String get Calculator_summary_lamina_stress {
+    return Intl.message(
+      'In-plane response by fiber angle',
+      name: 'Calculator_summary_lamina_stress',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Moduli and Poisson’s ratios by angle`
+  String get Calculator_summary_lamina_constants {
+    return Intl.message(
+      'Moduli and Poisson’s ratios by angle',
+      name: 'Calculator_summary_lamina_constants',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Through-thickness distribution`
+  String get Calculator_summary_laminate_stress {
+    return Intl.message(
+      'Through-thickness distribution',
+      name: 'Calculator_summary_laminate_stress',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `ABD matrix and in-plane moduli`
+  String get Calculator_summary_laminate_plate {
+    return Intl.message(
+      'ABD matrix and in-plane moduli',
+      name: 'Calculator_summary_laminate_plate',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `3D stiffness and compliance`
+  String get Calculator_summary_laminate_3d {
+    return Intl.message(
+      '3D stiffness and compliance',
+      name: 'Calculator_summary_laminate_3d',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `First-ply failure and strength ratios`
+  String get Calculator_summary_failure {
+    return Intl.message(
+      'First-ply failure and strength ratios',
+      name: 'Calculator_summary_failure',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Voigt, Reuss and hybrid rules of mixtures`
+  String get Calculator_summary_mixtures {
+    return Intl.message(
+      'Voigt, Reuss and hybrid rules of mixtures',
+      name: 'Calculator_summary_mixtures',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Quick calculations`
+  String get Chat_quick_calculators {
+    return Intl.message(
+      'Quick calculations',
+      name: 'Chat_quick_calculators',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `No sign-in required`
+  String get Chat_guest_calculators {
+    return Intl.message(
+      'No sign-in required',
+      name: 'Chat_guest_calculators',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Calculate stress and strain in an orthotropic lamina. The equation relates in-plane stresses and strains in the material axes.`
+  String get Calculator_description_lamina_stress {
+    return Intl.message(
+      'Calculate stress and strain in an orthotropic lamina. The equation relates in-plane stresses and strains in the material axes.',
+      name: 'Calculator_description_lamina_stress',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Calculate the engineering constants of an orthotropic lamina at different fiber angles. The equation relates in-plane stresses and strains in the material axes.`
+  String get Calculator_description_lamina_constants {
+    return Intl.message(
+      'Calculate the engineering constants of an orthotropic lamina at different fiber angles. The equation relates in-plane stresses and strains in the material axes.',
+      name: 'Calculator_description_lamina_constants',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Calculate midplane strains and curvatures from force and moment resultants, or solve for the resultants from strains and curvatures. Then calculate stress and strain in each ply. The equation follows classical lamination theory.`
+  String get Calculator_description_laminate_stress {
+    return Intl.message(
+      'Calculate midplane strains and curvatures from force and moment resultants, or solve for the resultants from strains and curvatures. Then calculate stress and strain in each ply. The equation follows classical lamination theory.',
+      name: 'Calculator_description_laminate_stress',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Calculate the plate properties of a laminate. In classical lamination theory, the ABD matrix relates midplane strains and curvatures to force and moment resultants.`
+  String get Calculator_description_laminate_plate {
+    return Intl.message(
+      'Calculate the plate properties of a laminate. In classical lamination theory, the ABD matrix relates midplane strains and curvatures to force and moment resultants.',
+      name: 'Calculator_description_laminate_plate',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Calculate the effective 3D stiffness matrix, compliance matrix and engineering constants of a laminate. The stiffness matrix relates strain to stress in three dimensions.`
+  String get Calculator_description_laminate_3d {
+    return Intl.message(
+      'Calculate the effective 3D stiffness matrix, compliance matrix and engineering constants of a laminate. The stiffness matrix relates strain to stress in three dimensions.',
+      name: 'Calculator_description_laminate_3d',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Calculate the stiffness matrix, compliance matrix and engineering constants of a unidirectional fiber-reinforced composite (UDFRC) using three rules of mixtures.\n\n1. Voigt assumes uniform strain.\n2. Reuss assumes uniform stress.\n3. The hybrid rule assumes uniform axial strain and uniform stress components in all other directions.`
+  String get Calculator_description_mixtures {
+    return Intl.message(
+      'Calculate the stiffness matrix, compliance matrix and engineering constants of a unidirectional fiber-reinforced composite (UDFRC) using three rules of mixtures.\n\n1. Voigt assumes uniform strain.\n2. Reuss assumes uniform stress.\n3. The hybrid rule assumes uniform axial strain and uniform stress components in all other directions.',
+      name: 'Calculator_description_mixtures',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Use classical lamination theory to analyze each ply under applied force and moment resultants.\n\nThe analysis checks stresses in the material axes at the top and bottom of each ply against the maximum stress, Tsai-Hill, Tsai-Wu and Hashin criteria. The strength ratio R is the load multiplier that causes first-ply failure. If R < 1, the ply has already failed at the applied load.\n\nThe model assumes linear elastic plies and mechanical loads only, excluding thermal residual stresses. It uses F12 = -½√(F11·F22) for the Tsai-Wu interaction term and Yc/2 for the Hashin transverse shear strength.`
+  String get Calculator_description_failure {
+    return Intl.message(
+      'Use classical lamination theory to analyze each ply under applied force and moment resultants.\n\nThe analysis checks stresses in the material axes at the top and bottom of each ply against the maximum stress, Tsai-Hill, Tsai-Wu and Hashin criteria. The strength ratio R is the load multiplier that causes first-ply failure. If R < 1, the ply has already failed at the applied load.\n\nThe model assumes linear elastic plies and mechanical loads only, excluding thermal residual stresses. It uses F12 = -½√(F11·F22) for the Tsai-Wu interaction term and Yc/2 for the Hashin transverse shear strength.',
+      name: 'Calculator_description_failure',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Go to message`
+  String get Chat_search_jump {
+    return Intl.message(
+      'Go to message',
+      name: 'Chat_search_jump',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Search older chats`
+  String get Chat_search_older_chats {
+    return Intl.message(
+      'Search older chats',
+      name: 'Chat_search_older_chats',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `No matches in loaded chats.`
+  String get Chat_history_no_loaded_matches {
+    return Intl.message(
+      'No matches in loaded chats.',
+      name: 'Chat_history_no_loaded_matches',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Next matching message`
+  String get Chat_search_next {
+    return Intl.message(
+      'Next matching message',
+      name: 'Chat_search_next',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Previous matching message`
+  String get Chat_search_previous {
+    return Intl.message(
+      'Previous matching message',
+      name: 'Chat_search_previous',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Thinking…`
+  String get Chat_thinking {
+    return Intl.message('Thinking…', name: 'Chat_thinking', desc: '', args: []);
+  }
+
+  /// `Activity`
+  String get Chat_activity {
+    return Intl.message('Activity', name: 'Chat_activity', desc: '', args: []);
+  }
+
+  /// `Working`
+  String get Chat_activity_working {
+    return Intl.message(
+      'Working',
+      name: 'Chat_activity_working',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Activity complete`
+  String get Chat_activity_complete {
+    return Intl.message(
+      'Activity complete',
+      name: 'Chat_activity_complete',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Response stopped`
+  String get Chat_response_stopped {
+    return Intl.message(
+      'Response stopped',
+      name: 'Chat_response_stopped',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Searching Knowledge…`
+  String get Chat_searching_knowledge {
+    return Intl.message(
+      'Searching Knowledge…',
+      name: 'Chat_searching_knowledge',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Searching Knowledge for “{query}”`
+  String Chat_searching_knowledge_for(String query) {
+    return Intl.message(
+      'Searching Knowledge for “$query”',
+      name: 'Chat_searching_knowledge_for',
+      desc: '',
+      args: [query],
+    );
+  }
+
+  /// `Generating search query`
+  String get Chat_generating_web_query {
+    return Intl.message(
+      'Generating search query',
+      name: 'Chat_generating_web_query',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `No search query generated`
+  String get Chat_no_web_query {
+    return Intl.message(
+      'No search query generated',
+      name: 'Chat_no_web_query',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Searching the web…`
+  String get Chat_searching_web {
+    return Intl.message(
+      'Searching the web…',
+      name: 'Chat_searching_web',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Searching “{query}”`
+  String Chat_searching_web_for(String query) {
+    return Intl.message(
+      'Searching “$query”',
+      name: 'Chat_searching_web_for',
+      desc: '',
+      args: [query],
+    );
+  }
+
+  /// `Searching for “{query}”`
+  String Chat_searching_for(String query) {
+    return Intl.message(
+      'Searching for “$query”',
+      name: 'Chat_searching_for',
+      desc: '',
+      args: [query],
+    );
+  }
+
+  /// `Found {count} relevant sources`
+  String Chat_sources_found(int count) {
+    return Intl.message(
+      'Found $count relevant sources',
+      name: 'Chat_sources_found',
+      desc: '',
+      args: [count],
+    );
+  }
+
+  /// `What are the main differences between carbon-fiber and glass-fiber composites?`
+  String get Chat_starter_prompt_materials {
+    return Intl.message(
+      'What are the main differences between carbon-fiber and glass-fiber composites?',
+      name: 'Chat_starter_prompt_materials',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `How do I estimate a unidirectional composite's longitudinal Young's modulus using the rule of mixtures?`
+  String get Chat_starter_prompt_modulus {
+    return Intl.message(
+      'How do I estimate a unidirectional composite\'s longitudinal Young\'s modulus using the rule of mixtures?',
+      name: 'Chat_starter_prompt_modulus',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `What causes delamination in composite laminates, and how can it be prevented?`
+  String get Chat_starter_prompt_delamination {
+    return Intl.message(
+      'What causes delamination in composite laminates, and how can it be prevented?',
+      name: 'Chat_starter_prompt_delamination',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `How do fiber orientation and stacking sequence affect laminate performance?`
+  String get Chat_starter_prompt_layup {
+    return Intl.message(
+      'How do fiber orientation and stacking sequence affect laminate performance?',
+      name: 'Chat_starter_prompt_layup',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Which CompositesAI calculator should I use for my composite analysis?`
+  String get Chat_starter_prompt_calculator {
+    return Intl.message(
+      'Which CompositesAI calculator should I use for my composite analysis?',
+      name: 'Chat_starter_prompt_calculator',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Remove quote`
+  String get Chat_remove_quote {
+    return Intl.message(
+      'Remove quote',
+      name: 'Chat_remove_quote',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Quote removed.`
+  String get Chat_quote_removed {
+    return Intl.message(
+      'Quote removed.',
+      name: 'Chat_quote_removed',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Quote message`
+  String get Chat_quote_message {
+    return Intl.message(
+      'Quote message',
+      name: 'Chat_quote_message',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Swipe to quote`
+  String get Chat_swipe_reply {
+    return Intl.message(
+      'Swipe to quote',
+      name: 'Chat_swipe_reply',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Preview draft`
+  String get Chat_preview_draft {
+    return Intl.message(
+      'Preview draft',
+      name: 'Chat_preview_draft',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Edit draft`
+  String get Chat_edit_draft {
+    return Intl.message(
+      'Edit draft',
+      name: 'Chat_edit_draft',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `{count} characters`
+  String Chat_draft_length(int count) {
+    return Intl.message(
+      '$count characters',
+      name: 'Chat_draft_length',
+      desc: '',
+      args: [count],
+    );
+  }
+
+  /// `Could not copy message. Tap to retry.`
+  String get Chat_copy_message_failed {
+    return Intl.message(
+      'Could not copy message. Tap to retry.',
+      name: 'Chat_copy_message_failed',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Copying message…`
+  String get Chat_copying_message {
+    return Intl.message(
+      'Copying message…',
+      name: 'Chat_copying_message',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Show full quote`
+  String get Chat_quote_expand {
+    return Intl.message(
+      'Show full quote',
+      name: 'Chat_quote_expand',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Collapse quote`
+  String get Chat_quote_collapse {
+    return Intl.message(
+      'Collapse quote',
+      name: 'Chat_quote_collapse',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Write a reply…`
+  String get Chat_reply_hint {
+    return Intl.message(
+      'Write a reply…',
+      name: 'Chat_reply_hint',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Quoted message`
+  String get Chat_quote_header {
+    return Intl.message(
+      'Quoted message',
+      name: 'Chat_quote_header',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Wrap lines`
+  String get Chat_wrap_code {
+    return Intl.message(
+      'Wrap lines',
+      name: 'Chat_wrap_code',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Turn off line wrapping`
+  String get Chat_unwrap_code {
+    return Intl.message(
+      'Turn off line wrapping',
+      name: 'Chat_unwrap_code',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Copy formula`
+  String get Chat_copy_formula {
+    return Intl.message(
+      'Copy formula',
+      name: 'Chat_copy_formula',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Could not copy this formula.`
+  String get Chat_copy_formula_failed {
+    return Intl.message(
+      'Could not copy this formula.',
+      name: 'Chat_copy_formula_failed',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Reading mode`
+  String get Chat_read_answer {
+    return Intl.message(
+      'Reading mode',
+      name: 'Chat_read_answer',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Contents`
+  String get Chat_answer_outline {
+    return Intl.message(
+      'Contents',
+      name: 'Chat_answer_outline',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Back to top`
+  String get Chat_reader_top {
+    return Intl.message(
+      'Back to top',
+      name: 'Chat_reader_top',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Increase text size`
+  String get Chat_reader_larger {
+    return Intl.message(
+      'Increase text size',
+      name: 'Chat_reader_larger',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Decrease text size`
+  String get Chat_reader_smaller {
+    return Intl.message(
+      'Decrease text size',
+      name: 'Chat_reader_smaller',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Reading progress`
+  String get Chat_reading_progress {
+    return Intl.message(
+      'Reading progress',
+      name: 'Chat_reading_progress',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Writing…`
+  String get Chat_writing {
+    return Intl.message('Writing…', name: 'Chat_writing', desc: '', args: []);
+  }
+
+  /// `Stopping…`
+  String get Chat_stopping {
+    return Intl.message('Stopping…', name: 'Chat_stopping', desc: '', args: []);
+  }
+
+  /// `Saving response…`
+  String get Chat_saving_response {
+    return Intl.message(
+      'Saving response…',
+      name: 'Chat_saving_response',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Jump to latest and follow response`
+  String get Chat_resume_following {
+    return Intl.message(
+      'Jump to latest and follow response',
+      name: 'Chat_resume_following',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Response versions`
+  String get Chat_response_versions {
+    return Intl.message(
+      'Response versions',
+      name: 'Chat_response_versions',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Try again`
+  String get Chat_retry_response {
+    return Intl.message(
+      'Try again',
+      name: 'Chat_retry_response',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Regenerate`
+  String get Chat_regenerate_short {
+    return Intl.message(
+      'Regenerate',
+      name: 'Chat_regenerate_short',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Continue`
+  String get Chat_continue_response {
+    return Intl.message(
+      'Continue',
+      name: 'Chat_continue_response',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Please continue from where the previous answer left off, without repeating it.`
+  String get Chat_continue_prompt {
+    return Intl.message(
+      'Please continue from where the previous answer left off, without repeating it.',
+      name: 'Chat_continue_prompt',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Generating another version…`
+  String get Chat_regenerating {
+    return Intl.message(
+      'Generating another version…',
+      name: 'Chat_regenerating',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Trying again…`
+  String get Chat_retrying_response {
+    return Intl.message(
+      'Trying again…',
+      name: 'Chat_retrying_response',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `No response received`
+  String get Chat_response_incomplete {
+    return Intl.message(
+      'No response received',
+      name: 'Chat_response_incomplete',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Check your connection and try again.`
+  String get Chat_response_network {
+    return Intl.message(
+      'Check your connection and try again.',
+      name: 'Chat_response_network',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `The request timed out. Try again.`
+  String get Chat_response_timeout {
+    return Intl.message(
+      'The request timed out. Try again.',
+      name: 'Chat_response_timeout',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Too many requests. Please wait a moment.`
+  String get Chat_response_rate_limit {
+    return Intl.message(
+      'Too many requests. Please wait a moment.',
+      name: 'Chat_response_rate_limit',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `The service is temporarily unavailable.`
+  String get Chat_response_unavailable {
+    return Intl.message(
+      'The service is temporarily unavailable.',
+      name: 'Chat_response_unavailable',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Previous response restored`
+  String get Chat_version_restored {
+    return Intl.message(
+      'Previous response restored',
+      name: 'Chat_version_restored',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Couldn’t generate another version.`
+  String get Chat_regeneration_failed {
+    return Intl.message(
+      'Couldn’t generate another version.',
+      name: 'Chat_regeneration_failed',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Message not sent`
+  String get Chat_not_sent {
+    return Intl.message(
+      'Message not sent',
+      name: 'Chat_not_sent',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `No reply yet`
+  String get Chat_answer_unanswered {
+    return Intl.message(
+      'No reply yet',
+      name: 'Chat_answer_unanswered',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `New version stopped`
+  String get Chat_regeneration_stopped {
+    return Intl.message(
+      'New version stopped',
+      name: 'Chat_regeneration_stopped',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Your previous response is still available.`
+  String get Chat_regeneration_kept {
+    return Intl.message(
+      'Your previous response is still available.',
+      name: 'Chat_regeneration_kept',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `More suggestions`
+  String get Chat_other_follow_ups {
+    return Intl.message(
+      'More suggestions',
+      name: 'Chat_other_follow_ups',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Manage quotes`
+  String get Chat_manage_quotes {
+    return Intl.message(
+      'Manage quotes',
+      name: 'Chat_manage_quotes',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Remove all quotes`
+  String get Chat_remove_all_quotes {
+    return Intl.message(
+      'Remove all quotes',
+      name: 'Chat_remove_all_quotes',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Follow up on this answer`
+  String get Chat_follow_up_answer {
+    return Intl.message(
+      'Follow up on this answer',
+      name: 'Chat_follow_up_answer',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Write your own question`
+  String get Chat_write_follow_up {
+    return Intl.message(
+      'Write your own question',
+      name: 'Chat_write_follow_up',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `The answer will be quoted in your draft.`
+  String get Chat_follow_up_draft_hint {
+    return Intl.message(
+      'The answer will be quoted in your draft.',
+      name: 'Chat_follow_up_draft_hint',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `View original`
+  String get Chat_jump_to_source {
+    return Intl.message(
+      'View original',
+      name: 'Chat_jump_to_source',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Back to follow-up`
+  String get Chat_back_to_reply {
+    return Intl.message(
+      'Back to follow-up',
+      name: 'Chat_back_to_reply',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Questions in this chat`
+  String get Chat_turns {
+    return Intl.message(
+      'Questions in this chat',
+      name: 'Chat_turns',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Previous question`
+  String get Chat_previous_turn {
+    return Intl.message(
+      'Previous question',
+      name: 'Chat_previous_turn',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Next question`
+  String get Chat_next_turn {
+    return Intl.message(
+      'Next question',
+      name: 'Chat_next_turn',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Context`
+  String get Chat_search_context {
+    return Intl.message(
+      'Context',
+      name: 'Chat_search_context',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Previous match in this message`
+  String get Chat_search_prev_hit {
+    return Intl.message(
+      'Previous match in this message',
+      name: 'Chat_search_prev_hit',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Next match in this message`
+  String get Chat_search_next_hit {
+    return Intl.message(
+      'Next match in this message',
+      name: 'Chat_search_next_hit',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Back to results`
+  String get Chat_search_back_results {
+    return Intl.message(
+      'Back to results',
+      name: 'Chat_search_back_results',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Previous message`
+  String get Chat_search_previous_message {
+    return Intl.message(
+      'Previous message',
+      name: 'Chat_search_previous_message',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Next message`
+  String get Chat_search_next_message {
+    return Intl.message(
+      'Next message',
+      name: 'Chat_search_next_message',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `In this message`
+  String get Chat_search_in_message {
+    return Intl.message(
+      'In this message',
+      name: 'Chat_search_in_message',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Return to reading position`
+  String get Chat_search_restore_reading {
+    return Intl.message(
+      'Return to reading position',
+      name: 'Chat_search_restore_reading',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Newest first`
+  String get Chat_search_recent_first {
+    return Intl.message(
+      'Newest first',
+      name: 'Chat_search_recent_first',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Oldest first`
+  String get Chat_search_earliest_first {
+    return Intl.message(
+      'Oldest first',
+      name: 'Chat_search_earliest_first',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `View context`
+  String get Chat_search_view_context {
+    return Intl.message(
+      'View context',
+      name: 'Chat_search_view_context',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `{count} matches`
+  String Chat_search_hit_count(int count) {
+    return Intl.message(
+      '$count matches',
+      name: 'Chat_search_hit_count',
+      desc: '',
+      args: [count],
+    );
+  }
+
+  /// `Turn {count}`
+  String Chat_search_turn_number(int count) {
+    return Intl.message(
+      'Turn $count',
+      name: 'Chat_search_turn_number',
+      desc: '',
+      args: [count],
+    );
+  }
+
+  /// `Current result`
+  String get Chat_search_current {
+    return Intl.message(
+      'Current result',
+      name: 'Chat_search_current',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `First result`
+  String get Chat_search_first {
+    return Intl.message(
+      'First result',
+      name: 'Chat_search_first',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Last result`
+  String get Chat_search_last {
+    return Intl.message(
+      'Last result',
+      name: 'Chat_search_last',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Search folders`
+  String get Chat_search_folders {
+    return Intl.message(
+      'Search folders',
+      name: 'Chat_search_folders',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `No matching folders`
+  String get Chat_no_matching_folders {
+    return Intl.message(
+      'No matching folders',
+      name: 'Chat_no_matching_folders',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Switch chats`
+  String get Chat_history_switch {
+    return Intl.message(
+      'Switch chats',
+      name: 'Chat_history_switch',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Recently opened`
+  String get Chat_history_recent {
+    return Intl.message(
+      'Recently opened',
+      name: 'Chat_history_recent',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Other chats`
+  String get Chat_history_other {
+    return Intl.message(
+      'Other chats',
+      name: 'Chat_history_other',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `No other chats to switch to.`
+  String get Chat_history_switch_empty {
+    return Intl.message(
+      'No other chats to switch to.',
+      name: 'Chat_history_switch_empty',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Search titles`
+  String get Chat_history_search_titles {
+    return Intl.message(
+      'Search titles',
+      name: 'Chat_history_search_titles',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Select chats`
+  String get Chat_history_select {
+    return Intl.message(
+      'Select chats',
+      name: 'Chat_history_select',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Select all listed chats`
+  String get Chat_history_select_all {
+    return Intl.message(
+      'Select all listed chats',
+      name: 'Chat_history_select_all',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `{count} selected`
+  String Chat_history_selected(int count) {
+    return Intl.message(
+      '$count selected',
+      name: 'Chat_history_selected',
+      desc: '',
+      args: [count],
+    );
+  }
+
+  /// `Archive selected chats?`
+  String get Chat_history_archive_confirm {
+    return Intl.message(
+      'Archive selected chats?',
+      name: 'Chat_history_archive_confirm',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Restore selected chats?`
+  String get Chat_history_restore_confirm {
+    return Intl.message(
+      'Restore selected chats?',
+      name: 'Chat_history_restore_confirm',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Selected chats ({count}) will move to Archived. You can restore them there.`
+  String Chat_history_archive_help(int count) {
+    return Intl.message(
+      'Selected chats ($count) will move to Archived. You can restore them there.',
+      name: 'Chat_history_archive_help',
+      desc: '',
+      args: [count],
+    );
+  }
+
+  /// `Selected chats ({count}) will return to your chat history.`
+  String Chat_history_restore_help(int count) {
+    return Intl.message(
+      'Selected chats ($count) will return to your chat history.',
+      name: 'Chat_history_restore_help',
+      desc: '',
+      args: [count],
+    );
+  }
+
+  /// `Archived {count}`
+  String Chat_history_archived_count(int count) {
+    return Intl.message(
+      'Archived $count',
+      name: 'Chat_history_archived_count',
+      desc: '',
+      args: [count],
+    );
+  }
+
+  /// `Restored {count}`
+  String Chat_history_restored_count(int count) {
+    return Intl.message(
+      'Restored $count',
+      name: 'Chat_history_restored_count',
+      desc: '',
+      args: [count],
+    );
+  }
+
+  /// `{count} unchanged. Review your selection and try again.`
+  String Chat_history_incomplete(int count) {
+    return Intl.message(
+      '$count unchanged. Review your selection and try again.',
+      name: 'Chat_history_incomplete',
+      desc: '',
+      args: [count],
+    );
+  }
+
+  /// `The current reply will stop.`
+  String get Chat_history_interrupt {
+    return Intl.message(
+      'The current reply will stop.',
+      name: 'Chat_history_interrupt',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Stop the reply and switch chats?`
+  String get Chat_history_switch_confirm {
+    return Intl.message(
+      'Stop the reply and switch chats?',
+      name: 'Chat_history_switch_confirm',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Stop and switch`
+  String get Chat_history_switch_action {
+    return Intl.message(
+      'Stop and switch',
+      name: 'Chat_history_switch_action',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Moving these chats will also unpin {count}.`
+  String Chat_history_move_unpin(int count) {
+    return Intl.message(
+      'Moving these chats will also unpin $count.',
+      name: 'Chat_history_move_unpin',
+      desc: '',
+      args: [count],
+    );
+  }
+
+  /// `Move and unpin`
+  String get Chat_history_move_confirm {
+    return Intl.message(
+      'Move and unpin',
+      name: 'Chat_history_move_confirm',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Loaded chats: {count}`
+  String Chat_history_folder_count(int count) {
+    return Intl.message(
+      'Loaded chats: $count',
+      name: 'Chat_history_folder_count',
+      desc: '',
+      args: [count],
+    );
+  }
+
+  /// `Favorites`
+  String get Chat_history_favorites {
+    return Intl.message(
+      'Favorites',
+      name: 'Chat_history_favorites',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Add to favorites`
+  String get Chat_history_favorite {
+    return Intl.message(
+      'Add to favorites',
+      name: 'Chat_history_favorite',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Remove from favorites`
+  String get Chat_history_unfavorite {
+    return Intl.message(
+      'Remove from favorites',
+      name: 'Chat_history_unfavorite',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Star`
+  String get Chat_history_star {
+    return Intl.message('Star', name: 'Chat_history_star', desc: '', args: []);
+  }
+
+  /// `Unstar`
+  String get Chat_history_unstar {
+    return Intl.message(
+      'Unstar',
+      name: 'Chat_history_unstar',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `No favorites here yet`
+  String get Chat_history_empty_favorites {
+    return Intl.message(
+      'No favorites here yet',
+      name: 'Chat_history_empty_favorites',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Tap the star beside a chat to save it here on this device.`
+  String get Chat_history_favorite_hint {
+    return Intl.message(
+      'Tap the star beside a chat to save it here on this device.',
+      name: 'Chat_history_favorite_hint',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Pinned only`
+  String get Chat_history_pinned_only {
+    return Intl.message(
+      'Pinned only',
+      name: 'Chat_history_pinned_only',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `No pinned chats here`
+  String get Chat_history_no_pins {
+    return Intl.message(
+      'No pinned chats here',
+      name: 'Chat_history_no_pins',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Use the menu beside a chat to pin it to the top.`
+  String get Chat_history_no_pins_hint {
+    return Intl.message(
+      'Use the menu beside a chat to pin it to the top.',
+      name: 'Chat_history_no_pins_hint',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Labels`
+  String get Chat_history_labels {
+    return Intl.message(
+      'Labels',
+      name: 'Chat_history_labels',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Edit labels`
+  String get Chat_history_label_edit {
+    return Intl.message(
+      'Edit labels',
+      name: 'Chat_history_label_edit',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `New label`
+  String get Chat_history_label_new {
+    return Intl.message(
+      'New label',
+      name: 'Chat_history_label_new',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Label name`
+  String get Chat_history_label_name {
+    return Intl.message(
+      'Label name',
+      name: 'Chat_history_label_name',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Rename label`
+  String get Chat_history_label_rename {
+    return Intl.message(
+      'Rename label',
+      name: 'Chat_history_label_rename',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Delete label?`
+  String get Chat_history_label_delete {
+    return Intl.message(
+      'Delete label?',
+      name: 'Chat_history_label_delete',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `This removes the label from all chats on this device. Your chats and folders will be kept.`
+  String get Chat_history_label_delete_help {
+    return Intl.message(
+      'This removes the label from all chats on this device. Your chats and folders will be kept.',
+      name: 'Chat_history_label_delete_help',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `A label with this name already exists.`
+  String get Chat_history_label_duplicate {
+    return Intl.message(
+      'A label with this name already exists.',
+      name: 'Chat_history_label_duplicate',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Choose one or more labels. Changes are saved on this device.`
+  String get Chat_history_label_hint {
+    return Intl.message(
+      'Choose one or more labels. Changes are saved on this device.',
+      name: 'Chat_history_label_hint',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Favorites and labels are saved on this device for this account.`
+  String get Chat_history_labels_local {
+    return Intl.message(
+      'Favorites and labels are saved on this device for this account.',
+      name: 'Chat_history_labels_local',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Create a label to group related chats across folders.`
+  String get Chat_history_label_empty {
+    return Intl.message(
+      'Create a label to group related chats across folders.',
+      name: 'Chat_history_label_empty',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Unlabeled`
+  String get Chat_history_unlabeled {
+    return Intl.message(
+      'Unlabeled',
+      name: 'Chat_history_unlabeled',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Unfiled`
+  String get Chat_history_unfiled {
+    return Intl.message(
+      'Unfiled',
+      name: 'Chat_history_unfiled',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `All categories`
+  String get Chat_history_all_labels {
+    return Intl.message(
+      'All categories',
+      name: 'Chat_history_all_labels',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Browse folders`
+  String get Chat_history_folder_directory {
+    return Intl.message(
+      'Browse folders',
+      name: 'Chat_history_folder_directory',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Move`
+  String get Chat_history_move {
+    return Intl.message('Move', name: 'Chat_history_move', desc: '', args: []);
+  }
+
+  /// `Added to favorites ({count})`
+  String Chat_history_favorited_count(int count) {
+    return Intl.message(
+      'Added to favorites ($count)',
+      name: 'Chat_history_favorited_count',
+      desc: '',
+      args: [count],
+    );
+  }
+
+  /// `Removed from favorites ({count})`
+  String Chat_history_unfavorited_count(int count) {
+    return Intl.message(
+      'Removed from favorites ($count)',
+      name: 'Chat_history_unfavorited_count',
+      desc: '',
+      args: [count],
+    );
+  }
+
+  /// `Pinned {count}`
+  String Chat_history_pinned_count(int count) {
+    return Intl.message(
+      'Pinned $count',
+      name: 'Chat_history_pinned_count',
+      desc: '',
+      args: [count],
+    );
+  }
+
+  /// `Unpinned {count}`
+  String Chat_history_unpinned_count(int count) {
+    return Intl.message(
+      'Unpinned $count',
+      name: 'Chat_history_unpinned_count',
+      desc: '',
+      args: [count],
+    );
+  }
+
+  /// `Filed {count}`
+  String Chat_history_moved_count(int count) {
+    return Intl.message(
+      'Filed $count',
+      name: 'Chat_history_moved_count',
+      desc: '',
+      args: [count],
+    );
+  }
+
+  /// `Could not save on this device. Please try again.`
+  String get Chat_history_save_error {
+    return Intl.message(
+      'Could not save on this device. Please try again.',
+      name: 'Chat_history_save_error',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Search labels`
+  String get Chat_history_label_search {
+    return Intl.message(
+      'Search labels',
+      name: 'Chat_history_label_search',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Clear filters`
+  String get Chat_history_clear_filters {
+    return Intl.message(
+      'Clear filters',
+      name: 'Chat_history_clear_filters',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Back up history`
+  String get Chat_history_backup {
+    return Intl.message(
+      'Back up history',
+      name: 'Chat_history_backup',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `All chats in this account, including folders and older pages. Search filters do not apply.`
+  String get Chat_history_backup_scope {
+    return Intl.message(
+      'All chats in this account, including folders and older pages. Search filters do not apply.',
+      name: 'Chat_history_backup_scope',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Include archived chats`
+  String get Chat_history_backup_archived {
+    return Intl.message(
+      'Include archived chats',
+      name: 'Chat_history_backup_archived',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Prepare backup`
+  String get Chat_history_backup_create {
+    return Intl.message(
+      'Prepare backup',
+      name: 'Chat_history_backup_create',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Includes saved reply versions, folders, pins, favorites and labels. Keep this unencrypted JSON file private.`
+  String get Chat_history_backup_info {
+    return Intl.message(
+      'Includes saved reply versions, folders, pins, favorites and labels. Keep this unencrypted JSON file private.',
+      name: 'Chat_history_backup_info',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Export selection`
+  String get Chat_history_export_selection {
+    return Intl.message(
+      'Export selection',
+      name: 'Chat_history_export_selection',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `More export options`
+  String get Chat_history_export_more {
+    return Intl.message(
+      'More export options',
+      name: 'Chat_history_export_more',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `{count} chats in one file`
+  String Chat_history_export_scope(int count) {
+    return Intl.message(
+      '$count chats in one file',
+      name: 'Chat_history_export_scope',
+      desc: '',
+      args: [count],
+    );
+  }
+
+  /// `Only the current branch of each chat is included. No public link is created.`
+  String get Chat_history_export_info {
+    return Intl.message(
+      'Only the current branch of each chat is included. No public link is created.',
+      name: 'Chat_history_export_info',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `No drafts or attachment contents. Only file names are included.`
+  String get Chat_history_export_exclusions {
+    return Intl.message(
+      'No drafts or attachment contents. Only file names are included.',
+      name: 'Chat_history_export_exclusions',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Plain text`
+  String get Chat_history_export_text {
+    return Intl.message(
+      'Plain text',
+      name: 'Chat_history_export_text',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `JSON backup`
+  String get Chat_history_export_json {
+    return Intl.message(
+      'JSON backup',
+      name: 'Chat_history_export_json',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Prepare file`
+  String get Chat_history_export_create {
+    return Intl.message(
+      'Prepare file',
+      name: 'Chat_history_export_create',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Finding chats · {count} found`
+  String Chat_history_export_searching(int count) {
+    return Intl.message(
+      'Finding chats · $count found',
+      name: 'Chat_history_export_searching',
+      desc: '',
+      args: [count],
+    );
+  }
+
+  /// `Reading chats · {done} of {total}`
+  String Chat_history_export_loading(int done, int total) {
+    return Intl.message(
+      'Reading chats · $done of $total',
+      name: 'Chat_history_export_loading',
+      desc: '',
+      args: [done, total],
+    );
+  }
+
+  /// `Preparing file…`
+  String get Chat_history_export_building {
+    return Intl.message(
+      'Preparing file…',
+      name: 'Chat_history_export_building',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `No chats found in this scope.`
+  String get Chat_history_export_empty {
+    return Intl.message(
+      'No chats found in this scope.',
+      name: 'Chat_history_export_empty',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Could not load the chat list. Check your connection and try again.`
+  String get Chat_history_export_lookup_error {
+    return Intl.message(
+      'Could not load the chat list. Check your connection and try again.',
+      name: 'Chat_history_export_lookup_error',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `The PDF font is unavailable. Reconnect and retry, or choose Markdown or plain text.`
+  String get Chat_history_export_font_error {
+    return Intl.message(
+      'The PDF font is unavailable. Reconnect and retry, or choose Markdown or plain text.',
+      name: 'Chat_history_export_font_error',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `{count} chats unavailable or empty`
+  String Chat_history_export_incomplete(int count) {
+    return Intl.message(
+      '$count chats unavailable or empty',
+      name: 'Chat_history_export_incomplete',
+      desc: '',
+      args: [count],
+    );
+  }
+
+  /// `Export {count} available chats only`
+  String Chat_history_export_partial(int count) {
+    return Intl.message(
+      'Export $count available chats only',
+      name: 'Chat_history_export_partial',
+      desc: '',
+      args: [count],
+    );
+  }
+
+  /// `Change options`
+  String get Chat_history_export_change {
+    return Intl.message(
+      'Change options',
+      name: 'Chat_history_export_change',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `File ready`
+  String get Chat_history_export_ready {
+    return Intl.message(
+      'File ready',
+      name: 'Chat_history_export_ready',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Chats {chats} · Messages {messages}`
+  String Chat_history_export_summary(int chats, int messages) {
+    return Intl.message(
+      'Chats $chats · Messages $messages',
+      name: 'Chat_history_export_summary',
+      desc: '',
+      args: [chats, messages],
+    );
+  }
+
+  /// `Preview`
+  String get Chat_history_export_preview {
+    return Intl.message(
+      'Preview',
+      name: 'Chat_history_export_preview',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Preview of the beginning`
+  String get Chat_history_export_preview_start {
+    return Intl.message(
+      'Preview of the beginning',
+      name: 'Chat_history_export_preview_start',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `File name`
+  String get Chat_history_export_name {
+    return Intl.message(
+      'File name',
+      name: 'Chat_history_export_name',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Save file`
+  String get Chat_history_export_save {
+    return Intl.message(
+      'Save file',
+      name: 'Chat_history_export_save',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Share file`
+  String get Chat_history_export_share {
+    return Intl.message(
+      'Share file',
+      name: 'Chat_history_export_share',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Copy contents`
+  String get Chat_history_export_copy {
+    return Intl.message(
+      'Copy contents',
+      name: 'Chat_history_export_copy',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `File saved`
+  String get Chat_history_export_saved {
+    return Intl.message(
+      'File saved',
+      name: 'Chat_history_export_saved',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Download requested`
+  String get Chat_history_export_download {
+    return Intl.message(
+      'Download requested',
+      name: 'Chat_history_export_download',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Cancelled`
+  String get Chat_history_export_cancelled {
+    return Intl.message(
+      'Cancelled',
+      name: 'Chat_history_export_cancelled',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Your device did not report a sharing result.`
+  String get Chat_history_export_unconfirmed {
+    return Intl.message(
+      'Your device did not report a sharing result.',
+      name: 'Chat_history_export_unconfirmed',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Shared`
+  String get Chat_history_export_shared {
+    return Intl.message(
+      'Shared',
+      name: 'Chat_history_export_shared',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Could not save the file. Try a different location.`
+  String get Chat_history_export_save_error {
+    return Intl.message(
+      'Could not save the file. Try a different location.',
+      name: 'Chat_history_export_save_error',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Could not share. Please try again.`
+  String get Chat_history_export_share_error {
+    return Intl.message(
+      'Could not share. Please try again.',
+      name: 'Chat_history_export_share_error',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Could not copy. Please try again.`
+  String get Chat_history_export_copy_error {
+    return Intl.message(
+      'Could not copy. Please try again.',
+      name: 'Chat_history_export_copy_error',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Share link`
+  String get Chat_history_share_link {
+    return Intl.message(
+      'Share link',
+      name: 'Chat_history_share_link',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Could not create a link. Please try again.`
+  String get Chat_history_link_error {
+    return Intl.message(
+      'Could not create a link. Please try again.',
+      name: 'Chat_history_link_error',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Public link`
+  String get Chat_history_link_public {
+    return Intl.message(
+      'Public link',
+      name: 'Chat_history_link_public',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Export a file without a public link`
+  String get Chat_history_link_file {
+    return Intl.message(
+      'Export a file without a public link',
+      name: 'Chat_history_link_file',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Delete selected chats?`
+  String get Chat_history_delete_confirm {
+    return Intl.message(
+      'Delete selected chats?',
+      name: 'Chat_history_delete_confirm',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Permanently delete the selected chats ({count}) and their messages? This cannot be undone.`
+  String Chat_history_delete_help(int count) {
+    return Intl.message(
+      'Permanently delete the selected chats ($count) and their messages? This cannot be undone.',
+      name: 'Chat_history_delete_help',
+      desc: '',
+      args: [count],
+    );
+  }
+
+  /// `Unsent drafts will also be deleted ({count}).`
+  String Chat_history_delete_drafts(int count) {
+    return Intl.message(
+      'Unsent drafts will also be deleted ($count).',
+      name: 'Chat_history_delete_drafts',
+      desc: '',
+      args: [count],
+    );
+  }
+
+  /// `The selection includes favorites ({count}).`
+  String Chat_history_delete_favorites(int count) {
+    return Intl.message(
+      'The selection includes favorites ($count).',
+      name: 'Chat_history_delete_favorites',
+      desc: '',
+      args: [count],
+    );
+  }
+
+  /// `Archive instead`
+  String get Chat_history_archive_instead {
+    return Intl.message(
+      'Archive instead',
+      name: 'Chat_history_archive_instead',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Review all ({count})`
+  String Chat_history_review_all(int count) {
+    return Intl.message(
+      'Review all ($count)',
+      name: 'Chat_history_review_all',
+      desc: '',
+      args: [count],
+    );
+  }
+
+  /// `Show less`
+  String get Chat_history_show_less {
+    return Intl.message(
+      'Show less',
+      name: 'Chat_history_show_less',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Permanently deleted {count}`
+  String Chat_history_deleted_count(int count) {
+    return Intl.message(
+      'Permanently deleted $count',
+      name: 'Chat_history_deleted_count',
+      desc: '',
+      args: [count],
+    );
+  }
+
+  /// `Invert selection`
+  String get Chat_history_invert {
+    return Intl.message(
+      'Invert selection',
+      name: 'Chat_history_invert',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Clear selection`
+  String get Chat_history_clear_selection {
+    return Intl.message(
+      'Clear selection',
+      name: 'Chat_history_clear_selection',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Selection options`
+  String get Chat_history_selection_menu {
+    return Intl.message(
+      'Selection options',
+      name: 'Chat_history_selection_menu',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Show selected only`
+  String get Chat_history_selected_only {
+    return Intl.message(
+      'Show selected only',
+      name: 'Chat_history_selected_only',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Show full list`
+  String get Chat_history_show_list {
+    return Intl.message(
+      'Show full list',
+      name: 'Chat_history_show_list',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Deselect favorites and pins`
+  String get Chat_history_exclude_saved {
+    return Intl.message(
+      'Deselect favorites and pins',
+      name: 'Chat_history_exclude_saved',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Deselect chats with drafts`
+  String get Chat_history_exclude_drafts {
+    return Intl.message(
+      'Deselect chats with drafts',
+      name: 'Chat_history_exclude_drafts',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Stop`
+  String get Chat_history_stop {
+    return Intl.message('Stop', name: 'Chat_history_stop', desc: '', args: []);
+  }
+
+  /// `Stop after this chat`
+  String get Chat_history_stop_after {
+    return Intl.message(
+      'Stop after this chat',
+      name: 'Chat_history_stop_after',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Stopped · {count} not processed`
+  String Chat_history_stopped_count(int count) {
+    return Intl.message(
+      'Stopped · $count not processed',
+      name: 'Chat_history_stopped_count',
+      desc: '',
+      args: [count],
+    );
+  }
+
+  /// `{count} unchanged`
+  String Chat_history_failed_count(int count) {
+    return Intl.message(
+      '$count unchanged',
+      name: 'Chat_history_failed_count',
+      desc: '',
+      args: [count],
+    );
+  }
+
+  /// `Retry remaining`
+  String get Chat_history_retry {
+    return Intl.message(
+      'Retry remaining',
+      name: 'Chat_history_retry',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Undo archive`
+  String get Chat_history_undo_archive {
+    return Intl.message(
+      'Undo archive',
+      name: 'Chat_history_undo_archive',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `View archived`
+  String get Chat_history_view_archived {
+    return Intl.message(
+      'View archived',
+      name: 'Chat_history_view_archived',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Back to chats`
+  String get Chat_history_view_history {
+    return Intl.message(
+      'Back to chats',
+      name: 'Chat_history_view_history',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Restore a chat to return it to your history.`
+  String get Chat_history_archive_info {
+    return Intl.message(
+      'Restore a chat to return it to your history.',
+      name: 'Chat_history_archive_info',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Search titles or labels`
+  String get Chat_history_archive_search {
+    return Intl.message(
+      'Search titles or labels',
+      name: 'Chat_history_archive_search',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Archived ({count})`
+  String Chat_history_archive_count(int count) {
+    return Intl.message(
+      'Archived ($count)',
+      name: 'Chat_history_archive_count',
+      desc: '',
+      args: [count],
+    );
+  }
+
+  /// `Archiving`
+  String get Chat_history_archiving {
+    return Intl.message(
+      'Archiving',
+      name: 'Chat_history_archiving',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Deleting`
+  String get Chat_history_deleting {
+    return Intl.message(
+      'Deleting',
+      name: 'Chat_history_deleting',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Restoring`
+  String get Chat_history_restoring {
+    return Intl.message(
+      'Restoring',
+      name: 'Chat_history_restoring',
       desc: '',
       args: [],
     );

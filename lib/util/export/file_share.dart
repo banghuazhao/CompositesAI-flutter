@@ -10,7 +10,7 @@ import 'package:share_plus/share_plus.dart';
 class FileShare {
   const FileShare._();
 
-  static Future<void> shareText(
+  static Future<ShareResult> shareText(
     BuildContext context, {
     required String text,
     required String fileName,
@@ -26,20 +26,19 @@ class FileShare {
     );
   }
 
-  static Future<void> shareBytes(
+  static Future<ShareResult> shareBytes(
     BuildContext context, {
     required Uint8List bytes,
     required String fileName,
     required String mimeType,
     String? subject,
-  }) async {
-    final origin = _shareOrigin(context);
-    await SharePlus.instance.share(
+  }) {
+    return SharePlus.instance.share(
       ShareParams(
         files: [XFile.fromData(bytes, mimeType: mimeType, name: fileName)],
         fileNameOverrides: [fileName],
         subject: subject,
-        sharePositionOrigin: origin,
+        sharePositionOrigin: shareOrigin(context),
         downloadFallbackEnabled: true,
       ),
     );
@@ -48,23 +47,48 @@ class FileShare {
   /// Turns free text (a chat title, a calculator name) into a safe file name.
   static String safeFileName(String name, String extension) {
     final cleaned = name
-        .trim()
-        .replaceAll(RegExp(r'[\\/:*?"<>|\x00-\x1F]'), '')
+        .replaceAll(
+          RegExp(
+            r'[\\/:*?"<>|\x00-\x1f\x7f-\x9f\u202a-\u202e\u2066-\u2069\ud800-\udfff]',
+            unicode: true,
+          ),
+          '',
+        )
+        .replaceAll(RegExp(r'\.{2,}'), '.')
+        .replaceFirst(RegExp(r'^[.\s]+'), '')
+        .trimRight()
         .replaceAll(RegExp(r'\s+'), '_');
-    final base = cleaned.isEmpty
-        ? 'CompositesAI'
-        : cleaned.substring(0, cleaned.length.clamp(0, 80));
-    return '$base.$extension';
+    // Keep complete grapheme clusters, allowing space for the extension on
+    // filesystems that limit a single component to 255 UTF-8 bytes.
+    final buffer = StringBuffer();
+    var remaining = 240;
+    for (final cluster in cleaned.characters.take(80)) {
+      remaining -= utf8.encode(cluster).length;
+      if (remaining < 0) break;
+      buffer.write(cluster);
+    }
+    var base = buffer.toString().replaceFirst(RegExp(r'\.+$'), '');
+    if (base.isEmpty) base = 'CompositesAI';
+    final reserved = RegExp(
+      r'^(con|prn|aux|nul|com[1-9¹²³]|lpt[1-9¹²³])(\.|$)',
+      caseSensitive: false,
+    );
+    if (reserved.hasMatch(base)) base = '_$base';
+    final suffix =
+        RegExp(r'^[a-zA-Z0-9]{1,12}$').hasMatch(extension) ? extension : 'bin';
+    return '$base.$suffix';
   }
 
   /// iPad requires an anchor rectangle for the share popover.
-  static Rect? _shareOrigin(BuildContext context) {
+  static Rect? shareOrigin(BuildContext context) {
+    final size = MediaQuery.maybeSizeOf(context);
     final box = context.findRenderObject();
     if (box is RenderBox && box.hasSize) {
-      return box.localToGlobal(Offset.zero) & box.size;
+      final rect = box.localToGlobal(Offset.zero) & box.size;
+      final visible = size == null ? rect : rect.intersect(Offset.zero & size);
+      if (visible.isFinite && !visible.isEmpty) return visible;
     }
-    final size = MediaQuery.maybeSizeOf(context);
-    if (size == null) return null;
+    if (size == null || size.isEmpty) return null;
     return Rect.fromLTWH(0, 0, size.width, size.height / 2);
   }
 }

@@ -3,16 +3,27 @@ import 'package:swiftcomp/generated/l10n.dart';
 
 import '../viewModels/chat_view_model.dart';
 
+/// Only built-in questions have translations. Workspace prompts keep their text.
+String? localizedChatStarter(S? strings, int? task) => switch (task) {
+      0 => strings?.Chat_starter_prompt_materials,
+      1 => strings?.Chat_starter_prompt_modulus,
+      2 => strings?.Chat_starter_prompt_delamination,
+      3 => strings?.Chat_starter_prompt_layup,
+      4 => strings?.Chat_starter_prompt_calculator,
+      _ => null,
+    };
+
 /// Prepares a welcome question for review, asking before replacing unsent text.
 Future<bool> useChatSuggestionAsDraft(
   BuildContext context,
   ChatViewModel model,
-  int index,
-) async {
+  int index, {
+  required String question,
+}) async {
   if (!context.mounted || ModalRoute.of(context)?.isCurrent != true) {
     return false;
   }
-  final request = model.prepareSuggestedDraft(index);
+  final request = model.prepareSuggestedDraft(index, displayedText: question);
   if (request == null) return false;
   if (!request.replacesDraft) return model.applySuggestedDraft(request);
 

@@ -81,6 +81,61 @@ void main() {
   tearDown(() => model.dispose());
 
   testWidgets(
+      'dictation replaces just the selection and manual edits win over late results',
+      (tester) async {
+    try {
+      await _mount(tester, model);
+      const draft = 'Compare glass with carbon.';
+      await tester.enterText(_composer, draft);
+      final controller = model.composerTextController;
+      controller.selection =
+          const TextSelection(baseOffset: 13, extentOffset: 8);
+      await _openComposerMore(tester);
+      await tester.tap(find.byKey(const Key('chat-dictate-menu')));
+      await tester.pumpAndSettle();
+      expect(find.byTooltip('Stop voice input'), findsOneWidget);
+      speech.result('fl');
+      speech.result('flax');
+      await tester.pumpAndSettle();
+      expect(controller.text, 'Compare flax with carbon.');
+      expect(controller.selection, const TextSelection.collapsed(offset: 12));
+      speech.status(SpeechToText.notListeningStatus);
+      await tester.enterText(_composer, 'Revised manually');
+      speech.result('late words', finalResult: true);
+      await tester.pumpAndSettle();
+      expect(controller.text, 'Revised manually');
+      expect(model.sent, isEmpty);
+    } finally {
+      await _cleanup(tester);
+    }
+  });
+
+  testWidgets('voice inserts at the caret and retires when typing starts',
+      (tester) async {
+    try {
+      await _mount(tester, model);
+      await tester.enterText(_composer, '比较和玻璃纤维');
+      final controller = model.composerTextController;
+      controller.selection = const TextSelection.collapsed(offset: 2);
+      await _openComposerMore(tester);
+      await tester.tap(find.byKey(const Key('chat-dictate-menu')));
+      await tester.pumpAndSettle();
+      speech.result('碳纤维');
+      await tester.pumpAndSettle();
+      expect(controller.text, '比较碳纤维和玻璃纤维');
+      await tester.enterText(_composer, '保留键盘编辑的内容');
+      await tester.pumpAndSettle();
+      expect(find.byTooltip('Stop voice input'), findsNothing);
+      speech.result('覆盖正文', finalResult: true);
+      await tester.pumpAndSettle();
+      expect(controller.text, '保留键盘编辑的内容');
+      expect(model.sent, isEmpty);
+    } finally {
+      await _cleanup(tester);
+    }
+  });
+
+  testWidgets(
       'cached successful initialization refreshes done and error callbacks',
       (tester) async {
     try {

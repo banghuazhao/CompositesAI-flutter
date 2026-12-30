@@ -5,9 +5,10 @@ import '../viewModels/chat_view_model.dart';
 
 /// Identifies the selected conversation without taking space from its actions.
 class ChatHeaderTitle extends StatefulWidget {
-  const ChatHeaderTitle({super.key, required this.viewModel});
+  const ChatHeaderTitle({super.key, required this.viewModel, this.onShowTurns});
 
   final ChatViewModel viewModel;
+  final VoidCallback? onShowTurns;
 
   @override
   State<ChatHeaderTitle> createState() => _ChatHeaderTitleState();
@@ -89,7 +90,29 @@ class _ChatHeaderTitleState extends State<ChatHeaderTitle> {
             message: title,
             excludeFromSemantics: true,
             margin: const EdgeInsets.all(12),
-            child: label,
+            child: widget.onShowTurns == null
+                ? label
+                : Semantics(
+                    hint: strings?.Chat_turns ?? 'Questions in this chat',
+                    button: true,
+                    child: InkWell(
+                      key: const Key('chat-show-turns'),
+                      onTap: widget.onShowTurns,
+                      borderRadius: BorderRadius.circular(12),
+                      child: ConstrainedBox(
+                        constraints:
+                            const BoxConstraints(minHeight: 48, minWidth: 48),
+                        child: Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Flexible(child: label),
+                            const Icon(Icons.keyboard_arrow_down_rounded,
+                                size: 18),
+                          ],
+                        ),
+                      ),
+                    ),
+                  ),
           );
         },
       );

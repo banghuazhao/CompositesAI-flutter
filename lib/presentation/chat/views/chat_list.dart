@@ -8,52 +8,18 @@ import 'package:swiftcomp/generated/l10n.dart';
 import 'package:swiftcomp/util/app_theme.dart';
 
 import '../model/chat_history_groups.dart';
+import '../model/chat_history_search.dart';
 import '../viewModels/chat_view_model.dart';
 import 'chat_draft_badge.dart';
+import 'chat_history_activity.dart';
+import 'chat_history_export.dart';
+import 'chat_history_share.dart';
+import 'chat_history_folder_picker.dart';
+import 'chat_history_labels.dart';
+import 'chat_history_management.dart';
+import 'chat_history_match.dart';
+import 'chat_history_switcher.dart';
 import 'chat_history_toolbar.dart';
-
-/// Shows Share Chat dialog. Copy Link button calls [viewModel].copyShareLink([chat]).
-Future<void> showShareChatDialog(
-  BuildContext context,
-  ChatViewModel viewModel,
-  Chat chat,
-) async {
-  await showDialog<void>(
-    context: context,
-    builder: (dialogContext) => AlertDialog(
-      scrollable: true,
-      title: Text(S.maybeOf(context)?.Chat_share_chat ?? 'Share chat'),
-      content: Text(
-        S.maybeOf(context)?.Chat_share_chat_description ??
-            'Messages you send after creating your link won’t be shared. Anyone with the URL can view this chat.',
-      ),
-      actions: [
-        TextButton(
-          onPressed: () => Navigator.of(dialogContext).pop(),
-          child: Text(S.maybeOf(context)?.Chat_cancel ?? 'Cancel'),
-        ),
-        FilledButton.icon(
-          icon: const Icon(Icons.link, size: 18),
-          label: Text(S.maybeOf(context)?.Chat_copy_link ?? 'Copy link'),
-          onPressed: () async {
-            final success = await viewModel.copyShareLink(chat);
-            if (!dialogContext.mounted) return;
-            Navigator.of(dialogContext).pop();
-            if (!context.mounted || !success) return;
-            ScaffoldMessenger.of(context).showSnackBar(
-              SnackBar(
-                content: Text(
-                  S.maybeOf(context)?.Chat_link_copied ??
-                      'Link copied to clipboard',
-                ),
-              ),
-            );
-          },
-        ),
-      ],
-    ),
-  );
-}
 
 /// Returns the new title if the user confirms, or null if cancelled.
 Future<String?> showRenameDialog(
@@ -92,172 +58,18 @@ Future<String?> showRenameDialog(
   );
 }
 
-Future<bool> _confirmDeleteChat(BuildContext context, Chat chat) async {
-  final confirmed = await showDialog<bool>(
-    context: context,
-    builder: (dialogContext) => AlertDialog(
-      scrollable: true,
-      title: Text(S.maybeOf(context)?.Chat_delete_chat_title ?? 'Delete chat?'),
-      content: Text(
-        chat.title.trim().isEmpty
-            ? (S.maybeOf(context)?.Chat_delete_untitled_chat_message ??
-                'Delete this chat? This cannot be undone.')
-            : (S.maybeOf(context)?.Chat_delete_chat_message(chat.title) ??
-                'Delete “${chat.title}”? This cannot be undone.'),
-      ),
-      actions: [
-        TextButton(
-          onPressed: () => Navigator.of(dialogContext).pop(false),
-          child: Text(S.maybeOf(context)?.Chat_cancel ?? 'Cancel'),
-        ),
-        FilledButton(
-          style: FilledButton.styleFrom(
-            backgroundColor: Theme.of(dialogContext).colorScheme.error,
-            foregroundColor: Theme.of(dialogContext).colorScheme.onError,
-          ),
-          onPressed: () => Navigator.of(dialogContext).pop(true),
-          child: Text(S.maybeOf(context)?.Chat_delete ?? 'Delete'),
-        ),
-      ],
-    ),
-  );
-  return confirmed == true;
-}
-
-Future<String?> _showTextInputDialog(
-  BuildContext context, {
-  required String title,
-  required String label,
-  String initialValue = '',
-}) {
-  final controller = TextEditingController(text: initialValue);
-  return showDialog<String>(
-    context: context,
-    builder: (dialogContext) => AlertDialog(
-      scrollable: true,
-      title: Text(title),
-      content: TextField(
-        controller: controller,
-        autofocus: true,
-        textCapitalization: TextCapitalization.sentences,
-        decoration: InputDecoration(
-          labelText: label,
-          border: const OutlineInputBorder(),
-        ),
-        onSubmitted: (_) =>
-            Navigator.of(dialogContext).pop(controller.text.trim()),
-      ),
-      actions: [
-        TextButton(
-          onPressed: () => Navigator.of(dialogContext).pop(),
-          child: Text(S.maybeOf(context)?.Chat_cancel ?? 'Cancel'),
-        ),
-        FilledButton(
-          onPressed: () =>
-              Navigator.of(dialogContext).pop(controller.text.trim()),
-          child: Text(S.maybeOf(context)?.Chat_save ?? 'Save'),
-        ),
-      ],
-    ),
-  );
-}
-
-Future<void> _showMoveToFolderSheet(
-  BuildContext context,
-  ChatViewModel viewModel,
-  Chat chat,
-) async {
-  await showModalBottomSheet<void>(
-    context: context,
-    showDragHandle: true,
-    builder: (sheetContext) {
-      final folders = viewModel.chatFolders;
-      return SafeArea(
-        child: ListView(
-          shrinkWrap: true,
-          padding: const EdgeInsets.fromLTRB(8, 0, 8, 16),
-          children: [
-            ListTile(
-              title: Text(
-                S.maybeOf(context)?.Chat_move_to_folder ?? 'Move to folder',
-                style: const TextStyle(fontWeight: FontWeight.w700),
-              ),
-            ),
-            ListTile(
-              leading: const Icon(Icons.create_new_folder_outlined),
-              title: Text(S.maybeOf(context)?.Chat_new_folder ?? 'New folder'),
-              onTap: () async {
-                Navigator.pop(sheetContext);
-                final name = await _showTextInputDialog(
-                  context,
-                  title: S.maybeOf(context)?.Chat_new_folder ?? 'New folder',
-                  label: S.maybeOf(context)?.Chat_folder_name ?? 'Folder name',
-                );
-                if (name != null && name.trim().isNotEmpty) {
-                  await viewModel.createFolderAndMoveChat(chat, name);
-                }
-              },
-            ),
-            ListTile(
-              leading: const Icon(Icons.folder_off_outlined),
-              title: Text(
-                S.maybeOf(context)?.Chat_remove_from_folder ??
-                    'Remove from folder',
-              ),
-              enabled: chat.folderId != null && chat.folderId!.isNotEmpty,
-              onTap: () {
-                Navigator.pop(sheetContext);
-                viewModel.moveChatToFolder(chat, null);
-              },
-            ),
-            const Divider(height: 24),
-            if (folders.isEmpty)
-              ListTile(
-                enabled: false,
-                title: Text(
-                  S.maybeOf(context)?.Chat_no_folders ?? 'No folders yet',
-                  style: TextStyle(
-                    color: Theme.of(sheetContext).colorScheme.onSurfaceVariant,
-                  ),
-                ),
-              )
-            else
-              ...folders.map(
-                (folder) => ListTile(
-                  leading: Icon(
-                    chat.folderId == folder.id
-                        ? Icons.folder
-                        : Icons.folder_outlined,
-                  ),
-                  title: Text(folder.name, overflow: TextOverflow.ellipsis),
-                  trailing: chat.folderId == folder.id
-                      ? Icon(
-                          Icons.check_rounded,
-                          color: Theme.of(sheetContext).colorScheme.primary,
-                        )
-                      : null,
-                  onTap: () {
-                    Navigator.pop(sheetContext);
-                    viewModel.moveChatToFolder(chat, folder.id);
-                  },
-                ),
-              ),
-          ],
-        ),
-      );
-    },
-  );
-}
-
 class _ChatListTile extends StatefulWidget {
   const _ChatListTile({
     super.key,
     required this.chat,
     required this.highlight,
     required this.archived,
+    required this.folder,
+    required this.checked,
     required this.viewModel,
     required this.isSelected,
     required this.isPinned,
+    required this.showDetails,
     required this.onSelect,
     required this.onAction,
   });
@@ -267,7 +79,10 @@ class _ChatListTile extends StatefulWidget {
   final ChatViewModel viewModel;
   final bool isSelected;
   final bool isPinned;
+  final bool showDetails;
   final bool archived;
+  final String? folder;
+  final bool? checked;
   final VoidCallback onSelect;
   final Future<void> Function(String action) onAction;
 
@@ -277,26 +92,44 @@ class _ChatListTile extends StatefulWidget {
 
 class _ChatListTileState extends State<_ChatListTile> {
   final _menu = GlobalKey<PopupMenuButtonState<String>>();
+  bool _saving = false;
+  late final Object _owner;
 
-  TextSpan _title(String title, ColorScheme colors) {
-    final pattern = widget.highlight;
-    if (pattern == null) return TextSpan(text: title);
-    final spans = <TextSpan>[];
-    var start = 0;
-    for (final match in pattern.allMatches(title)) {
-      spans.add(TextSpan(text: title.substring(start, match.start)));
-      spans.add(TextSpan(
-        text: match.group(0),
-        style: TextStyle(
-          color: colors.onPrimaryContainer,
-          backgroundColor: colors.primary.withValues(alpha: 0.13),
-          fontWeight: FontWeight.w700,
-        ),
-      ));
-      start = match.end;
+  @override
+  void initState() {
+    super.initState();
+    _owner = widget.viewModel.chatSessionKey;
+  }
+
+  Future<void> _toggleFavorite() async {
+    if (!mounted ||
+        widget.viewModel.isDisposed ||
+        _owner != widget.viewModel.chatSessionKey ||
+        _saving) {
+      return;
     }
-    spans.add(TextSpan(text: title.substring(start)));
-    return TextSpan(children: spans);
+    final model = widget.viewModel;
+    final session = model.chatSessionKey;
+    final id = widget.chat.id;
+    final store = model.chatCollections;
+    setState(() => _saving = true);
+    final success = await store.setFavorites([id], !store.isFavorite(id));
+    if (!mounted || model.isDisposed || model.chatSessionKey != session) return;
+    setState(() => _saving = false);
+    if (!success) {
+      final s = S.maybeOf(context) ?? S();
+      await showDialog<void>(
+          context: context,
+          builder: (context) => AlertDialog(
+                scrollable: true,
+                title: Text(s.Chat_history_save_error),
+                actions: [
+                  TextButton(
+                      onPressed: () => Navigator.pop(context),
+                      child: Text(s.Chat_composer_done))
+                ],
+              ));
+    }
   }
 
   @override
@@ -304,8 +137,13 @@ class _ChatListTileState extends State<_ChatListTile> {
     final strings = S.maybeOf(context) ?? S();
     final scheme = Theme.of(context).colorScheme;
     final chat = widget.chat;
-    final selected = widget.isSelected;
+    final selecting = widget.checked != null;
+    final selected = widget.checked ?? widget.isSelected;
     final isPinned = widget.isPinned;
+    final store = widget.viewModel.chatCollections;
+    final favorite = store.isFavorite(chat.id);
+    final labels = store.labelsFor(chat.id);
+    final busy = widget.viewModel.isOrganizingChat(chat.id);
     final title = chat.title.trim().isEmpty
         ? strings.Chat_untitled_chat
         : chat.title.trim();
@@ -317,27 +155,36 @@ class _ChatListTileState extends State<_ChatListTile> {
         clipBehavior: Clip.antiAlias,
         child: InkWell(
           onTap: widget.onSelect,
-          onLongPress: () => _menu.currentState?.showButtonMenu(),
+          onLongPress: selecting || busy
+              ? null
+              : () => _menu.currentState?.showButtonMenu(),
           child: Semantics(
-            selected: selected,
+            checked: widget.checked,
+            selected: selecting ? null : selected,
             button: true,
             child: Row(
               children: [
-                SizedBox(
-                  width: 16,
-                  child: selected
-                      ? Center(
-                          child: Container(
-                            width: 3,
-                            height: 21,
-                            decoration: BoxDecoration(
-                              color: scheme.primary,
-                              borderRadius: BorderRadius.circular(2),
+                if (selecting)
+                  ExcludeSemantics(
+                    child: Checkbox(
+                        value: selected, onChanged: (_) => widget.onSelect()),
+                  )
+                else
+                  SizedBox(
+                    width: 16,
+                    child: selected
+                        ? Center(
+                            child: Container(
+                              width: 3,
+                              height: 21,
+                              decoration: BoxDecoration(
+                                color: scheme.primary,
+                                borderRadius: BorderRadius.circular(2),
+                              ),
                             ),
-                          ),
-                        )
-                      : null,
-                ),
+                          )
+                        : null,
+                  ),
                 Expanded(
                   child: Padding(
                     padding: const EdgeInsets.symmetric(vertical: 9),
@@ -345,7 +192,7 @@ class _ChatListTileState extends State<_ChatListTile> {
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
                         Text.rich(
-                          _title(title, scheme),
+                          chatHistoryMatch(title, widget.highlight, scheme),
                           maxLines: 2,
                           overflow: TextOverflow.ellipsis,
                           style:
@@ -361,77 +208,169 @@ class _ChatListTileState extends State<_ChatListTile> {
                                         : FontWeight.w400,
                                   ),
                         ),
+                        if (selecting ||
+                            widget.highlight != null ||
+                            (widget.archived && favorite) ||
+                            labels.isNotEmpty ||
+                            widget.showDetails)
+                          ChatHistoryDetails(
+                              chat: chat,
+                              folder: widget.folder,
+                              pinned: isPinned,
+                              labels: labels,
+                              favorite:
+                                  (selecting || widget.archived) && favorite,
+                              highlight: widget.highlight),
                         ChatDraftBadge(
                             viewModel: widget.viewModel, chatId: chat.id),
                       ],
                     ),
                   ),
                 ),
-                PopupMenuButton<String>(
-                  key: _menu,
-                  onOpened: () => FocusScope.of(context).unfocus(),
-                  tooltip:
-                      S.maybeOf(context)?.Chat_chat_options ?? 'Chat options',
-                  padding: EdgeInsets.zero,
-                  icon: Icon(Icons.more_horiz_rounded,
-                      color: scheme.onSurfaceVariant),
-                  onSelected: widget.onAction,
-                  itemBuilder: (context) => [
-                    if (!widget.archived)
+                if (selecting)
+                  const SizedBox(width: 12)
+                else if (busy)
+                  const SizedBox.square(
+                      dimension: 48,
+                      child: Center(
+                          child: SizedBox.square(
+                              dimension: 18,
+                              child:
+                                  CircularProgressIndicator(strokeWidth: 2))))
+                else ...[
+                  if (widget.archived)
+                    IconButton(
+                      key: ValueKey('chat-history-restore-${chat.id}'),
+                      tooltip: strings.Chat_restore,
+                      onPressed: () => widget.onAction('restore'),
+                      icon: Icon(Icons.unarchive_outlined,
+                          color: scheme.primary, size: 22),
+                    )
+                  else
+                    IconButton(
+                      key: ValueKey('chat-favorite-${chat.id}'),
+                      tooltip: favorite
+                          ? strings.Chat_history_unfavorite
+                          : strings.Chat_history_favorite,
+                      onPressed: _saving ? null : _toggleFavorite,
+                      isSelected: favorite,
+                      icon: Icon(
+                          favorite
+                              ? Icons.star_rounded
+                              : Icons.star_border_rounded,
+                          color: favorite
+                              ? (scheme.brightness == Brightness.dark
+                                  ? const Color(0xffffcd57)
+                                  : const Color(0xffb57200))
+                              : scheme.outline,
+                          size: 22),
+                    ),
+                  PopupMenuButton<String>(
+                    key: _menu,
+                    onOpened: () => FocusScope.of(context).unfocus(),
+                    tooltip:
+                        S.maybeOf(context)?.Chat_chat_options ?? 'Chat options',
+                    padding: EdgeInsets.zero,
+                    icon: Icon(Icons.more_horiz_rounded,
+                        color: scheme.onSurfaceVariant),
+                    onSelected: (action) {
+                      if (action == 'favorite') {
+                        _toggleFavorite();
+                      } else {
+                        widget.onAction(action);
+                      }
+                    },
+                    itemBuilder: (context) => [
                       PopupMenuItem(
-                        value: 'pin',
+                        key: ValueKey('chat-history-select-${chat.id}'),
+                        value: 'select',
                         child: _MenuRow(
-                          icon: Icons.push_pin_outlined,
-                          label: isPinned
-                              ? S.maybeOf(context)?.Chat_unpin ?? 'Unpin'
-                              : S.maybeOf(context)?.Chat_pin ?? 'Pin',
+                            icon: Icons.checklist_rounded,
+                            label: strings.Chat_history_select),
+                      ),
+                      if (widget.archived)
+                        PopupMenuItem(
+                          value: 'favorite',
+                          child: _MenuRow(
+                            icon: favorite
+                                ? Icons.star_rounded
+                                : Icons.star_border_rounded,
+                            label: favorite
+                                ? strings.Chat_history_unfavorite
+                                : strings.Chat_history_favorite,
+                          ),
+                        ),
+                      if (!widget.archived)
+                        PopupMenuItem(
+                          value: 'pin',
+                          child: _MenuRow(
+                            icon: Icons.push_pin_outlined,
+                            label: isPinned
+                                ? S.maybeOf(context)?.Chat_unpin ?? 'Unpin'
+                                : S.maybeOf(context)?.Chat_pin ?? 'Pin',
+                          ),
+                        ),
+                      PopupMenuItem(
+                        value: 'label',
+                        child: _MenuRow(
+                          icon: Icons.label_outline_rounded,
+                          label: strings.Chat_history_label_edit,
                         ),
                       ),
-                    PopupMenuItem(
-                      value: 'rename',
-                      child: _MenuRow(
-                        icon: Icons.edit_outlined,
-                        label: S.maybeOf(context)?.Chat_rename ?? 'Rename',
-                      ),
-                    ),
-                    PopupMenuItem(
-                      value: 'share',
-                      child: _MenuRow(
-                        icon: Icons.ios_share_outlined,
-                        label: S.maybeOf(context)?.Chat_share ?? 'Share',
-                      ),
-                    ),
-                    if (!widget.archived)
                       PopupMenuItem(
-                        value: 'folder',
+                        value: 'rename',
                         child: _MenuRow(
-                          icon: Icons.drive_file_move_outline,
-                          label: S.maybeOf(context)?.Chat_move_to_folder ??
-                              'Move to folder',
+                          icon: Icons.edit_outlined,
+                          label: S.maybeOf(context)?.Chat_rename ?? 'Rename',
                         ),
                       ),
-                    PopupMenuItem(
-                      value: widget.archived ? 'restore' : 'archive',
-                      child: _MenuRow(
-                        icon: widget.archived
-                            ? Icons.unarchive_outlined
-                            : Icons.archive_outlined,
-                        label: widget.archived
-                            ? strings.Chat_restore
-                            : strings.Chat_archive,
+                      PopupMenuItem(
+                        key: ValueKey('chat-history-export-${widget.chat.id}'),
+                        value: 'export',
+                        child: _MenuRow(
+                          icon: Icons.file_download_outlined,
+                          label: strings.Chat_export_conversation,
+                        ),
                       ),
-                    ),
-                    const PopupMenuDivider(),
-                    PopupMenuItem(
-                      value: 'delete',
-                      child: _MenuRow(
-                        icon: Icons.delete_outline_rounded,
-                        label: S.maybeOf(context)?.Chat_delete ?? 'Delete',
-                        color: scheme.error,
+                      PopupMenuItem(
+                        value: 'share',
+                        child: _MenuRow(
+                          icon: Icons.ios_share_outlined,
+                          label: S.maybeOf(context)?.Chat_share ?? 'Share',
+                        ),
                       ),
-                    ),
-                  ],
-                ),
+                      if (!widget.archived)
+                        PopupMenuItem(
+                          value: 'folder',
+                          child: _MenuRow(
+                            icon: Icons.drive_file_move_outline,
+                            label: S.maybeOf(context)?.Chat_move_to_folder ??
+                                'Move to folder',
+                          ),
+                        ),
+                      PopupMenuItem(
+                        value: widget.archived ? 'restore' : 'archive',
+                        child: _MenuRow(
+                          icon: widget.archived
+                              ? Icons.unarchive_outlined
+                              : Icons.archive_outlined,
+                          label: widget.archived
+                              ? strings.Chat_restore
+                              : strings.Chat_archive,
+                        ),
+                      ),
+                      const PopupMenuDivider(),
+                      PopupMenuItem(
+                        value: 'delete',
+                        child: _MenuRow(
+                          icon: Icons.delete_outline_rounded,
+                          label: S.maybeOf(context)?.Chat_delete ?? 'Delete',
+                          color: scheme.error,
+                        ),
+                      ),
+                    ],
+                  ),
+                ],
               ],
             ),
           ),
@@ -495,8 +434,28 @@ class _HistoryDrawerState extends State<_HistoryDrawer> {
   bool _pinnedOpen = true;
   bool _showFolders = true;
   bool _showDrafts = false;
+  bool _favorites = false;
+  bool _pinnedOnly = false;
+  ChatCategory _category = ChatCategory.all;
+
+  bool get _organized =>
+      _favorites || _pinnedOnly || _category != ChatCategory.all;
+
+  void _resetOrganization() {
+    _favorites = false;
+    _pinnedOnly = false;
+    _category = ChatCategory.all;
+  }
+
+  bool _managing = false;
+  String? _initialId;
+  static final _activityKey = Object();
+  late ChatHistoryActivity _activity;
   String _localQuery = '';
   late (String, String?, bool) _lastFilter;
+  static final _browseKey = Object();
+  late final Object _session;
+  PageStorageBucket? _page;
 
   ChatViewModel get model => widget.model;
   (String, String?, bool) get _filter => (
@@ -509,13 +468,63 @@ class _HistoryDrawerState extends State<_HistoryDrawer> {
       model.showingArchivedChats ||
       model.selectedChatFolder != null;
   ScrollController get _scroll =>
-      _showDrafts ? _draftScroll : model.chatListScrollController;
+      _showDrafts || _organized ? _draftScroll : model.chatListScrollController;
 
   @override
   void initState() {
     super.initState();
+    _session = model.chatSessionKey;
+    _activity = ChatHistoryActivity(_session);
     _lastFilter = _filter;
     _searchController.text = model.chatSearchQuery;
+  }
+
+  // Scaffold removes a closed drawer. Keep the current collection while
+  // switching chats on this page, without persisting it across sessions.
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    if (_page != null) return;
+    _page = PageStorage.maybeOf(context);
+    final existing = _page?.readState(context, identifier: _activityKey);
+    if (existing is ChatHistoryActivity && existing.session == _session) {
+      _activity = existing;
+    }
+    final previous = _page?.readState(context, identifier: _browseKey);
+    if (previous
+        case (
+          Object session,
+          String query,
+          bool favorites,
+          bool pinned,
+          ChatCategory category
+        )
+        when !_scoped &&
+            session == _session &&
+            query == model.chatSearchQuery) {
+      _favorites = favorites;
+      _pinnedOnly = pinned;
+      _category = category;
+    }
+  }
+
+  @override
+  void deactivate() {
+    _page?.writeState(
+        context,
+        _activity.visible &&
+                !model.isDisposed &&
+                _session == model.chatSessionKey
+            ? _activity
+            : null,
+        identifier: _activityKey);
+    _page?.writeState(
+        context,
+        _organized && !model.isDisposed && _session == model.chatSessionKey
+            ? (_session, _lastFilter.$1, _favorites, _pinnedOnly, _category)
+            : null,
+        identifier: _browseKey);
+    super.deactivate();
   }
 
   @override
@@ -526,6 +535,8 @@ class _HistoryDrawerState extends State<_HistoryDrawer> {
     if (_lastFilter == _filter) return;
     _lastFilter = _filter;
     _showDrafts = false;
+    _resetOrganization();
+    _managing = false;
     _resetDraft(model.chatSearchQuery);
     _returnToTop();
   }
@@ -589,8 +600,23 @@ class _HistoryDrawerState extends State<_HistoryDrawer> {
 
   void _selectTab(ChatHistoryTab tab) {
     FocusScope.of(context).unfocus();
+    if (!_scoped && tab == ChatHistoryTab.favorites) {
+      _search(_searchController.text);
+      setState(() => _favorites = true);
+      _returnToTop();
+      return;
+    }
+    if (_favorites && tab == ChatHistoryTab.all) {
+      setState(_resetOrganization);
+      _returnToTop();
+      return;
+    }
     _resetDraft();
-    setState(() => _showDrafts = tab == ChatHistoryTab.drafts);
+    setState(() {
+      _resetOrganization();
+      _showDrafts = tab == ChatHistoryTab.drafts;
+      _favorites = tab == ChatHistoryTab.favorites;
+    });
     if (tab == ChatHistoryTab.archived) {
       model.showArchivedChats();
     } else {
@@ -600,7 +626,20 @@ class _HistoryDrawerState extends State<_HistoryDrawer> {
     _returnToTop();
   }
 
+  void _filterCategory(ChatCategory category) {
+    if (!mounted || model.isDisposed || _scoped) return;
+    setState(() => _category = category);
+    _returnToTop();
+  }
+
+  Future<void> _browseFolders() async {
+    FocusScope.of(context).unfocus();
+    final folder = await showChatFolderDirectory(context, model);
+    if (mounted && folder != null) _openFolder(folder);
+  }
+
   void _openFolder(ChatFolder folder) {
+    _resetOrganization();
     FocusScope.of(context).unfocus();
     _resetDraft();
     model.filterChatsByFolder(folder);
@@ -611,13 +650,24 @@ class _HistoryDrawerState extends State<_HistoryDrawer> {
   void _select(Chat? chat) {
     _searchDebounce?.cancel();
     FocusScope.of(context).unfocus();
-    if (chat == null) {
-      model.onTapNewChat();
-    } else if (model.selectedChat?.id != chat.id) {
-      // Reloading the selected chat cancels any answer currently streaming.
-      model.selectChat(chat);
-    }
-    Scaffold.maybeOf(context)?.closeDrawer();
+    openHistoryChat(context, model, chat);
+  }
+
+  void _manage([String? id]) {
+    if (_activity.busy) return;
+    FocusScope.of(context).unfocus();
+    _search(_searchController.text);
+    setState(() {
+      _initialId = id;
+      _managing = true;
+    });
+  }
+
+  void _viewResults(bool archived) {
+    if (_activity.busy) return;
+    _activity.dismiss();
+    setState(() => _managing = false);
+    _selectTab(archived ? ChatHistoryTab.archived : ChatHistoryTab.all);
   }
 
   Future<void> _handleChatAction(
@@ -633,10 +683,13 @@ class _HistoryDrawerState extends State<_HistoryDrawer> {
         session == viewModel.chatSessionKey;
     if (!current()) return;
     switch (action) {
+      case 'select':
+        _manage(chat.id);
+        break;
       case 'delete':
-        final confirmed = await _confirmDeleteChat(context, chat);
-        if (!confirmed || !current()) return;
-        await viewModel.deleteChat(chat);
+        await _activity.change(
+            context, viewModel, [chat], ChatHistoryAction.delete,
+            single: true);
         break;
       case 'rename':
         final newTitle = await showRenameDialog(context, chat.title);
@@ -650,38 +703,63 @@ class _HistoryDrawerState extends State<_HistoryDrawer> {
       case 'pin':
         await viewModel.togglePin(chat);
         break;
+      case 'export':
+        await showChatExport(context, viewModel, [chat]);
+        break;
       case 'share':
-        await showShareChatDialog(context, viewModel, chat);
+        await showChatShare(context, viewModel, chat);
+        break;
+      case 'label':
+        await showChatLabels(context, viewModel, targets: [chat]);
         break;
       case 'folder':
-        await _showMoveToFolderSheet(context, viewModel, chat);
+        await showChatHistoryFolderPicker(context, viewModel, chat);
         break;
       case 'restore':
-        await viewModel.restoreChat(chat);
+        await _activity.change(
+            context, viewModel, [chat], ChatHistoryAction.restore,
+            single: true);
         break;
       case 'archive':
-        await viewModel.archiveChat(chat);
+        await _activity.change(
+            context, viewModel, [chat], ChatHistoryAction.archive,
+            single: true);
         break;
     }
   }
 
-  Widget _chatTile(Chat chat, Set<String> pinned, RegExp? highlight) {
-    final scope = (model.chatSessionKey, _filter, _showDrafts, _localQuery);
-    bool current() =>
-        mounted &&
-        !model.isDisposed &&
-        scope == (model.chatSessionKey, _filter, _showDrafts, _localQuery);
+  Widget _chatTile(
+      Chat chat, Set<String> pinned, RegExp? highlight, String? folder,
+      {bool? checked, VoidCallback? onToggle}) {
+    Object currentScope() => (
+          model.chatSessionKey,
+          _filter,
+          _showDrafts,
+          _localQuery,
+          _favorites,
+          _pinnedOnly,
+          _category,
+          _managing
+        );
+    final scope = currentScope();
+    bool current() => mounted && !model.isDisposed && scope == currentScope();
     return _ChatListTile(
       key: ValueKey('chat-history-row-${chat.id}'),
       chat: chat,
       highlight: highlight,
       viewModel: model,
+      checked: checked,
+      folder: folder,
       isSelected: model.selectedChat?.id == chat.id,
       isPinned: pinned.contains(chat.id),
+      showDetails: _organized
+          ? (pinned.contains(chat.id) || folder != null)
+          : (pinned.contains(chat.id) && folder != null),
       archived: model.showingArchivedChats,
-      onSelect: () {
-        if (current()) _select(chat);
-      },
+      onSelect: onToggle ??
+          () {
+            if (current()) _select(chat);
+          },
       onAction: (action) async {
         if (current()) await _handleChatAction(context, model, chat, action);
       },
@@ -690,7 +768,23 @@ class _HistoryDrawerState extends State<_HistoryDrawer> {
 
   @override
   Widget build(BuildContext context) {
+    return ListenableBuilder(
+        listenable: _activity,
+        builder: (_, __) {
+          if (!_showDrafts) return _drawer();
+          return ListenableBuilder(
+              listenable: model.draftChanges, builder: (_, __) => _drawer());
+        });
+  }
+
+  Widget _drawer() {
     final width = (MediaQuery.sizeOf(context).width - 40).clamp(0.0, 380.0);
+    final query =
+        ChatHistoryQuery(_scoped ? _localQuery : model.chatSearchQuery);
+    final index = model.historyIndex;
+    final pinnedIds = model.pinnedChats.map((row) => row.id).toSet();
+    final matches = _matchingRows(index, query, pinnedIds);
+    final s = S.maybeOf(context) ?? S();
     final toolbar = ChatHistoryToolbar(
       key: _toolbarKey,
       controller: _searchController,
@@ -698,12 +792,40 @@ class _HistoryDrawerState extends State<_HistoryDrawer> {
       onSearch: _search,
       onClear: _clearSearch,
       onNewChat: () => _select(null),
+      onSwitch: () => showChatHistorySwitcher(context, model),
+      onBackup: () {
+        FocusScope.of(context).unfocus();
+        showChatExport(context, model, const [], backupAll: true);
+      },
+      onManage:
+          matches.isEmpty || model.isLoadingChats || model.isLoadingChatFilters
+              ? null
+              : _manage,
       folder: model.selectedChatFolder?.name,
-      activeTab: _showDrafts
-          ? ChatHistoryTab.drafts
-          : model.showingArchivedChats
-              ? ChatHistoryTab.archived
-              : ChatHistoryTab.all,
+      filters: _scoped
+          ? null
+          : ChatHistoryFilters(
+              pinned: _pinnedOnly,
+              category:
+                  _category == ChatCategory.all ? null : _category.title(s),
+              onPinned: () {
+                setState(() => _pinnedOnly = !_pinnedOnly);
+                _returnToTop();
+              },
+              onLabels: () {
+                FocusScope.of(context).unfocus();
+                showChatLabels(context, model,
+                    active: _category, onFilter: _filterCategory);
+              },
+              onFolders: _browseFolders,
+            ),
+      activeTab: _favorites
+          ? ChatHistoryTab.favorites
+          : _showDrafts
+              ? ChatHistoryTab.drafts
+              : model.showingArchivedChats
+                  ? ChatHistoryTab.archived
+                  : ChatHistoryTab.all,
       onTab: _selectTab,
     );
     return Drawer(
@@ -713,50 +835,106 @@ class _HistoryDrawerState extends State<_HistoryDrawer> {
         child: Padding(
           padding:
               EdgeInsets.only(bottom: MediaQuery.viewInsetsOf(context).bottom),
-          child: LayoutBuilder(builder: (context, constraints) {
-            final pinned = constraints.maxHeight > 280;
-            return RefreshIndicator(
-              onRefresh: model.refreshChatHistory,
-              child: CustomScrollView(
-                controller: _scroll,
-                keyboardDismissBehavior:
-                    ScrollViewKeyboardDismissBehavior.onDrag,
-                physics: const AlwaysScrollableScrollPhysics(),
-                slivers: [
-                  if (pinned)
-                    PinnedHeaderSliver(child: toolbar)
-                  else
-                    SliverToBoxAdapter(child: toolbar),
-                  if (_showDrafts)
-                    ListenableBuilder(
-                      listenable: model.draftChanges,
-                      builder: (_, __) => _history(),
-                    )
-                  else
-                    _history(),
-                  const SliverToBoxAdapter(child: SizedBox(height: 16)),
-                ],
+          child: Stack(fit: StackFit.expand, children: [
+            Offstage(
+              offstage: _managing,
+              child: LayoutBuilder(builder: (context, constraints) {
+                final pinned = constraints.maxHeight > (_scoped ? 280 : 335);
+                return Column(children: [
+                  Expanded(
+                      child: AbsorbPointer(
+                          absorbing: _activity.busy,
+                          child: RefreshIndicator(
+                            onRefresh: model.refreshChatHistory,
+                            child: CustomScrollView(
+                              controller: _scroll,
+                              keyboardDismissBehavior:
+                                  ScrollViewKeyboardDismissBehavior.onDrag,
+                              physics: const AlwaysScrollableScrollPhysics(),
+                              slivers: [
+                                if (pinned)
+                                  PinnedHeaderSliver(child: toolbar)
+                                else
+                                  SliverToBoxAdapter(child: toolbar),
+                                _history(index, query, matches, pinnedIds),
+                                const SliverToBoxAdapter(
+                                    child: SizedBox(height: 16)),
+                              ],
+                            ),
+                          ))),
+                  if (!_managing && _activity.visible)
+                    ConstrainedBox(
+                      constraints: BoxConstraints(
+                          maxHeight: constraints.maxHeight * .45),
+                      child: SingleChildScrollView(
+                        primary: false,
+                        child: ChatHistoryNotice(
+                          activity: _activity,
+                          model: model,
+                          chats: matches,
+                          onView: _viewResults,
+                          onRetry: (action, rows) =>
+                              _activity.change(context, model, rows, action),
+                        ),
+                      ),
+                    ),
+                ]);
+              }),
+            ),
+            if (_managing)
+              ChatHistoryManagement(
+                model: model,
+                initialId: _initialId,
+                activity: _activity,
+                onView: _viewResults,
+                chats: matches,
+                onClose: () => setState(() => _managing = false),
+                rowBuilder: (chat, checked, onToggle) => _chatTile(
+                    chat, pinnedIds, query.highlight, index.folderOf(chat),
+                    checked: checked, onToggle: onToggle),
               ),
-            );
-          }),
+          ]),
         ),
       ),
     );
   }
 
-  Widget _history() {
+  List<Chat> _matchingRows(
+      ChatHistoryIndex index, ChatHistoryQuery query, Set<String> pinned) {
+    final store = model.chatCollections;
+    if (_showDrafts) {
+      return query.search(
+          index.byId.values.where((chat) => model.hasDraft(chat.id)),
+          folderOf: index.folderOf,
+          labelsFor: store.labelsFor);
+    }
+    if (_scoped) {
+      final seen = <String>{};
+      return query.search(
+          model.filteredChats
+              .where((chat) => chat.id.isNotEmpty && seen.add(chat.id)),
+          labelsFor: model.showingArchivedChats ? store.labelsFor : null);
+    }
+    final candidates =
+        model.hasActiveChatFilter ? model.filteredChats : index.byId.values;
+    return candidates
+        .where((chat) =>
+            (!_favorites || store.isFavorite(chat.id)) &&
+            (!_pinnedOnly || pinned.contains(chat.id)) &&
+            _category.includes(chat, index, store))
+        .toList();
+  }
+
+  Widget _history(ChatHistoryIndex index, ChatHistoryQuery search,
+      List<Chat> matches, Set<String> pinned) {
     final s = S.maybeOf(context) ?? S();
     final rows = <WidgetBuilder>[];
-    final pinned = model.pinnedChats.map((chat) => chat.id).toSet();
     final seen = <String>{};
-    final query =
-        (_scoped ? _localQuery : model.chatSearchQuery).trim().toLowerCase();
-    final highlight = query.isEmpty
-        ? null
-        : RegExp(RegExp.escape(query), caseSensitive: false, unicode: true);
+    final highlight = search.highlight;
     void addChats(Iterable<Chat> chats) {
       for (final chat in chats) {
-        rows.add((_) => _chatTile(chat, pinned, highlight));
+        rows.add(
+            (_) => _chatTile(chat, pinned, highlight, index.folderOf(chat)));
       }
     }
 
@@ -765,42 +943,64 @@ class _HistoryDrawerState extends State<_HistoryDrawer> {
             padding: EdgeInsets.all(28),
             child: Center(child: CircularProgressIndicator()),
           ));
-    } else if (_showDrafts || model.hasActiveChatFilter) {
-      final candidates = _showDrafts
-          ? [
-              ...model.pinnedChats,
-              ...model.chats,
-              ...model.chatFolders.expand((f) => f.chats)
-            ]
-          : model.filteredChats;
-      final matches = candidates
-          .where((chat) =>
-              (!_showDrafts || model.hasDraft(chat.id)) &&
-              (query.isEmpty || chat.title.toLowerCase().contains(query)) &&
-              seen.add(chat.id))
-          .toList();
-
+    } else if (_showDrafts || _organized || model.hasActiveChatFilter) {
+      if (model.showingArchivedChats && search.isEmpty && matches.isNotEmpty) {
+        rows.add((_) => _ArchiveSummary(count: matches.length));
+      }
+      final canSearchOlder =
+          !_scoped && !_pinnedOnly && model.canSearchOlderChats;
       final newDraft = _showDrafts &&
           model.hasDraft(null) &&
-          s.Chat_new_chat.toLowerCase().contains(query);
+          search.matchesTitle(s.Chat_new_chat);
       if (matches.isEmpty && !newDraft) {
-        if (query.isNotEmpty) {
+        if (!search.isEmpty) {
           rows.add((_) => _EmptyHistory(
-              Icons.search_off_rounded, s.Chat_no_matching_chats,
-              help: s.Chat_history_search_hint));
+                Icons.search_off_rounded,
+                canSearchOlder
+                    ? s.Chat_history_no_loaded_matches
+                    : s.Chat_no_matching_chats,
+                help: canSearchOlder ? null : s.Chat_history_search_hint,
+              ));
+        } else if (_organized) {
+          final onlyPins =
+              _pinnedOnly && !_favorites && _category == ChatCategory.all;
+          final onlyFavorites =
+              _favorites && !_pinnedOnly && _category == ChatCategory.all;
+          final hasSaved = model.chatCollections.favoriteCount > 0;
+          final (icon, message, help) = onlyPins
+              ? (
+                  Icons.push_pin_outlined,
+                  s.Chat_history_no_pins,
+                  s.Chat_history_no_pins_hint
+                )
+              : onlyFavorites && !hasSaved
+                  ? (
+                      Icons.star_outline_rounded,
+                      s.Chat_history_empty_favorites,
+                      s.Chat_history_favorite_hint
+                    )
+                  : (
+                      Icons.filter_alt_off_outlined,
+                      model.allChatsLoaded || _pinnedOnly
+                          ? s.Chat_no_matching_chats
+                          : s.Chat_history_no_loaded_matches,
+                      null
+                    );
+          rows.add((_) => _EmptyHistory(icon, message, help: help));
         } else if (_showDrafts) {
           rows.add((_) => _EmptyHistory(
               Icons.edit_note_rounded, s.Chat_history_empty_drafts,
               help: s.Chat_history_draft_hint));
         } else if (model.showingArchivedChats) {
           rows.add((_) => _EmptyHistory(
-              Icons.archive_outlined, s.Chat_history_empty_archived));
+              Icons.archive_outlined, s.Chat_history_empty_archived,
+              help: s.Chat_history_archive_info));
         } else {
           rows.add((_) =>
               _EmptyHistory(Icons.folder_outlined, s.Chat_no_folder_chats));
         }
       } else {
-        if (query.isNotEmpty) {
+        if (!search.isEmpty) {
           rows.add((_) => _HistoryLabel(s.Chat_history_results,
               count: matches.length + (newDraft ? 1 : 0)));
         }
@@ -813,11 +1013,48 @@ class _HistoryDrawerState extends State<_HistoryDrawer> {
                 onTap: () => _select(null),
               ));
         }
-        if (query.isNotEmpty) {
+        if (!search.isEmpty) {
           addChats(matches);
         } else {
           _addByDate(rows, matches, s, addChats);
         }
+      }
+      if (_organized && matches.isEmpty) {
+        rows.add((_) => Center(
+            child: TextButton(
+                key: const Key('chat-history-clear-filters'),
+                onPressed: () {
+                  _clearSearch();
+                  setState(_resetOrganization);
+                  _returnToTop();
+                },
+                child: Text(s.Chat_history_clear_filters))));
+      }
+      if (_organized &&
+          search.isEmpty &&
+          !_pinnedOnly &&
+          !model.allChatsLoaded) {
+        rows.add((_) => Center(
+            child: TextButton(
+                onPressed:
+                    model.isLoadingMoreChats ? null : model.loadMoreChats,
+                child: Text(s.Chat_history_more))));
+      }
+      if (canSearchOlder) {
+        rows.add((_) => Center(
+              child: TextButton.icon(
+                onPressed:
+                    model.isLoadingMoreChats ? null : model.searchOlderChats,
+                icon: model.isLoadingMoreChats
+                    ? const SizedBox.square(
+                        dimension: 18,
+                        child: CircularProgressIndicator(strokeWidth: 2),
+                      )
+                    : const Icon(Icons.history_rounded, size: 20),
+                label: Text(s.Chat_search_older_chats,
+                    textAlign: TextAlign.center),
+              ),
+            ));
       }
     } else {
       final pinnedChats =
@@ -835,9 +1072,9 @@ class _HistoryDrawerState extends State<_HistoryDrawer> {
       // Folder snapshots and the paged list may overlap. Never hide a chat
       // just because its folder has not been returned yet.
       final byFolder = <String, List<Chat>>{};
-      for (final chat in model.chats) {
-        final id = chat.folderId;
-        if (id != null && id.isNotEmpty) (byFolder[id] ??= []).add(chat);
+      for (final chat in index.byId.values) {
+        final id = index.membership[chat.id];
+        if (id != null) (byFolder[id] ??= []).add(chat);
       }
       if (model.chatFolders.isNotEmpty) {
         rows.add((_) => _HistoryLabel(s.Chat_history_folders,
@@ -846,15 +1083,15 @@ class _HistoryDrawerState extends State<_HistoryDrawer> {
             onToggle: () => setState(() => _showFolders = !_showFolders)));
       }
       for (final folder in model.chatFolders) {
-        final members = [...folder.chats, ...?byFolder[folder.id]]
-            .where((c) => seen.add(c.id))
-            .toList();
+        final group = byFolder[folder.id] ?? const <Chat>[];
+        final members = group.where((c) => seen.add(c.id)).toList();
         if (!_showFolders) continue;
         final open = _foldersOpen[folder.id] ??
             (folder.isExpanded ||
                 members.any((c) => c.id == model.selectedChat?.id));
         rows.add((_) => _FolderRow(
               folder: folder,
+              count: group.length,
               open: open,
               onOpen: () => _openFolder(folder),
               onToggle: members.isEmpty
@@ -863,7 +1100,7 @@ class _HistoryDrawerState extends State<_HistoryDrawer> {
             ));
         if (open) addChats(members);
       }
-      final recent = model.chats.where((chat) => seen.add(chat.id));
+      final recent = index.byId.values.where((chat) => seen.add(chat.id));
       _addByDate(rows, recent, s, addChats);
       if (seen.isEmpty && model.chatFolders.isEmpty) {
         rows.add((_) => _EmptyHistory(
@@ -908,6 +1145,39 @@ class _HistoryDrawerState extends State<_HistoryDrawer> {
       rows.add((_) => _HistoryLabel(title));
       addChats(group.value);
     }
+  }
+}
+
+class _ArchiveSummary extends StatelessWidget {
+  const _ArchiveSummary({required this.count});
+  final int count;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final colors = theme.colorScheme;
+    final s = S.maybeOf(context) ?? S();
+    return Container(
+      margin: const EdgeInsets.fromLTRB(14, 12, 14, 0),
+      padding: const EdgeInsets.all(14),
+      decoration: BoxDecoration(
+          color: colors.surfaceContainerLow,
+          borderRadius: BorderRadius.circular(AppRadii.md)),
+      child: Row(children: [
+        Icon(Icons.inventory_2_outlined, size: 22, color: colors.primary),
+        const SizedBox(width: 12),
+        Expanded(
+            child:
+                Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Text(s.Chat_history_archive_count(count),
+              style: theme.textTheme.titleSmall),
+          const SizedBox(height: 3),
+          Text(s.Chat_history_archive_info,
+              style: theme.textTheme.bodySmall
+                  ?.copyWith(color: colors.onSurfaceVariant)),
+        ])),
+      ]),
+    );
   }
 }
 
@@ -991,10 +1261,12 @@ class _HistoryLabel extends StatelessWidget {
 class _FolderRow extends StatelessWidget {
   const _FolderRow(
       {required this.folder,
+      required this.count,
       required this.open,
       required this.onOpen,
       required this.onToggle});
   final ChatFolder folder;
+  final int count;
   final bool open;
   final VoidCallback onOpen;
   final VoidCallback? onToggle;
@@ -1032,6 +1304,11 @@ class _FolderRow extends StatelessWidget {
             ),
           ),
         ),
+        Tooltip(
+            message: s.Chat_history_folder_count(count),
+            child: Text('$count',
+                style: theme.textTheme.labelMedium
+                    ?.copyWith(color: theme.colorScheme.onSurfaceVariant))),
         if (onToggle != null)
           Semantics(
             expanded: open,

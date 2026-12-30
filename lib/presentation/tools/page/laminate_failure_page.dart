@@ -27,17 +27,20 @@ const String laminateFailureTitle = 'Laminate Failure Analysis';
 /// Describes the failure analysis on the tools list and the input page.
 Widget laminateFailureDescription(BuildContext context) {
   return Text(
-    'Ply-by-ply failure analysis of a laminate under force and moment '
-    'resultants using classical lamination theory.\n\n'
-    'Stresses are evaluated at the top and bottom of every ply in material '
-    'axes and checked with the maximum stress, Tsai-Hill, Tsai-Wu and Hashin '
-    'criteria. The strength ratio R is the factor on the applied loads that '
-    'causes first-ply failure (R < 1 means the ply has already failed).\n\n'
-    'Assumptions: linear elastic plies, mechanical loads only (no thermal '
-    'residual stresses), Tsai-Wu interaction F12 = -½√(F11·F22), and Hashin '
-    'transverse shear strength Yc/2.',
+    (S.maybeOf(context) ?? S()).Calculator_description_failure,
     style: Theme.of(context).textTheme.bodyMedium,
   );
+}
+
+void openSavedFailureRuns(BuildContext context) {
+  Navigator.of(context).push<void>(MaterialPageRoute(
+    builder: (_) => SavedLaminateFailureRunsPage(
+      buildEditor: (run, duplicate) => ChangeNotifierProvider<UnitSettings>(
+        create: (_) => _SavedRunUnits(run.inputs.system),
+        child: LaminateFailurePage._savedRun(run, duplicate),
+      ),
+    ),
+  ));
 }
 
 class LaminateFailurePage extends StatefulWidget {
@@ -193,7 +196,7 @@ class _LaminateFailurePageState extends State<LaminateFailurePage>
           IconButton(
             tooltip: strings.Calculator_saved_failure_runs,
             icon: const Icon(Icons.bookmarks_outlined),
-            onPressed: _openSavedRuns,
+            onPressed: () => openSavedFailureRuns(context),
           ),
       ],
       onCalculate: () {
@@ -201,17 +204,6 @@ class _LaminateFailurePageState extends State<LaminateFailurePage>
         _calculate();
       },
     );
-  }
-
-  void _openSavedRuns() {
-    Navigator.of(context).push<void>(MaterialPageRoute(
-      builder: (_) => SavedLaminateFailureRunsPage(
-        buildEditor: (run, duplicate) => ChangeNotifierProvider<UnitSettings>(
-          create: (_) => _SavedRunUnits(run.inputs.system),
-          child: LaminateFailurePage._savedRun(run, duplicate),
-        ),
-      ),
-    ));
   }
 
   void _calculate() {

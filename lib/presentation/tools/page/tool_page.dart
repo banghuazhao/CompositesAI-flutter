@@ -1,286 +1,254 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:swiftcomp/generated/l10n.dart';
-import 'package:swiftcomp/util/app_interactions.dart';
+import 'package:swiftcomp/util/app_theme.dart';
 
-import '../model/DescriptionModels.dart';
-import '../model/calculator_setup.dart';
 import '../model/tool_model.dart';
+import '../widget/tool_list.dart';
 import '../widget/unit_system_picker.dart';
-import 'UDFRC_rules_of_mixture_page.dart';
-import 'lamina_engineering_constants_page.dart';
-import 'lamina_stress_strain_page.dart';
-import 'laminate_3d_properties_page.dart';
 import 'laminate_failure_page.dart';
-import 'laminate_plate_properties_page.dart';
-import 'laminate_stress_strain_page.dart';
 import 'saved_calculator_setups_page.dart';
+import 'tool_catalog.dart';
 
-class ToolPage extends StatelessWidget {
+class ToolPage extends StatefulWidget {
   const ToolPage({super.key});
+
+  @override
+  State<ToolPage> createState() => _ToolPageState();
+}
+
+class _ToolPageState extends State<ToolPage> {
+  final _search = TextEditingController();
+  final _focus = FocusNode();
+
+  @override
+  void dispose() {
+    _search.dispose();
+    _focus.dispose();
+    super.dispose();
+  }
+
+  void _clearSearch() {
+    setState(_search.clear);
+    _focus.requestFocus();
+  }
+
+  void _focusSearch() {
+    _focus.requestFocus();
+    _search.selection =
+        TextSelection(baseOffset: 0, extentOffset: _search.text.length);
+  }
 
   @override
   Widget build(BuildContext context) {
     final strings = S.of(context);
-    final lamina = _ToolSection(
-      title: strings.Calculator_group_lamina,
-      tools: [
-        Tool(
-          icon: Icons.timeline_rounded,
-          title: strings.Lamina_stressstrain,
-          description: (context) => DescriptionModels.getDescription(
-              DescriptionType.lamina_stress_strain, context),
-          page: (_) => LaminaStressStrainPage(),
-        ),
-        Tool(
-          icon: Icons.rotate_90_degrees_ccw_outlined,
-          title: strings.Lamina_engineering_constants,
-          description: (context) => DescriptionModels.getDescription(
-              DescriptionType.lamina_engineering_constants, context),
-          page: (_) => const LaminaEngineeringConstantsPage(),
-        ),
-      ],
-    );
-    final laminate = _ToolSection(
-      title: strings.Calculator_group_laminate,
-      tools: [
-        Tool(
-          icon: Icons.multiline_chart_rounded,
-          title: strings.Laminar_stressstrain,
-          description: (context) => DescriptionModels.getDescription(
-              DescriptionType.laminate_stress_strain, context),
-          page: (_) => const LaminateStressStrainPage(),
-        ),
-        Tool(
-          icon: Icons.layers_outlined,
-          title: strings.Laminate_plate_properties,
-          description: (context) => DescriptionModels.getDescription(
-              DescriptionType.Laminate_plate_properties, context),
-          page: (_) => const LaminatePlatePropertiesPage(),
-        ),
-        Tool(
-          icon: Icons.view_in_ar_outlined,
-          title: strings.Laminate_3D_properties,
-          description: (context) => DescriptionModels.getDescription(
-              DescriptionType.laminate_3d_properties, context),
-          page: (_) => const Laminate3DPropertiesPage(),
-        ),
-        Tool(
-          icon: Icons.fact_check_outlined,
-          title: strings.Calculator_laminate_failure,
-          description: laminateFailureDescription,
-          page: (_) => const LaminateFailurePage(),
-        ),
-      ],
-    );
-    final micromechanics = _ToolSection(
-      title: strings.Calculator_group_micromechanics,
-      tools: [
-        Tool(
-          icon: Icons.grain_rounded,
-          title: strings.UDFRC_Properties,
-          description: (context) => DescriptionModels.getDescription(
-              DescriptionType.UDFRC_rules_of_mixtures, context),
-          page: (_) => const RulesOfMixturePage(),
-        ),
-      ],
-    );
-    return Scaffold(
-      appBar: AppBar(
-        title: Text(strings.Chat_composite_calculators,
-            maxLines: 1, overflow: TextOverflow.ellipsis),
-        actions: [
-          IconButton(
-            tooltip: strings.Calculator_saved_setups,
-            icon: const Icon(Icons.bookmarks_outlined),
-            onPressed: () => Navigator.of(context).push<void>(
-              MaterialPageRoute(
-                builder: (_) => const SavedCalculatorSetupsPage(
-                  buildEditor: _buildSavedEditor,
-                ),
+    return CallbackShortcuts(
+      bindings: {
+        const SingleActivator(LogicalKeyboardKey.keyF, control: true):
+            _focusSearch,
+        const SingleActivator(LogicalKeyboardKey.keyF, meta: true):
+            _focusSearch,
+      },
+      child: FocusScope(
+        autofocus: true,
+        child: Scaffold(
+          appBar: AppBar(
+            titleSpacing: 0,
+            title: Text(strings.Chat_composite_calculators,
+                maxLines: 1, overflow: TextOverflow.ellipsis),
+            actions: const [UnitSystemButton(), SizedBox(width: 8)],
+          ),
+          body: SafeArea(
+            top: false,
+            child: Align(
+              alignment: Alignment.topCenter,
+              child: ConstrainedBox(
+                constraints: const BoxConstraints(maxWidth: 1040),
+                child: LayoutBuilder(builder: _buildDirectory),
               ),
             ),
           ),
-          const UnitSystemButton(),
-          const SizedBox(width: 8),
+        ),
+      ),
+    );
+  }
+
+  Widget _buildDirectory(BuildContext context, BoxConstraints constraints) {
+    final strings = S.of(context);
+    final query = _search.text.trim();
+    final tools = calculatorTools(strings)
+        .where((tool) => query.isEmpty || tool.matches(query, strings))
+        .toList();
+    final sections = <ToolGroup, List<Tool>>{};
+    for (final tool in tools) {
+      (sections[tool.group] ??= []).add(tool);
+    }
+    final wide = constraints.maxWidth >= 760 &&
+        MediaQuery.textScalerOf(context).scale(16) <= 22;
+    final gutter = wide ? AppSpacing.lg : AppSpacing.md;
+    final search = TextField(
+      key: const Key('tool-search'),
+      controller: _search,
+      focusNode: _focus,
+      textInputAction: TextInputAction.search,
+      onChanged: (_) => setState(() {}),
+      onSubmitted: (_) {
+        if (tools.length == 1) openCalculator(context, tools.single);
+      },
+      decoration: InputDecoration(
+        hintText: strings.Calculator_search_tools,
+        prefixIcon: const Icon(Icons.search_rounded),
+        suffixIcon: _search.text.isEmpty
+            ? null
+            : IconButton(
+                tooltip: strings.Chat_clear_search,
+                icon: const Icon(Icons.close_rounded),
+                onPressed: _clearSearch,
+              ),
+      ),
+    );
+    return SingleChildScrollView(
+      keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
+      padding: EdgeInsets.fromLTRB(gutter, gutter, gutter, AppSpacing.lg),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          if (wide)
+            Row(children: [
+              Expanded(child: search),
+              const SizedBox(width: AppSpacing.md),
+              const _SavedActions(),
+            ])
+          else ...[
+            search,
+            if (query.isEmpty) ...[
+              const SizedBox(height: AppSpacing.xs),
+              const _SavedActions(),
+            ],
+          ],
+          const SizedBox(height: AppSpacing.md),
+          if (tools.isEmpty)
+            _emptyResults(context)
+          else if (wide && sections.length > 1)
+            _columns(sections)
+          else
+            _ToolSections(groups: sections.entries),
         ],
       ),
-      body: SafeArea(
-        top: false,
-        child: Center(
-          child: ConstrainedBox(
-            constraints: const BoxConstraints(maxWidth: 1040),
-            child: LayoutBuilder(
-              builder: (context, constraints) {
-                final wide = constraints.maxWidth >= 760;
-                return ListView(
-                  padding: EdgeInsets.fromLTRB(
-                    wide ? 24 : 16,
-                    20,
-                    wide ? 24 : 16,
-                    24,
-                  ),
-                  children: wide
-                      ? [
-                          Row(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              Expanded(
-                                child: Column(
-                                  crossAxisAlignment: CrossAxisAlignment.start,
-                                  children: [
-                                    lamina,
-                                    const SizedBox(height: 20),
-                                    micromechanics,
-                                  ],
-                                ),
-                              ),
-                              const SizedBox(width: 20),
-                              Expanded(child: laminate),
-                            ],
-                          ),
-                        ]
-                      : [
-                          lamina,
-                          const SizedBox(height: 20),
-                          laminate,
-                          const SizedBox(height: 20),
-                          micromechanics,
-                        ],
-                );
-              },
-            ),
+    );
+  }
+
+  Widget _columns(Map<ToolGroup, List<Tool>> sections) {
+    // The full laminate group is as tall as the other two put together.
+    // With filtered results, keep each of the two remaining groups visible.
+    final right = sections.containsKey(ToolGroup.laminate)
+        ? ToolGroup.laminate
+        : sections.keys.last;
+    return Row(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Expanded(
+            child: _ToolSections(
+          groups: sections.entries.where((entry) => entry.key != right),
+        )),
+        const SizedBox(width: AppSpacing.lg),
+        Expanded(
+            child: _ToolSections(
+          groups: sections.entries.where((entry) => entry.key == right),
+        )),
+      ],
+    );
+  }
+
+  Widget _emptyResults(BuildContext context) {
+    final strings = S.of(context);
+    final theme = Theme.of(context);
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: AppSpacing.lg),
+      child: Column(
+        children: [
+          Icon(Icons.search_off_rounded,
+              size: 36, color: theme.colorScheme.onSurfaceVariant),
+          const SizedBox(height: AppSpacing.sm),
+          Semantics(
+            liveRegion: true,
+            child: Text(strings.Calculator_no_tool_matches,
+                textAlign: TextAlign.center,
+                style: theme.textTheme.titleMedium),
           ),
-        ),
+          TextButton(
+              onPressed: _clearSearch, child: Text(strings.Chat_clear_search)),
+        ],
       ),
     );
   }
 }
 
-Widget _buildSavedEditor(CalculatorSetup setup) => switch (setup.calculator) {
-      CalculatorKind.laminaStressStrain =>
-        LaminaStressStrainPage(initialSetup: setup),
-      CalculatorKind.laminaEngineeringConstants =>
-        LaminaEngineeringConstantsPage(initialSetup: setup),
-      CalculatorKind.laminateStressStrain =>
-        LaminateStressStrainPage(initialSetup: setup),
-      CalculatorKind.laminatePlateProperties =>
-        LaminatePlatePropertiesPage(initialSetup: setup),
-      CalculatorKind.laminate3DProperties =>
-        Laminate3DPropertiesPage(initialSetup: setup),
-      CalculatorKind.rulesOfMixture => RulesOfMixturePage(initialSetup: setup),
-    };
-
-class _ToolSection extends StatelessWidget {
-  const _ToolSection({required this.title, required this.tools});
-
-  final String title;
-  final List<Tool> tools;
+class _SavedActions extends StatelessWidget {
+  const _SavedActions();
 
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
+    final strings = S.of(context);
+    final style = TextButton.styleFrom(
+      minimumSize: const Size(48, 48),
+      padding: const EdgeInsets.symmetric(horizontal: 10),
+    );
+    return Wrap(
+      alignment: WrapAlignment.spaceBetween,
+      spacing: AppSpacing.xs,
       children: [
-        Padding(
-          padding: const EdgeInsets.only(left: 2, bottom: 8),
-          child: Semantics(
-            header: true,
-            child: Text(title, style: theme.textTheme.titleMedium),
+        Tooltip(
+          message: strings.Calculator_saved_setups,
+          excludeFromSemantics: true,
+          child: TextButton.icon(
+            onPressed: () {
+              FocusManager.instance.primaryFocus?.unfocus();
+              Navigator.of(context).push<void>(MaterialPageRoute(
+                builder: (_) => const SavedCalculatorSetupsPage(
+                  buildEditor: buildSavedCalculatorEditor,
+                ),
+              ));
+            },
+            icon: const Icon(Icons.bookmarks_outlined, size: 19),
+            label: Text(strings.Calculator_saved_setups),
+            style: style,
           ),
         ),
-        SizedBox(
-          width: double.infinity,
-          child: Card(
-            clipBehavior: Clip.antiAlias,
-            child: Column(
-              children: [
-                for (final (index, tool) in tools.indexed) ...[
-                  if (index > 0) const Divider(indent: 60),
-                  _ToolTile(tool: tool),
-                ],
-              ],
-            ),
-          ),
+        TextButton.icon(
+          onPressed: () {
+            FocusManager.instance.primaryFocus?.unfocus();
+            openSavedFailureRuns(context);
+          },
+          icon: const Icon(Icons.history_rounded, size: 21),
+          label: Text(strings.Calculator_failure_history),
+          style: style,
         ),
       ],
     );
   }
 }
 
-class _ToolTile extends StatelessWidget {
-  const _ToolTile({required this.tool});
+class _ToolSections extends StatelessWidget {
+  const _ToolSections({required this.groups});
 
-  final Tool tool;
+  final Iterable<MapEntry<ToolGroup, List<Tool>>> groups;
 
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final scheme = theme.colorScheme;
-    return Row(
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        Expanded(
-          child: InkWell(
-            onTap: () {
-              AppHaptics.light();
-              Navigator.of(context).push<void>(
-                MaterialPageRoute(builder: tool.page),
-              );
-            },
-            child: Padding(
-              padding: const EdgeInsets.fromLTRB(12, 9, 0, 9),
-              child: Row(
-                children: [
-                  Ink(
-                    width: 36,
-                    height: 36,
-                    decoration: BoxDecoration(
-                      color: scheme.primary.withValues(alpha: 0.10),
-                      borderRadius: BorderRadius.circular(10),
-                    ),
-                    child: Icon(tool.icon, size: 20, color: scheme.primary),
-                  ),
-                  const SizedBox(width: 12),
-                  Expanded(
-                    child: Text(
-                      tool.title,
-                      style: theme.textTheme.bodyLarge?.copyWith(
-                        fontWeight: FontWeight.w600,
-                      ),
-                    ),
-                  ),
-                  const SizedBox(width: 4),
-                  Icon(
-                    Icons.chevron_right,
-                    size: 18,
-                    color: scheme.onSurfaceVariant,
-                  ),
-                ],
-              ),
-            ),
+        for (final (index, group) in groups.indexed) ...[
+          if (index > 0) const SizedBox(height: AppSpacing.lg),
+          Semantics(
+            header: true,
+            child: Text(group.key.title(S.of(context)),
+                style: Theme.of(context).textTheme.titleMedium),
           ),
-        ),
-        IconButton(
-          tooltip: '${S.of(context).Description} · ${tool.title}',
-          icon: const Icon(Icons.info_outline_rounded, size: 18),
-          color: scheme.onSurfaceVariant,
-          onPressed: () => showDialog<void>(
-            context: context,
-            builder: (context) => AlertDialog(
-              title: Text(tool.title),
-              scrollable: true,
-              content: tool.description(context),
-              actions: [
-                TextButton(
-                  onPressed: () => Navigator.of(context).pop(),
-                  child:
-                      Text(MaterialLocalizations.of(context).closeButtonLabel),
-                ),
-              ],
-            ),
-          ),
-        ),
-        const SizedBox(width: 2),
+          const SizedBox(height: AppSpacing.xs),
+          ToolList(tools: group.value),
+        ],
       ],
     );
   }

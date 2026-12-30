@@ -12,12 +12,16 @@ class ChatHero extends StatelessWidget {
     this.eyebrow,
     this.description,
     this.expanded = false,
+    this.action,
+    this.illustrationHeight = 146,
   });
 
   final String title;
   final String? eyebrow;
   final String? description;
   final bool expanded;
+  final Widget? action;
+  final double illustrationHeight;
 
   @override
   Widget build(BuildContext context) {
@@ -27,12 +31,14 @@ class ChatHero extends StatelessWidget {
     final heading = Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        if (expanded)
-          const SizedBox(
-            height: 146,
+        if (expanded) ...[
+          SizedBox(
+            height: illustrationHeight,
             width: double.infinity,
-            child: _LaminateIllustration(),
+            child: const _LaminateIllustration(annotated: true),
           ),
+          const SizedBox(height: AppSpacing.md),
+        ],
         if (eyebrow != null) ...[
           Text(
             eyebrow!,
@@ -66,6 +72,10 @@ class ChatHero extends StatelessWidget {
             ),
           ),
         ],
+        if (action != null) ...[
+          const SizedBox(height: AppSpacing.md),
+          SizedBox(width: double.infinity, child: action),
+        ],
       ],
     );
 
@@ -85,19 +95,18 @@ class ChatHero extends StatelessWidget {
       });
     }
 
-    final ink = Color.lerp(scheme.onPrimaryContainer, const Color(0xFF171835),
-        theme.brightness == Brightness.dark ? 1 : 0.55)!;
     return DecoratedBox(
       decoration: BoxDecoration(
-        gradient: LinearGradient(
-          begin: AlignmentDirectional.topStart,
-          end: AlignmentDirectional.bottomEnd,
-          colors: [ink, Color.lerp(ink, const Color(0xFF5149B1), 0.43)!],
+        gradient: const LinearGradient(
+          begin: Alignment.topRight,
+          end: Alignment.bottomLeft,
+          colors: [Color(0xFF443C9A), Color(0xFF252658), Color(0xFF141932)],
+          stops: [0, .52, 1],
         ),
-        borderRadius: BorderRadius.circular(AppRadii.lg),
+        borderRadius: BorderRadius.circular(20),
       ),
       child: Padding(
-        padding: const EdgeInsets.all(AppSpacing.lg),
+        padding: const EdgeInsets.all(20),
         child: heading,
       ),
     );
@@ -105,52 +114,85 @@ class ChatHero extends StatelessWidget {
 }
 
 class _LaminateIllustration extends StatelessWidget {
-  const _LaminateIllustration();
+  const _LaminateIllustration({this.annotated = false});
+
+  final bool annotated;
 
   @override
-  Widget build(BuildContext context) => const ExcludeSemantics(
-        child: CustomPaint(painter: _LaminatePainter()),
+  Widget build(BuildContext context) => ExcludeSemantics(
+        child: CustomPaint(
+          painter: _LaminatePainter(
+              annotated, Theme.of(context).textTheme.labelMedium?.fontFamily),
+        ),
       );
 }
 
 class _LaminatePainter extends CustomPainter {
-  const _LaminatePainter();
+  const _LaminatePainter(this.annotated, this.fontFamily);
+
+  final String? fontFamily;
+
+  final bool annotated;
+
+  static const _plies = [
+    (0, Color(0xFFADA8FF)),
+    (45, Color(0xFF7672E5)),
+    (-45, Color(0xFF3EBAAE)),
+    (90, Color(0xFF5454B1)),
+  ];
 
   @override
   void paint(Canvas canvas, Size size) {
-    final scale = math.min(size.width / 152, size.height / 124);
-    canvas.translate(
-        (size.width - 152 * scale) / 2, (size.height - 124 * scale) / 2);
+    final scale =
+        math.min(size.width / (annotated ? 300 : 190), size.height / 150);
+    canvas.translate(size.width / 2, size.height / 2);
     canvas.scale(scale);
-
-    final grid = Paint()..color = const Color(0x30C9C7FF);
-    for (var row = 12.0; row <= 112; row += 10) {
-      for (var column = 11.0; column <= 141; column += 10) {
-        canvas.drawCircle(Offset(column, row), 0.65, grid);
+    final grid = Paint()..color = const Color(0x38B8C5FF);
+    final extent = annotated ? 14 : 9;
+    for (var y = -6; y <= 6; y++) {
+      for (var x = -extent; x <= extent; x++) {
+        canvas.drawCircle(Offset(x * 10, y * 11), .7, grid);
       }
     }
-
-    final outline = Paint()
-      ..color = const Color(0xFFA7B1F7).withValues(alpha: 0.47)
-      ..style = PaintingStyle.stroke
-      ..strokeWidth = 0.75;
-    canvas.drawLine(const Offset(14, 62), const Offset(14, 98), outline);
-    canvas.drawLine(const Offset(138, 35), const Offset(138, 71), outline);
-    for (final point in [const Offset(14, 98), const Offset(138, 35)]) {
-      canvas.drawCircle(point, 2, outline);
+    for (var i = _plies.length - 1; i >= 0; i--) {
+      final (angle, color) = _plies[i];
+      canvas.save();
+      canvas.translate(0, i * 23 - 36);
+      _drawPly(canvas, angle, color);
+      if (annotated) _drawLabel(canvas, angle, right: i.isEven);
+      canvas.restore();
     }
-
-    _drawPly(canvas, 40, const Color(0xFF42478A), alongLength: true);
-    _drawPly(canvas, 22, const Color(0xFF5E5BB4), alongLength: false);
-    _drawPly(canvas, 4, const Color(0xFF8783DF), alongLength: true);
   }
 
-  void _drawPly(Canvas canvas, double y, Color color,
-      {required bool alongLength}) {
-    final left = Offset(23, 46 + y);
-    final back = Offset(83, 21 + y);
-    final right = Offset(132, 39 + y);
-    final front = Offset(73, 64 + y);
+  void _drawLabel(Canvas canvas, int angle, {required bool right}) {
+    final sign = right ? 1.0 : -1.0;
+    final line = Paint()
+      ..color = const Color(0xBBB7C7FF)
+      ..strokeWidth = 1;
+    canvas.drawLine(Offset(88 * sign, 0), Offset(105 * sign, 0), line);
+    canvas.drawCircle(Offset(88 * sign, 0), 2, line);
+    final label = TextPainter(
+      text: TextSpan(
+        text: '$angle°',
+        style: TextStyle(
+          fontFamily: fontFamily,
+          color: const Color(0xFFE0E4FF),
+          fontWeight: FontWeight.w600,
+          fontSize: 13,
+        ),
+      ),
+      textDirection: TextDirection.ltr,
+    )..layout();
+    label.paint(
+        canvas, Offset(right ? 111 : -111 - label.width, -label.height / 2));
+    label.dispose();
+  }
+
+  void _drawPly(Canvas canvas, int angle, Color color) {
+    const left = Offset(-88, 0);
+    const back = Offset(13, -33);
+    const right = Offset(88, 0);
+    const front = Offset(-13, 33);
     const thickness = Offset(0, 4);
     final edge = Path()
       ..addPolygon([
@@ -162,27 +204,48 @@ class _LaminatePainter extends CustomPainter {
         left + thickness
       ], true);
     canvas.drawPath(
-        edge, Paint()..color = Color.lerp(color, Colors.black, 0.3)!);
-
+        edge, Paint()..color = Color.lerp(color, Colors.black, .46)!);
     final face = Path()..addPolygon([left, back, right, front], true);
-    canvas.drawPath(face, Paint()..color = color);
-    final line = Paint()
-      ..color = const Color(0xFFDFE0FF).withValues(alpha: 0.55)
-      ..strokeWidth = 0.65;
-    for (var i = 1; i < 10; i++) {
-      final t = i / 10;
-      canvas.drawLine(
-        Offset.lerp(left, alongLength ? front : back, t)!,
-        Offset.lerp(alongLength ? back : front, right, t)!,
-        line,
-      );
+    canvas.drawPath(
+        face,
+        Paint()
+          ..shader = LinearGradient(
+            colors: [
+              Color.lerp(color, Colors.white, .3)!,
+              color,
+              Color.lerp(color, Colors.black, .25)!,
+            ],
+            stops: const [0, .38, 1],
+          ).createShader(face.getBounds()));
+
+    // Project the parallel fibers onto each ply in the exploded stack.
+    final fiber = Paint()
+      ..color = const Color(0x83FFFFFF)
+      ..strokeWidth = .65;
+    canvas.save();
+    canvas.clipPath(face);
+    final direction = switch (angle) {
+      0 => back - left,
+      45 => back - front,
+      -45 => right - left,
+      _ => front - left,
+    };
+    canvas.rotate(direction.direction);
+    for (var i = -23; i <= 23; i++) {
+      canvas.drawLine(Offset(-96, i * 4), Offset(96, i * 4), fiber);
     }
-    line.style = PaintingStyle.stroke;
-    canvas.drawPath(face, line);
+    canvas.restore();
+    canvas.drawPath(
+        face,
+        fiber
+          ..style = PaintingStyle.stroke
+          ..strokeWidth = 1);
   }
 
   @override
-  bool shouldRepaint(covariant _LaminatePainter oldDelegate) => false;
+  bool shouldRepaint(_LaminatePainter oldDelegate) =>
+      oldDelegate.annotated != annotated ||
+      oldDelegate.fontFamily != fontFamily;
 }
 
 @Preview(name: 'Chat welcome', group: 'Chat', size: Size(370, 160))

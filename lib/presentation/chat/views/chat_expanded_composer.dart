@@ -4,9 +4,12 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:swiftcomp/generated/l10n.dart';
 
+import '../model/chat_quote.dart';
 import '../viewModels/chat_view_model.dart';
+import 'ai_markdown_message.dart';
 import 'chat_clear_draft_button.dart';
 import 'chat_composer_more_menu.dart';
+import 'chat_layout.dart';
 import 'chat_reading_style.dart';
 
 final _expandedComposers = Expando<_ExpandedComposerLifetime>();
@@ -174,6 +177,30 @@ class _ExpandedComposer extends StatefulWidget {
 class _ExpandedComposerState extends State<_ExpandedComposer> {
   final _focus = FocusNode();
   bool _refreshPending = false;
+  bool _previewing = false;
+  String _countedText = '';
+  int _count = 0;
+
+  bool get _active =>
+      mounted && widget.lifetime.available && widget.lifetime.route.isCurrent;
+
+  bool get _canPreview {
+    final value = widget.lifetime.controller.value;
+    return (!value.composing.isValid || value.composing.isCollapsed) &&
+        value.text.trim().isNotEmpty;
+  }
+
+  void _setPreview(bool preview) {
+    if (!_active || _previewing == preview || (preview && !_canPreview)) return;
+    if (preview) _focus.unfocus();
+    setState(() => _previewing = preview);
+    if (!preview) {
+      // The editor accepts focus again after its offstage frame ends.
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (_active && !_previewing) _focus.requestFocus();
+      });
+    }
+  }
 
   @override
   void initState() {
@@ -200,6 +227,156 @@ class _ExpandedComposerState extends State<_ExpandedComposer> {
     super.dispose();
   }
 
+  Widget _draftBody(BuildContext context) {
+    final lifetime = widget.lifetime;
+    final hint = S.maybeOf(context)?.Chat_composer_hint ??
+        'Ask about composites engineering…';
+    final colors = Theme.of(context).colorScheme;
+    return Stack(
+      fit: StackFit.expand,
+      children: [
+        // Leave the raw editor mounted so its scroll offset and the shared
+        // controller's selection survive a round trip through the preview.
+        Offstage(
+          offstage: _previewing,
+          child: TextField(
+            key: const Key('chat-expanded-composer'),
+            style: ChatReadingStyle.body(context),
+            controller: lifetime.controller,
+            focusNode: _focus,
+            autofocus: true,
+            readOnly: _previewing,
+            canRequestFocus: !_previewing,
+            selectAllOnFocus: false,
+            expands: true,
+            minLines: null,
+            maxLines: null,
+            keyboardType: TextInputType.multiline,
+            textInputAction: TextInputAction.newline,
+            onTapOutside: (_) {
+              if (_active) _focus.unfocus();
+            },
+            inputFormatters: [
+              TextInputFormatter.withFunction(
+                (oldValue, newValue) =>
+                    _active && !_previewing ? newValue : oldValue,
+              ),
+            ],
+            textAlignVertical: TextAlignVertical.top,
+            decoration: InputDecoration(
+              hintText: hint,
+              hintMaxLines: 3,
+              filled: true,
+              fillColor: colors.surfaceContainerLow,
+              contentPadding: const EdgeInsets.all(16),
+              border: OutlineInputBorder(
+                borderRadius: BorderRadius.circular(16),
+                borderSide: BorderSide.none,
+              ),
+            ),
+          ),
+        ),
+        if (_previewing)
+          SingleChildScrollView(
+            key: const Key('chat-expanded-draft-preview'),
+            padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 12),
+            child: lifetime.controller.text.trim().isEmpty
+                ? Text(hint, style: ChatReadingStyle.body(context))
+                : _preview(context, lifetime.controller.text),
+          ),
+      ],
+    );
+  }
+
+  Widget _preview(BuildContext context, String text) {
+    final end = chatDraftQuoteLength(text);
+    if (end == 0) return AiMarkdownMessage(markdown: text);
+    final colors = Theme.of(context).colorScheme;
+    final reply = text.substring(end);
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        DecoratedBox(
+          decoration: BoxDecoration(
+            color: colors.surface,
+            borderRadius: BorderRadius.circular(16),
+          ),
+          child: Padding(
+            padding: const EdgeInsets.all(16),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Row(
+                  children: [
+                    Icon(Icons.format_quote_rounded,
+                        size: 20, color: colors.primary),
+                    const SizedBox(width: 6),
+                    Expanded(
+                        child: Text(
+                      S.maybeOf(context)?.Chat_quote_header ?? 'Quoted message',
+                      style: Theme.of(context)
+                          .textTheme
+                          .labelLarge
+                          ?.copyWith(color: colors.primary),
+                    )),
+                  ],
+                ),
+                const SizedBox(height: 8),
+                AiMarkdownMessage(
+                    markdown: chatQuoteBody(text.substring(0, end))),
+              ],
+            ),
+          ),
+        ),
+        if (reply.trim().isNotEmpty) ...[
+          const SizedBox(height: 16),
+          AiMarkdownMessage(markdown: reply),
+        ],
+      ],
+    );
+  }
+
+  Widget _toolbar(
+    BuildContext context,
+    VoidCallback? onClear,
+    Widget? removeQuote,
+  ) {
+    final strings = S.maybeOf(context);
+    final text = widget.lifetime.controller.text;
+    // Caret moves and unrelated chat updates should not rescan a long draft.
+    if (_countedText != text) {
+      _countedText = text;
+      _count = text.characters.length;
+    }
+    final preview = !_previewing;
+    final label = preview
+        ? strings?.Chat_preview_draft ?? 'Preview draft'
+        : strings?.Chat_edit_draft ?? 'Edit draft';
+    return Row(
+      children: [
+        Expanded(
+          child: Text(
+            strings?.Chat_draft_length(_count) ?? '$_count characters',
+            key: const Key('chat-expanded-composer-count'),
+            style: ChatReadingStyle.metadata(context),
+          ),
+        ),
+        if (removeQuote != null) removeQuote,
+        ChatComposerMoreMenu(onClear: onClear),
+        IconButton.filledTonal(
+          key: Key(preview
+              ? 'chat-expanded-composer-preview'
+              : 'chat-expanded-composer-edit'),
+          tooltip: label,
+          constraints: const BoxConstraints(minWidth: 48, minHeight: 48),
+          onPressed:
+              preview && !_canPreview ? null : () => _setPreview(preview),
+          icon: Icon(preview ? Icons.visibility_outlined : Icons.edit_outlined),
+        ),
+      ],
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final lifetime = widget.lifetime;
@@ -210,72 +387,73 @@ class _ExpandedComposerState extends State<_ExpandedComposer> {
       child: ScaffoldMessenger(
         child: ChatClearDraftButton(
           viewModel: lifetime.viewModel,
-          isAvailable: () => lifetime.available && lifetime.route.isCurrent,
+          isAvailable: () => _active,
           onDraftChanged: () {
-            if (mounted && lifetime.available && lifetime.route.isCurrent) {
+            if (!_active) return;
+            if (_previewing) {
+              _setPreview(false);
+            } else {
               _focus.requestFocus();
             }
           },
-          builder: (context, onClear, undoNotice) => Scaffold(
-            appBar: AppBar(
-              automaticallyImplyLeading: false,
-              title: Text(
-                strings?.Chat_expanded_composer ?? 'Edit question',
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-              ),
-              actions: [
-                ChatComposerMoreMenu(onClear: onClear),
-                TextButton(
-                  key: const Key('chat-expanded-composer-done'),
-                  onPressed: lifetime.done,
-                  child: Text(strings?.Chat_composer_done ?? 'Done'),
+          composerBuilder: (context, onClear, removeQuote, undoNotice) {
+            if (!lifetime.available) return const SizedBox.shrink();
+            return Scaffold(
+              appBar: AppBar(
+                automaticallyImplyLeading: false,
+                centerTitle: false,
+                toolbarHeight: 64,
+                titleSpacing: 12,
+                actionsPadding: EdgeInsets.zero,
+                title: Text(
+                  _previewing
+                      ? strings?.Chat_preview_draft ?? 'Preview draft'
+                      : strings?.Chat_expanded_composer ?? 'Edit question',
+                  style: Theme.of(context).textTheme.titleMedium?.copyWith(
+                        letterSpacing: 0,
+                        height: 1.35,
+                      ),
+                  softWrap: true,
+                  maxLines: 2,
                 ),
-              ],
-            ),
-            body: SafeArea(
-              top: false,
-              child: Padding(
-                padding: const EdgeInsets.all(16),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
-                    if (undoNotice != null) ...[
-                      undoNotice,
-                      const SizedBox(height: 12),
-                    ],
-                    Expanded(
-                      child: TextField(
-                        key: const Key('chat-expanded-composer'),
-                        style: ChatReadingStyle.body(context),
-                        controller: lifetime.controller,
-                        focusNode: _focus,
-                        autofocus: true,
-                        selectAllOnFocus: false,
-                        expands: true,
-                        minLines: null,
-                        maxLines: null,
-                        keyboardType: TextInputType.multiline,
-                        textInputAction: TextInputAction.newline,
-                        inputFormatters: [
-                          TextInputFormatter.withFunction(
-                            (oldValue, newValue) =>
-                                lifetime.available ? newValue : oldValue,
-                          ),
+                actions: [
+                  TextButton(
+                    key: const Key('chat-expanded-composer-done'),
+                    onPressed: lifetime.done,
+                    style: TextButton.styleFrom(
+                      minimumSize: const Size(48, 48),
+                      padding: const EdgeInsets.symmetric(horizontal: 6),
+                    ),
+                    child: Text(strings?.Chat_composer_done ?? 'Done'),
+                  ),
+                ],
+              ),
+              body: SafeArea(
+                top: false,
+                child: Center(
+                  child: ConstrainedBox(
+                    constraints: const BoxConstraints(
+                        maxWidth: ChatLayout.maximumContentWidth),
+                    child: Padding(
+                      padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: [
+                          if (undoNotice != null) ...[
+                            undoNotice,
+                            const SizedBox(height: 12),
+                          ],
+                          Expanded(child: _draftBody(context)),
+                          const SizedBox(height: 8),
+                          _toolbar(context, onClear, removeQuote),
                         ],
-                        textAlignVertical: TextAlignVertical.top,
-                        decoration: InputDecoration(
-                          hintText: strings?.Chat_composer_hint ??
-                              'Ask about composites engineering…',
-                          border: const OutlineInputBorder(),
-                        ),
                       ),
                     ),
-                  ],
+                  ),
                 ),
               ),
-            ),
-          ),
+            );
+          },
         ),
       ),
     );

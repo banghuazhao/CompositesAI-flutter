@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:swiftcomp/generated/l10n.dart';
 
 import '../model/chat_error.dart';
 import 'chat_quota_notice.dart';
@@ -67,7 +68,7 @@ SnackBar buildChatErrorSnackBar({
     ),
     action: notice.canRetry && onRetry != null
         ? SnackBarAction(
-            label: 'Retry',
+            label: S.maybeOf(context)?.Chat_retry_response ?? 'Retry',
             textColor: foregroundColor,
             onPressed: onRetry,
           )

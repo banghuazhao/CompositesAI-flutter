@@ -8,11 +8,13 @@ class ChatAnswerActions extends StatefulWidget {
   const ChatAnswerActions({
     super.key,
     required this.messageId,
+    this.compact = false,
     required this.isCurrent,
     required this.onAction,
   });
 
   final String messageId;
+  final bool compact;
   final bool Function() isCurrent;
   final ValueChanged<String> onAction;
 
@@ -223,9 +225,15 @@ class _ChatAnswerActionsState extends State<ChatAnswerActions> {
                   controller.isOpen ? controller.close() : controller.open();
                 }
               : null,
-          icon: const Icon(Icons.auto_awesome_outlined,
-              size: ChatReadingStyle.iconSize),
-          label: Text(strings.Chat_ask_ai),
+          icon: source.compact
+              ? null
+              : const Icon(Icons.auto_awesome_outlined,
+                  size: ChatReadingStyle.iconSize),
+          label: source.compact
+              ? Icon(Icons.auto_awesome_outlined,
+                  semanticLabel: strings.Chat_ask_ai,
+                  size: ChatReadingStyle.iconSize)
+              : Text(strings.Chat_ask_ai),
         ),
       ),
     );

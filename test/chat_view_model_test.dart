@@ -36,6 +36,7 @@ class FakeChatUseCase extends Fake implements ChatUseCase {
     ChatModel? model,
   })? sendMessagesHandler;
   Object? persistMessagesError;
+  Future<void> Function()? saveAnswer;
   final List<List<Message>> persistedSnapshots = <List<Message>>[];
 
   int createChatCalls = 0;
@@ -97,6 +98,7 @@ class FakeChatUseCase extends Fake implements ChatUseCase {
     );
     final error = persistMessagesError;
     if (error != null) throw error;
+    if (messages.lastOrNull?.isDone == true) await saveAnswer?.call();
   }
 
   @override
@@ -144,6 +146,20 @@ void main() {
     tearDown(() {
       viewModel.dispose();
     });
+
+    void respondWith(Stream<ChatStreamEvent> stream) {
+      chatUseCase.sendMessagesHandler = (
+        messages,
+        chat,
+        id, {
+        List<String> toolIds = const [],
+        ChatModel? model,
+      }) =>
+          stream;
+    }
+
+    Future<void> afterStreamBatch() =>
+        Future<void>.delayed(const Duration(milliseconds: 100));
 
     test('selectChat ignores stale message loads', () async {
       final chatA = Chat(id: 'a', title: 'A');
@@ -398,6 +414,111 @@ void main() {
       expect(viewModel.messages.last.content, 'response');
     });
 
+    test('the first tool and text update immediately, only later deltas batch',
+        () async {
+      viewModel.selectedChat = Chat(id: 'stream', title: 'Stream');
+      final listening = Completer<void>();
+      final events = StreamController<ChatStreamEvent>(
+          sync: true, onListen: listening.complete);
+      respondWith(events.stream);
+      final send = viewModel.sendInputMessage('Question');
+      await listening.future;
+
+      var globalUpdates = 0;
+      final frames = <(String, int)>[];
+      viewModel.addListener(() => globalUpdates++);
+      viewModel.responseUpdates.addListener(() {
+        final answer = viewModel.messages.last;
+        frames.add((answer.content, answer.statusHistory.length));
+      });
+      events
+        ..add(const ChatStreamEvent())
+        ..add(const ChatStreamEvent(status: ToolStatus(hidden: true)));
+      await afterStreamBatch();
+      expect(frames, isEmpty);
+
+      events.add(const ChatStreamEvent(
+          status: ToolStatus(action: 'web_search', done: false)));
+      expect(frames, [('', 1)]);
+      events.add(const ChatStreamEvent(
+          status: ToolStatus(action: 'web_search', done: true)));
+      expect(frames, hasLength(1));
+      events.add(const ChatStreamEvent(content: 'First'));
+      expect(frames, [('', 1), ('First', 2)]);
+      // The first text already included the pending tool update.
+      await afterStreamBatch();
+      expect(frames, hasLength(2));
+
+      events
+        ..add(const ChatStreamEvent(content: ' draft'))
+        ..add(const ChatStreamEvent(content: 'Final', replacesContent: true))
+        ..add(const ChatStreamEvent(content: ' answer'));
+      expect(frames, hasLength(2));
+      await afterStreamBatch();
+      expect(frames, [('', 1), ('First', 2), ('Final answer', 2)]);
+      expect(globalUpdates, 0);
+
+      events.add(const ChatStreamEvent(content: '.'));
+      await events.close();
+      await send;
+      expect(globalUpdates, greaterThan(0));
+      expect(viewModel.messages.last.content, 'Final answer.');
+      expect(viewModel.messages.last.isDone, isTrue);
+      await afterStreamBatch();
+      expect(frames, hasLength(3));
+    });
+
+    test('a tool-only response leaves the original prompt retryable', () async {
+      viewModel.selectedChat = Chat(id: 'empty', title: 'Empty');
+      respondWith(Stream.fromIterable(const [
+        ChatStreamEvent(status: ToolStatus(action: 'web_search', done: false)),
+        ChatStreamEvent(status: ToolStatus(action: 'web_search', done: true)),
+      ]));
+      await viewModel.sendInputMessage('Question');
+
+      final question = viewModel.messages.single;
+      expect(question.role, 'user');
+      expect(question.childrenIds, isEmpty);
+      expect(
+          viewModel.activeError?.failure.operation, ChatOperation.sendMessage);
+      expect(viewModel.activeError?.failure.type,
+          isNot(ChatErrorType.interrupted));
+      expect(viewModel.canRegenerate, isTrue);
+      respondWith(Stream.value(const ChatStreamEvent(content: 'Recovered')));
+      await viewModel.regenerateLastResponse();
+      expect(viewModel.messages, hasLength(2));
+      expect(viewModel.messages.last.parentId, question.id);
+      expect(viewModel.messages.last.content, 'Recovered');
+    });
+
+    test('saving a completed answer blocks another send and stop', () async {
+      viewModel.selectedChat = Chat(id: 'save', title: 'Save');
+      final saving = Completer<void>();
+      final save = Completer<void>();
+      chatUseCase.saveAnswer = () {
+        saving.complete();
+        return save.future;
+      };
+      respondWith(Stream.value(const ChatStreamEvent(content: 'Complete')));
+      final send = viewModel.sendInputMessage('Question');
+      await saving.future;
+      expect(chatUseCase.persistedSnapshots.last.last.content, 'Complete');
+      expect(viewModel.messages.last.isDone, isTrue);
+      expect(viewModel.isSendingMessage, isTrue);
+      expect(viewModel.isFinalizingResponse, isTrue);
+      viewModel.stopGenerating();
+      await viewModel.sendInputMessage('Too soon');
+      expect(viewModel.isStoppingResponse, isFalse);
+      expect(viewModel.isFinalizingResponse, isTrue);
+      expect(chatUseCase.sendMessagesCalls, 1);
+      expect(viewModel.messages.last.statusHistory, isEmpty);
+      save.complete();
+      await send;
+      expect(viewModel.isFinalizingResponse, isFalse);
+      expect(viewModel.isSendingMessage, isFalse);
+      expect(viewModel.canRegenerate, isTrue);
+    });
+
     test('keeps a partial answer when the response stream is interrupted',
         () async {
       final chat = Chat(id: 'chat-id', title: 'Question');
@@ -452,31 +573,31 @@ void main() {
       expect(viewModel.isSendingMessage, false);
     });
 
-    test('switching chats retires an in-flight response', () async {
+    test('switching chats retires the stream and its pending update', () async {
       final firstChat = Chat(id: 'first-chat', title: 'First');
       final secondChat = Chat(id: 'second-chat', title: 'Second');
       final secondChatMessage =
           Message(role: 'user', content: 'Existing second-chat message');
-      final responseController = StreamController<ChatStreamEvent>();
+      final listening = Completer<void>();
+      final responseController = StreamController<ChatStreamEvent>(
+          sync: true, onListen: listening.complete);
 
       chatUseCase.messageLoads[firstChat.id] =
           Future<List<Message>>.value(<Message>[]);
       chatUseCase.messageLoads[secondChat.id] =
           Future<List<Message>>.value(<Message>[secondChatMessage]);
-      chatUseCase.sendMessagesHandler = (
-        messages,
-        chat,
-        id, {
-        List<String> toolIds = const [],
-        ChatModel? model,
-      }) =>
-          responseController.stream;
+      respondWith(responseController.stream);
 
       await viewModel.selectChat(firstChat);
       final sendFuture = viewModel.sendInputMessage('Question for first chat');
-      while (chatUseCase.sendMessagesCalls == 0) {
-        await Future<void>.delayed(Duration.zero);
-      }
+      await listening.future;
+      var updates = 0;
+      viewModel.responseUpdates.addListener(() => updates++);
+      responseController
+        ..add(const ChatStreamEvent(content: 'First'))
+        ..add(const ChatStreamEvent(content: ' queued'));
+      expect(updates, 1);
+      expect(viewModel.messages.last.content, 'First queued');
 
       await viewModel.selectChat(secondChat);
       responseController.add(
@@ -484,6 +605,8 @@ void main() {
       );
       await responseController.close();
       await sendFuture;
+      await afterStreamBatch();
+      expect(updates, 1);
 
       expect(viewModel.selectedChat?.id, secondChat.id);
       expect(viewModel.messages, <Message>[secondChatMessage]);
@@ -745,8 +868,17 @@ void main() {
       responseController.add(const ChatStreamEvent(content: 'Partial answer'));
       await Future<void>.delayed(Duration.zero);
 
+      var updates = 0;
+      viewModel.addListener(() => updates++);
       viewModel.stopGenerating();
+      expect(viewModel.isStoppingResponse, isTrue);
+      expect(viewModel.isFinalizingResponse, isFalse);
+      expect(updates, 1);
+      viewModel.stopGenerating();
+      expect(updates, 1);
       await cancellationStarted.future;
+      expect(viewModel.isStoppingResponse, isTrue);
+      expect(viewModel.canRegenerate, isFalse);
       expect(chatUseCase.persistedSnapshots, hasLength(1));
       expect(chatUseCase.persistedSnapshots.single.last.content, isEmpty);
       cancellationFinished.complete();
@@ -754,6 +886,8 @@ void main() {
 
       expect(
           chatUseCase.persistedSnapshots.last.last.content, 'Partial answer');
+      expect(viewModel.isStoppingResponse, isFalse);
+      expect(viewModel.isFinalizingResponse, isFalse);
       expect(viewModel.isSendingMessage, false);
       await responseController.close();
     });

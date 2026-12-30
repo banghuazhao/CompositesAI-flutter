@@ -121,39 +121,74 @@ class CalculatorSetupStore {
     final setups = <CalculatorSetup>[];
     var unreadable = 0;
     for (final record in records) {
-      try {
-        final setup = CalculatorSetup.fromJson(
-          jsonDecode(record) as Map<String, Object?>,
-        );
-        if (calculator == null || setup.calculator == calculator) {
-          setups.add(setup);
-        }
-      } on FormatException {
+      final setup = _decode(record);
+      if (setup == null) {
         unreadable++;
-      } on TypeError {
-        unreadable++;
-      } on ArgumentError {
-        unreadable++;
+      } else if (calculator == null || setup.calculator == calculator) {
+        setups.add(setup);
       }
     }
     return (setups: setups, unreadable: unreadable);
   }
 
-  static Future<void> save(CalculatorSetup setup) async {
+  static CalculatorSetup? _decode(String record) {
+    try {
+      return CalculatorSetup.fromJson(
+          jsonDecode(record) as Map<String, Object?>);
+    } on FormatException {
+      return null;
+    } on TypeError {
+      return null;
+    } on ArgumentError {
+      return null;
+    }
+  }
+
+  static Future<void> save(CalculatorSetup setup) => _write((records) {
+        final payload = setup.toJson();
+        CalculatorSetup.fromJson(payload);
+        records.insert(0, jsonEncode(payload));
+      });
+
+  static Future<void> rename(String id, String name) => _write((records) {
+        final trimmed = name.trim();
+        if (trimmed.isEmpty) throw ArgumentError('Missing setup name');
+        final index = _indexOf(records, id);
+        final payload = jsonDecode(records[index]) as Map<String, Object?>;
+        payload['name'] = trimmed;
+        records[index] = jsonEncode(payload);
+      });
+
+  static Future<void> delete(String id) => _write((records) {
+        records.removeAt(_indexOf(records, id));
+      });
+
+  static int _indexOf(List<String> records, String id) {
+    var index = -1;
+    for (final (i, record) in records.indexed) {
+      if (_decode(record)?.id != id) continue;
+      if (index != -1) throw StateError('Ambiguous setup identifier');
+      index = i;
+    }
+    if (index == -1) throw StateError('Setup is no longer available');
+    return index;
+  }
+
+  // Apply each change to the latest stored list, keeping unreadable records
+  // and records outside the current calculator filter intact.
+  static Future<void> _write(void Function(List<String>) change) async {
     final previous = _pendingWrite;
     final completion = Completer<void>();
     final pending = completion.future;
     _pendingWrite = pending;
     try {
       if (previous != null) await previous;
-      final payload = setup.toJson();
-      CalculatorSetup.fromJson(payload);
-      final record = jsonEncode(payload);
       final preferences = await SharedPreferences.getInstance();
-      final records = preferences.getStringList(_key) ?? const [];
+      final records = preferences.getStringList(_key) ?? <String>[];
+      change(records);
       try {
-        if (!await preferences.setStringList(_key, [record, ...records])) {
-          throw StateError('Could not save calculator setup');
+        if (!await preferences.setStringList(_key, records)) {
+          throw StateError('Could not update calculator setups');
         }
       } catch (_) {
         // SharedPreferences changes the in-memory value before writing to disk.

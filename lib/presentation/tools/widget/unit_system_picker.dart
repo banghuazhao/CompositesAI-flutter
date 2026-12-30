@@ -77,10 +77,13 @@ class UnitSystemButton extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final units = context.watch<UnitSettings>().units;
-    return TextButton.icon(
-      onPressed: () => showUnitSystemPicker(context),
-      icon: const Icon(Icons.straighten_rounded, size: 18),
-      label: Text(units.isSI ? 'SI' : 'US'),
+    return Tooltip(
+      message: S.maybeOf(context)?.Calculator_units ?? 'Calculator units',
+      child: TextButton.icon(
+        onPressed: () => showUnitSystemPicker(context),
+        icon: const Icon(Icons.straighten_rounded, size: 18),
+        label: Text(units.isSI ? 'SI' : 'US'),
+      ),
     );
   }
 }

@@ -292,6 +292,152 @@ void main() {
     messenger.setMockMethodCallHandler(SystemChannels.platform, null);
   });
 
+  group('single message copy', () {
+    testWidgets(
+      'attachment-only messages cannot overwrite the clipboard with blanks',
+      (tester) => _withModel(tester, (model) async {
+        model.question.content = '  ';
+        model.question.files.add(
+          const ChatFile(id: 'file', name: 'layup.pdf', url: ''),
+        );
+        model.messages = [model.question];
+        await _mount(tester, model, messageList: true);
+        expect(find.byTooltip('Copy message'), findsNothing);
+        model.copyMessage(model.question);
+        await tester.pump();
+        expect(clipboard, isEmpty);
+      }),
+    );
+
+    for (final locale in S.delegate.supportedLocales) {
+      testWidgets(
+        'waits for the clipboard and offers a localized retry in $locale',
+        (tester) => _withModel(tester, (model) async {
+          model.messages = [model.question];
+          await _mount(tester, model,
+              messageList: true, locale: locale, scale: 2);
+          final button = find.byKey(const ValueKey('chat-copy-message-q'));
+          final strings = S.of(tester.element(button));
+          final press = tester.widget<IconButton>(button).onPressed!;
+          gate = Completer<void>();
+          fail = true;
+          press();
+          press();
+          model.copyMessage(model.question);
+          await tester.pump();
+          expect(clipboard, [model.question.content]);
+          expect(tester.widget<IconButton>(button).onPressed, isNull);
+          expect(find.byTooltip(strings.Chat_copying_message), findsOneWidget);
+          expect(find.byTooltip(strings.Chat_copied), findsNothing);
+          gate!.complete();
+          await tester.pumpAndSettle();
+          final retry = find.text(strings.Chat_copy_message_failed);
+          expect(retry, findsOneWidget);
+          expect(find.byTooltip(strings.Chat_copied), findsNothing);
+          expect(model.copyingMessageId, isNull);
+          expect(model.activeError, isNull);
+          fail = false;
+          gate = null;
+          await tester.tap(retry);
+          await tester.pumpAndSettle();
+          expect(clipboard, [model.question.content, model.question.content]);
+          expect(retry, findsNothing);
+          expect(find.byTooltip(strings.Chat_copied), findsOneWidget);
+          expect(model.isMessageCopying(model.question), isTrue);
+          await tester.pump(const Duration(seconds: 1));
+          expect(find.byTooltip(strings.Chat_copy_message), findsOneWidget);
+          expect(model.copyingMessageId, isNull);
+          expect(tester.takeException(), isNull);
+        }),
+      );
+    }
+
+    for (final change in [
+      'account',
+      'chat',
+      'replacement',
+      'edit',
+      'dispose'
+    ]) {
+      testWidgets(
+        'discards late feedback after $change',
+        (tester) => _withModel(tester, (model) async {
+          gate = Completer<void>();
+          model.copyMessage(model.answer);
+          await tester.pump();
+          expect(clipboard, [model.answer.content]);
+          switch (change) {
+            case 'account':
+              final user = model.user;
+              model.user = User(id: 'other', email: 'other@example.test');
+              model.notifyListeners();
+              model.user = user;
+            case 'chat':
+              model.selectedChat = Chat(id: 'b', title: 'Other');
+              model.selectedChat = model.conversation;
+            case 'replacement':
+              model.messages = [
+                model.question,
+                Message.fromJson(model.answer.toJson()),
+              ];
+            case 'edit':
+              final original = model.answer.content;
+              model.answer.content = 'An intermediate edit';
+              model.notifyListeners();
+              model.answer.content = original;
+            case 'dispose':
+              model.dispose();
+          }
+          model.notifyListeners();
+          fail = change == 'edit' || change == 'dispose';
+          gate!.complete();
+          await tester.pump();
+          expect(model.copyingMessageId, isNull);
+          expect(model.messageCopyStatus(model.answer), isNull);
+          expect(model.messageCopyStatus(model.messages.last), isNull);
+          expect(tester.takeException(), isNull);
+        }),
+      );
+    }
+
+    testWidgets(
+      'an older completion cannot overwrite a newer message checkmark',
+      (tester) => _withModel(tester, (model) async {
+        final first = Completer<void>();
+        gate = first;
+        model.copyMessage(model.question);
+        await tester.pump();
+        gate = null;
+        model.copyMessage(model.answer);
+        await tester.pump();
+        expect(model.messageCopyStatus(model.answer),
+            ChatMessageCopyStatus.copied);
+        fail = true;
+        first.complete();
+        await tester.pump();
+        expect(model.messageCopyStatus(model.question), isNull);
+        expect(model.copyingMessageId, model.answer.id);
+      }),
+    );
+
+    testWidgets(
+      'a new copy owns its full feedback interval and disposal cancels it',
+      (tester) => _withModel(tester, (model) async {
+        model.copyMessage(model.answer);
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 600));
+        expect(model.copyingMessageId, model.answer.id);
+        model.copyMessage(model.question);
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 600));
+        expect(model.copyingMessageId, model.question.id);
+        expect(clipboard, [model.answer.content, model.question.content]);
+        model.dispose();
+        expect(model.copyingMessageId, isNull);
+      }),
+    );
+  });
+
   testWidgets(
     'clipboard receives exact exchange without mutating any draft data',
     (tester) => _withModel(tester, (model) async {

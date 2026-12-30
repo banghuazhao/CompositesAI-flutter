@@ -85,6 +85,121 @@ void main() {
   setUp(() => controller = _InspectableScrollController());
   tearDown(() => controller.dispose());
 
+  Future<_HarnessState> startFollowing(WidgetTester tester,
+      {bool reducedMotion = false}) async {
+    final host = await _mount(tester,
+        controller: controller, reducedMotion: reducedMotion);
+    host.update(() {
+      host.keepLatestVisible = true;
+      host.streaming = true;
+    });
+    await tester.pumpAndSettle();
+    controller.jumpTo(controller.position.maxScrollExtent);
+    await tester.pumpAndSettle();
+    return host;
+  }
+
+  Future<void> advance(WidgetTester tester, int frames) async {
+    for (int i = 0; i < frames; i++) {
+      await tester.pump(const Duration(milliseconds: 16));
+    }
+  }
+
+  testWidgets('stream follows a growing target smoothly through completion',
+      (tester) async {
+    final host = await startFollowing(tester);
+    final start = controller.offset;
+    host.rows += 3;
+    await advance(tester, 4);
+    expect(controller.offset, greaterThan(start));
+    expect(controller.position.extentAfter, greaterThan(0));
+    for (int i = 0; i < 8; i++) {
+      final previous = controller.offset;
+      host.rows++;
+      await advance(tester, 2);
+      expect(controller.offset, greaterThan(previous));
+      expect(find.byKey(_button), findsNothing);
+    }
+    await tester.pumpAndSettle();
+    expect(controller.position.extentAfter, 0);
+    host.update(() {
+      host.streaming = false;
+      host.rows += 5;
+    });
+    await advance(tester, 4);
+    expect(controller.position.extentAfter, inExclusiveRange(0, 200));
+    await tester.pumpAndSettle();
+    expect(controller.position.extentAfter, 0);
+  });
+
+  testWidgets('holding or dragging interrupts follow and tapping resumes it',
+      (tester) async {
+    final host = await startFollowing(tester);
+    host.rows += 4;
+    await advance(tester, 4);
+    final finger = await tester.startGesture(const Offset(180, 120));
+    final held = controller.offset;
+    host.rows += 2;
+    await advance(tester, 8);
+    expect(controller.offset, held);
+    await finger.moveBy(const Offset(0, 70));
+    await advance(tester, 5);
+    await finger.up();
+    await tester.pumpAndSettle();
+    final reading = controller.offset;
+    expect(reading, lessThan(held));
+    host.rows += 3;
+    await tester.pumpAndSettle();
+    expect(controller.offset, reading);
+    expect(
+        find.byTooltip('Jump to latest and follow response'), findsOneWidget);
+    await tester.tap(find.byKey(_button));
+    await tester.pumpAndSettle();
+    host.rows += 3;
+    await tester.pumpAndSettle();
+    expect(controller.position.extentAfter, 0);
+    expect(find.byKey(_button), findsNothing);
+  });
+
+  testWidgets('stream respects search, external scrolling and new sessions',
+      (tester) async {
+    final host = await startFollowing(tester);
+    for (final action in ['search', 'scroll', 'session']) {
+      host.update(() => host.keepLatestVisible = true);
+      await tester.pumpAndSettle();
+      controller.jumpTo(controller.position.maxScrollExtent);
+      await tester.pumpAndSettle();
+      host.rows += 5;
+      await advance(tester, 4);
+      if (action == 'scroll') {
+        controller.jumpTo(controller.offset - 12);
+      } else {
+        host.update(() {
+          if (action == 'session') host.sessionToken++;
+          if (action == 'search') host.keepLatestVisible = false;
+        });
+        await tester.pump();
+      }
+      final offset = controller.offset;
+      host.rows += 6;
+      await tester.pumpAndSettle();
+      expect(controller.offset, offset, reason: action);
+    }
+  });
+
+  testWidgets('reduced motion snaps only readers at the end', (tester) async {
+    final host = await startFollowing(tester, reducedMotion: true);
+    host.rows += 4;
+    await advance(tester, 2);
+    expect(controller.position.extentAfter, 0);
+    controller.jumpTo(controller.offset - 10);
+    final offset = controller.offset;
+    host.rows += 2;
+    await tester.pumpAndSettle();
+    expect(controller.offset, offset);
+    expect(find.byKey(_button), findsOneWidget);
+  });
+
   testWidgets(
       'keyboard, composer and response growth keep a pinned end visible',
       (tester) async {
@@ -204,7 +319,7 @@ void main() {
     expect(find.byKey(_button), findsNothing);
     controller.jumpTo(controller.position.maxScrollExtent - 180);
     await tester.pumpAndSettle();
-    expect(find.text('Jump to latest'), findsOneWidget);
+    expect(find.byTooltip('Jump to latest'), findsOneWidget);
     final semantics = tester.ensureSemantics();
     try {
       final data = tester.getSemantics(find.byKey(_button)).getSemanticsData();
@@ -453,8 +568,10 @@ void main() {
           reducedMotion: true,
           size: const Size(320, 640));
       final strings = S.of(tester.element(find.byType(ChatLatestOverlay)));
-      expect(find.text(strings.Chat_jump_to_latest), findsOneWidget);
+      expect(find.byTooltip(strings.Chat_jump_to_latest), findsOneWidget);
       final rect = tester.getRect(find.byKey(_button));
+      expect(rect.width, 48);
+      expect(rect.left, greaterThan(160));
       expect(rect.left, greaterThanOrEqualTo(16));
       expect(rect.right, lessThanOrEqualTo(304));
       expect(rect.height, greaterThanOrEqualTo(48));
@@ -502,6 +619,7 @@ class _HarnessState extends State<_Harness> {
   double bottomOffset = 92;
   double listPadding = 0;
   bool keepLatestVisible = false;
+  bool streaming = false;
 
   void update(VoidCallback change) => setState(change);
 
@@ -534,6 +652,7 @@ class _HarnessState extends State<_Harness> {
             sessionToken: sessionToken,
             isConversationLoaded: loaded,
             keepLatestVisible: keepLatestVisible,
+            isStreaming: streaming,
             bottomOffset: bottomOffset,
             child: !connected
                 ? const SizedBox.shrink()

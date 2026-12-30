@@ -7,10 +7,16 @@ class ChatComposerMoreMenu extends StatelessWidget {
     super.key,
     required this.onClear,
     this.onExpand,
+    this.onDictate,
+    this.onCalculators,
+    this.onOpen,
   });
 
   final VoidCallback? onClear;
   final VoidCallback? onExpand;
+  final VoidCallback? onDictate;
+  final VoidCallback? onCalculators;
+  final VoidCallback? onOpen;
 
   @override
   Widget build(BuildContext context) {
@@ -22,6 +28,7 @@ class ChatComposerMoreMenu extends StatelessWidget {
           WidgetStatePropertyAll(Size(width.toDouble(), double.infinity)),
     );
     return MenuAnchor(
+      onOpen: onOpen,
       menuChildren: [
         if (onExpand != null)
           MenuItemButton(
@@ -30,6 +37,23 @@ class ChatComposerMoreMenu extends StatelessWidget {
             leadingIcon: const Icon(Icons.open_in_full_rounded),
             onPressed: onExpand,
             child: Text(strings?.Chat_expand_composer ?? 'Expand composer'),
+          ),
+        if (onDictate != null)
+          MenuItemButton(
+            key: const Key('chat-dictate-menu'),
+            style: itemStyle,
+            leadingIcon: const Icon(Icons.mic_none_rounded),
+            onPressed: onDictate,
+            child: Text(strings?.Chat_start_voice_input ?? 'Start voice input'),
+          ),
+        if (onCalculators != null)
+          MenuItemButton(
+            key: const Key('chat-open-calculators'),
+            style: itemStyle,
+            leadingIcon: const Icon(Icons.calculate_outlined),
+            onPressed: onCalculators,
+            child: Text(
+                strings?.Chat_composite_calculators ?? 'Composite Calculators'),
           ),
         MenuItemButton(
           key: const Key('chat-clear-draft'),

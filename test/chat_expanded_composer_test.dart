@@ -7,10 +7,13 @@ import 'package:domain/chat/chat_use_case.dart';
 import 'package:domain/chat/entities/chat.dart';
 import 'package:domain/chat/entities/chat_file.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart' show RenderParagraph;
 import 'package:flutter_localizations/flutter_localizations.dart';
+import 'package:flutter_math_fork/flutter_math.dart' show Math;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:swiftcomp/generated/l10n.dart';
 import 'package:swiftcomp/presentation/chat/viewModels/chat_view_model.dart';
+import 'package:swiftcomp/presentation/chat/views/ai_markdown_message.dart';
 import 'package:swiftcomp/presentation/chat/views/chat_expanded_composer.dart';
 
 class _UseCase extends Fake implements ChatUseCase {}
@@ -52,6 +55,9 @@ const _open = Key('open-expanded');
 const _field = Key('chat-expanded-composer');
 const _dialog = Key('chat-expanded-composer-dialog');
 const _done = Key('chat-expanded-composer-done');
+const _preview = Key('chat-expanded-composer-preview');
+const _edit = Key('chat-expanded-composer-edit');
+const _previewBody = Key('chat-expanded-draft-preview');
 
 class _Launcher extends StatelessWidget {
   const _Launcher(this.model);
@@ -133,6 +139,139 @@ void main() {
   late _Model model;
   setUp(() => model = _Model());
   tearDown(() => model.dispose());
+
+  testWidgets(
+      'preview separates a multi-paragraph quote without leaving Markdown markers',
+      (tester) async {
+    const text = '> **Source**\n>\n> Another paragraph\n\nMy reply';
+    model.composerTextController.text = text;
+    await _mount(tester, model);
+    await _openEditor(tester);
+    await tester.tap(find.byKey(_preview));
+    await tester.pumpAndSettle();
+    expect(
+        tester
+            .widgetList<AiMarkdownMessage>(find.byType(AiMarkdownMessage))
+            .map((message) => message.markdown),
+        ['**Source**\n\nAnother paragraph', 'My reply']);
+    expect(find.text('Quoted message'), findsOneWidget);
+    expect(model.composerTextController.text, text);
+    expect(model.sends, isEmpty);
+    await tester.pumpWidget(const SizedBox.shrink());
+  });
+
+  testWidgets('preview renders math and restores the same editor and selection',
+      (tester) async {
+    const attachment = ChatFile(id: 'a', name: 'Layup.pdf', url: '');
+    model.files.add(attachment);
+    const value = TextEditingValue(
+      text: '  **Load**\n\n' r'$$\sigma = \frac{F}{A}$$' '\n\nCheck α.  ',
+      selection: TextSelection(baseOffset: 8, extentOffset: 4),
+    );
+    final controller = model.composerTextController..value = value;
+    await _mount(tester, model);
+    await _openEditor(tester);
+    final original = tester.widget<TextField>(find.byKey(_field));
+    expect(find.byType(AiMarkdownMessage), findsNothing);
+    expect(find.byTooltip('Preview draft'), findsOneWidget);
+    await tester.tap(find.byKey(_preview));
+    await tester.pumpAndSettle();
+    expect(find.byKey(_field), findsNothing);
+    expect(find.byKey(_previewBody), findsOneWidget);
+    expect(find.byTooltip('Edit draft'), findsOneWidget);
+    expect(
+        tester
+            .widget<AiMarkdownMessage>(find.byType(AiMarkdownMessage))
+            .markdown,
+        value.text);
+    expect(find.byType(Math), findsOneWidget);
+    expect(original.focusNode!.hasFocus, isFalse);
+    expect(tester.testTextInput.isVisible, isFalse);
+    expect(controller.value, value);
+    expect(
+        original.inputFormatters!.single
+            .formatEditUpdate(value, const TextEditingValue(text: 'late edit')),
+        value);
+    await tester.tap(find.byKey(_edit));
+    await tester.pumpAndSettle();
+    final editor = tester.widget<TextField>(find.byKey(_field));
+    expect(editor.controller, same(controller));
+    expect(editor.focusNode, same(original.focusNode));
+    expect(editor.focusNode!.hasFocus, isTrue);
+    expect(controller.value, value);
+    expect(find.byType(AiMarkdownMessage), findsNothing);
+    await tester.tap(find.byKey(_preview));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(_done));
+    await tester.pumpAndSettle();
+    expect(find.byKey(_dialog), findsNothing);
+    expect(controller.value, value);
+    expect(model.files, [attachment]);
+    expect(model.sends, isEmpty);
+    expect(tester.takeException(), isNull);
+    await tester.pumpWidget(const SizedBox.shrink());
+  });
+
+  testWidgets(
+      'counter tracks graphemes and preview skips blank or composing drafts',
+      (tester) async {
+    await _mount(tester, model);
+    await _openEditor(tester);
+    VoidCallback? action() =>
+        tester.widget<IconButton>(find.byKey(_preview)).onPressed;
+    expect(find.text('0 characters'), findsOneWidget);
+    expect(action(), isNull);
+    await tester.enterText(find.byKey(_field), ' \n ');
+    await tester.pumpAndSettle();
+    expect(action(), isNull);
+    expect(find.text('3 characters'), findsOneWidget);
+    await tester.enterText(find.byKey(_field), '👩🏽‍🔬e\u0301\n碳');
+    await tester.pumpAndSettle();
+    expect(find.text('4 characters'), findsOneWidget);
+    final oldPreview = action()!;
+    const composing = TextEditingValue(
+      text: '碳纤维',
+      selection: TextSelection.collapsed(offset: 3),
+      composing: TextRange(start: 0, end: 3),
+    );
+    tester.testTextInput.updateEditingValue(composing);
+    oldPreview();
+    await tester.pumpAndSettle();
+    expect(action(), isNull);
+    expect(model.composerTextController.value, composing);
+    expect(find.byType(AiMarkdownMessage), findsNothing);
+    expect(model.sends, isEmpty);
+    await tester.pumpWidget(const SizedBox.shrink());
+  });
+
+  testWidgets('preview cannot edit a covered or replacement conversation',
+      (tester) async {
+    final navigator = GlobalKey<NavigatorState>();
+    model.composerTextController.text = 'Private draft A';
+    await _mount(tester, model, navigatorKey: navigator);
+    await _openEditor(tester);
+    await tester.tap(find.byKey(_preview));
+    await tester.pumpAndSettle();
+    final edit = tester.widget<IconButton>(find.byKey(_edit)).onPressed!;
+    await _cover(tester, navigator);
+    edit();
+    await tester.pumpAndSettle();
+    expect(find.text('Cover page'), findsOneWidget);
+    expect(find.byKey(_previewBody, skipOffstage: false), findsOneWidget);
+    model.show(_b);
+    model.composerTextController.text = 'Private draft B';
+    edit();
+    await tester.pumpAndSettle();
+    expect(find.byKey(_dialog, skipOffstage: false), findsNothing);
+    expect(find.text('Cover page'), findsOneWidget);
+    navigator.currentState!.pop();
+    await tester.pumpAndSettle();
+    edit();
+    expect(model.composerTextController.text, 'Private draft B');
+    expect(model.sends, isEmpty);
+    expect(tester.takeException(), isNull);
+    await tester.pumpWidget(const SizedBox.shrink());
+  });
 
   testWidgets('shares exact draft and caret without sending or changing files',
       (tester) async {
@@ -356,6 +495,12 @@ void main() {
       await _openEditor(tester);
       final strings = S.of(tester.element(find.byKey(_field)));
       expect(find.text(strings.Chat_expanded_composer), findsOneWidget);
+      expect(
+          tester
+              .renderObject<RenderParagraph>(
+                  find.text(strings.Chat_expanded_composer))
+              .didExceedMaxLines,
+          isFalse);
       expect(find.text(strings.Chat_composer_done), findsOneWidget);
       final field = tester.widget<TextField>(find.byKey(_field));
       expect(field.decoration!.hintText, strings.Chat_composer_hint);
@@ -365,7 +510,27 @@ void main() {
       expect(tester.getSize(done).height, greaterThanOrEqualTo(48));
       final text = List.generate(100, (index) => '第 $index 層 α').join('\n');
       await tester.enterText(find.byKey(_field), text);
-      await tester.pump();
+      await tester.pumpAndSettle();
+      expect(find.text(strings.Chat_draft_length(text.characters.length)),
+          findsOneWidget);
+      expect(find.byTooltip(strings.Chat_preview_draft), findsOneWidget);
+      expect(tester.getSize(find.byKey(_preview)).height,
+          greaterThanOrEqualTo(48));
+      await tester.tap(find.byKey(_preview));
+      await tester.pumpAndSettle();
+      expect(find.byTooltip(strings.Chat_edit_draft), findsOneWidget);
+      expect(
+          tester
+              .renderObject<RenderParagraph>(
+                  find.text(strings.Chat_preview_draft))
+              .didExceedMaxLines,
+          isFalse);
+      expect(tester.getSize(find.byKey(_previewBody)).height, greaterThan(0));
+      await tester.drag(find.byKey(_previewBody), const Offset(0, -250));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(_edit));
+      await tester.pumpAndSettle();
+      expect(model.composerTextController.text, text);
       await tester.tap(find.byKey(const Key('chat-composer-more')));
       await tester.pumpAndSettle();
       await tester.tap(find.byKey(const Key('chat-clear-draft')));

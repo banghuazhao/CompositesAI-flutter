@@ -18,6 +18,9 @@ const _baseUrl = 'https://example.test/api/v1';
 class _Environment extends APIEnvironment {
   @override
   Future<String> getBaseUrl() async => _baseUrl;
+
+  @override
+  Future<String> getWebBaseUrl() async => 'https://example.test';
 }
 
 class _DeferredEnvironment extends APIEnvironment {
@@ -66,6 +69,86 @@ Message _turn(
     });
 
 void main() {
+  test('paged history and folder previews preserve explicit archive flags',
+      () async {
+    final client = MockClient((request) async {
+      if (request.url.path.endsWith('/folders/')) {
+        return http.Response(
+            '[{"id":"lab","items":{"chats":[{"id":"preview","archived":true}]}}]',
+            200);
+      }
+      expect(request.url, Uri.parse('$_baseUrl/chats/?page=2'));
+      return http.Response(
+          '[{"id":"a","archived":true},{"id":"b","archived":false},{"id":"c"}]',
+          200);
+    });
+    addTearDown(client.close);
+    final repository = _repository(client);
+    final page = await repository.fetchChats(page: 2);
+    expect(page.map((chat) => chat.archived), [true, false, null]);
+    expect(
+        (await repository.fetchFolders()).single.chats.single.archived, isTrue);
+  });
+
+  test('unreadable lists are not mistaken for an empty archive or folder',
+      () async {
+    var body = '[{}, null]';
+    final client = MockClient((_) async => http.Response(body, 200));
+    addTearDown(client.close);
+    final repository = _repository(client);
+    await expectLater(repository.fetchArchivedChats(), throwsFormatException);
+    await expectLater(
+        repository.fetchChatsByFolder('lab'), throwsFormatException);
+    await expectLater(repository.fetchFolders(), throwsFormatException);
+    body = '[]';
+    expect(await repository.fetchArchivedChats(), isEmpty);
+    expect(await repository.fetchFolders(), isEmpty);
+  });
+
+  test('share requests reject missing, malformed and non-segment IDs',
+      () async {
+    var body = '{"id":"public-id_2"}';
+    final client = MockClient((request) async {
+      expect(request.url, Uri.parse('$_baseUrl/chats/chat/share'));
+      expect(request.method, 'POST');
+      expect(request.headers['authorization'], 'Bearer account-a');
+      return http.Response(body, 200);
+    });
+    addTearDown(client.close);
+    final repository = _repository(client);
+    final chat = Chat(id: 'chat', title: 'Study');
+    expect(
+        await repository.shareChat(chat), 'https://example.test/s/public-id_2');
+    for (final id in ['', null, true, 'a/b', 'a?x=2', '#fragment', '..', ' ']) {
+      body = jsonEncode({'id': id});
+      await expectLater(repository.shareChat(chat), throwsFormatException);
+    }
+    body = '{"chat":{"id":"original-id"}}';
+    await expectLater(repository.shareChat(chat), throwsFormatException);
+    await expectLater(repository.shareChat(Chat(id: '../chat', title: '')),
+        throwsFormatException);
+  });
+
+  test('a deferred share is never posted under a replacement account',
+      () async {
+    final environment = _DeferredEnvironment();
+    final tokens = _Tokens();
+    final client = MockClient((_) async => fail('Unexpected publication'));
+    addTearDown(client.close);
+    final repository = _repository(
+      client,
+      environment: environment,
+      tokenProvider: tokens,
+    );
+    final request = repository.shareChat(Chat(id: 'chat', title: 'Study'));
+    final rejected = expectLater(
+        request, throwsA(isA<AuthenticatedSessionChangedException>()));
+    await environment.lookupStarted.future;
+    tokens.token = 'account-b';
+    environment.baseUrl.complete(_baseUrl);
+    await rejected;
+  });
+
   test('saved calculator evidence stays with the original prompt text',
       () async {
     final prompt = Message(

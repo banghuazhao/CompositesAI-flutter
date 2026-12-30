@@ -29,7 +29,7 @@ Map<ChatHistoryPeriod, List<Chat>> groupChatHistory(
       (
         chat: chat,
         index: index,
-        time: _millis(chat.updatedAt) ?? _millis(chat.createdAt) ?? 0,
+        time: chatHistoryTimestamp(chat),
       ),
   ]..sort((a, b) {
       final byTime = b.time.compareTo(a.time);
@@ -50,6 +50,9 @@ Map<ChatHistoryPeriod, List<Chat>> groupChatHistory(
   }
   return groups;
 }
+
+int chatHistoryTimestamp(Chat chat) =>
+    _millis(chat.updatedAt) ?? _millis(chat.createdAt) ?? 0;
 
 int? _millis(int value) {
   if (value <= 0 || value > 8640000000000000) return null;

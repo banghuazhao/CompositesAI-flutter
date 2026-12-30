@@ -1,31 +1,38 @@
 import 'package:swiftcomp/generated/l10n.dart';
 
 import 'chat_citation.dart';
+import 'chat_quote.dart';
 
 /// Derive the next questions locally, without spending another chat turn or
 /// adding instructions to the user's prompt or the stored answer.
 abstract final class ChatFollowUps {
+  /// The default pair stays short. Pass a null [limit] to cycle through all
+  /// remaining suggestions locally without analyzing the answer again.
   static List<String> suggest({
     required S strings,
     required String answer,
     String question = '',
     List<String> previousQuestions = const [],
     bool hasSources = false,
+    int? limit = 2,
   }) {
+    if (limit != null && limit <= 0) return const [];
     final reply = _prose(answer);
     if (reply.isEmpty || _acknowledgement.hasMatch(reply)) return const [];
-    final prompt = _prose(question);
+    final prompt = _questionText(question);
     // Earlier turns can rule out repeats, but must not steer the next topic.
-    final asked =
-        [prompt, ...previousQuestions.map(_prose)].map(_normalize).toList();
-    final suggestions = <String>{};
+    final asked = [prompt, ...previousQuestions.map(_questionText)]
+        .map(_normalize)
+        .toList();
+    final seen = <String>{};
+    final suggestions = <String>[];
     for (final candidate in _candidates(strings, prompt, reply, hasSources)) {
       final key = _normalize(candidate);
-      if (asked.any((text) => text.contains(key))) continue;
+      if (!seen.add(key) || asked.any((text) => text.contains(key))) continue;
       suggestions.add(candidate);
-      if (suggestions.length == 2) break;
+      if (suggestions.length == limit) break;
     }
-    return suggestions.toList(growable: false);
+    return List.unmodifiable(suggestions);
   }
 
   static Iterable<String> _candidates(
@@ -168,6 +175,10 @@ abstract final class ChatFollowUps {
 
   static String _normalize(String text) =>
       text.toLowerCase().replaceAll(_punctuation, '');
+
+  // A full quoted answer may be longer than the entire prose sample.
+  static String _questionText(String text) =>
+      _prose(text.substring(chatDraftQuoteLength(text)));
 
   static String _prose(String markdown) {
     const limit = 8000;

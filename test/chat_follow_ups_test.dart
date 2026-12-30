@@ -39,6 +39,43 @@ void main() {
         [strings.Chat_follow_up_assumptions, strings.Chat_follow_up_example]);
   });
 
+  test(
+      'reads questions beyond long leading quotes for ranking and deduplication',
+      () {
+    final prefix = '> ${'Delamination ' * 900}\n>\n> More.\n\n> Second.\n\n';
+    final suggestions = ChatFollowUps.suggest(
+      strings: strings,
+      question: '${prefix}How can I predict fatigue life?',
+      previousQuestions: [
+        '$prefix${strings.Chat_follow_up_sources.toUpperCase()}',
+      ],
+      answer: 'Stiffness matters. Fatigue depends on loading.',
+      hasSources: true,
+    );
+    expect(suggestions,
+        [strings.Chat_follow_up_fatigue, strings.Chat_follow_up_stiffness]);
+  });
+
+  test('the full local pool keeps the default ranking and drops prior prompts',
+      () {
+    const answer = 'Fatigue and delamination can both affect stiffness.';
+    final pool = ChatFollowUps.suggest(
+      strings: strings,
+      answer: answer,
+      previousQuestions: [
+        strings.Chat_follow_up_verify.replaceAll('?', '!'),
+        strings.Chat_follow_up_example.toUpperCase(),
+      ],
+      limit: null,
+    );
+    expect(
+        pool.take(2), ChatFollowUps.suggest(strings: strings, answer: answer));
+    expect(pool.length, greaterThan(2));
+    expect(pool.toSet(), hasLength(pool.length));
+    expect(pool, isNot(contains(strings.Chat_follow_up_verify)));
+    expect(pool, isNot(contains(strings.Chat_follow_up_example)));
+  });
+
   test('uses emphasized terms but ignores numbers, code, quotes and links', () {
     final suggestions = ChatFollowUps.suggest(
       strings: strings,
@@ -123,10 +160,125 @@ void main() {
     ));
     final first = find.text(strings.Chat_follow_up_voids);
     expect(first, findsNothing);
+    expect(find.byTooltip(strings.Chat_other_follow_ups), findsNothing);
     await tester.tap(find.text(strings.Chat_follow_ups));
     await tester.pumpAndSettle();
+    expect(find.byTooltip(strings.Chat_other_follow_ups), findsOneWidget);
     await tester.tap(first);
     expect(selected, [strings.Chat_follow_up_voids]);
     expect(tester.takeException(), isNull);
+  });
+
+  final first = find.byKey(const Key('chat-follow-up-a-0'));
+  final second = find.byKey(const Key('chat-follow-up-a-1'));
+  final other = find.byKey(const Key('chat-follow-up-other-a'));
+
+  Future<void> mount(
+    WidgetTester tester,
+    List<String> selected, {
+    bool inSheet = false,
+    double scale = 1,
+    String answer = 'Fatigue depends on load.',
+    List<String> previous = const [],
+  }) async {
+    await tester.pumpWidget(MaterialApp(
+      home: Scaffold(
+        body: MediaQuery(
+          data: MediaQueryData(textScaler: TextScaler.linear(scale)),
+          child: SizedBox(
+            width: 320,
+            child: SingleChildScrollView(
+              child: ChatFollowUpQuestions(
+                messageId: 'a',
+                question: '',
+                previousQuestions: previous,
+                answer: answer,
+                hasSources: false,
+                inSheet: inSheet,
+                onSelected: selected.add,
+              ),
+            ),
+          ),
+        ),
+      ),
+    ));
+    await tester.pumpAndSettle();
+  }
+
+  String label(WidgetTester tester, Finder row) => tester
+      .widget<Text>(find.descendant(of: row, matching: find.byType(Text)))
+      .data!;
+
+  testWidgets('changing suggestions keeps the header, height and current draft',
+      (tester) async {
+    final selected = <String>[];
+    await mount(tester, selected);
+    expect(label(tester, first), strings.Chat_follow_up_fatigue);
+    expect(label(tester, second), strings.Chat_follow_up_example);
+    final stale = tester.widget<TextButton>(first).onPressed!;
+    final button = tester.getRect(other);
+    final height = tester.getSize(find.byType(ChatFollowUpQuestions)).height;
+    await tester.tap(other);
+    await tester.pumpAndSettle();
+    stale();
+    expect(selected, isEmpty);
+    expect(label(tester, first), strings.Chat_follow_up_limits);
+    expect(label(tester, second), strings.Chat_follow_up_verify);
+    expect(tester.getRect(other), button);
+    expect(tester.getSize(find.byType(ChatFollowUpQuestions)).height, height);
+    await mount(tester, selected);
+    expect(label(tester, first), strings.Chat_follow_up_limits);
+    await tester.tap(find.text(strings.Chat_follow_ups));
+    await tester.pumpAndSettle();
+    expect(other, findsNothing);
+    await tester.tap(find.text(strings.Chat_follow_ups));
+    await tester.pumpAndSettle();
+    expect(label(tester, first), strings.Chat_follow_up_limits);
+    await tester.tap(first);
+    expect(selected, [strings.Chat_follow_up_limits]);
+    await mount(tester, selected, answer: 'Voids form during curing.');
+    expect(label(tester, first), strings.Chat_follow_up_voids);
+  });
+
+  testWidgets(
+      'sheet shows a flat pair at 2x and cycles only after each candidate',
+      (tester) async {
+    final selected = <String>[];
+    await mount(tester, selected,
+        answer: 'Check the results.', inSheet: true, scale: 2);
+    expect(find.byType(ExpansionTile), findsNothing);
+    expect(find.text(strings.Chat_follow_ups), findsOneWidget);
+    expect(tester.getSize(other).shortestSide, greaterThanOrEqualTo(48));
+    expect(label(tester, first), strings.Chat_follow_up_example);
+    expect(label(tester, second), strings.Chat_follow_up_limits);
+    await tester.tap(find.byTooltip(strings.Chat_other_follow_ups));
+    await tester.pumpAndSettle();
+    expect(label(tester, first), strings.Chat_follow_up_verify);
+    expect(label(tester, second), strings.Chat_follow_up_example);
+    await tester.tap(first);
+    expect(selected, [strings.Chat_follow_up_verify]);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('no shuffle or empty section when earlier turns exhaust options',
+      (tester) async {
+    final selected = <String>[];
+    final asked = [
+      strings.Chat_follow_up_limits,
+      strings.Chat_follow_up_verify
+    ];
+    await mount(tester, selected, previous: asked);
+    expect(other, findsNothing);
+    expect(first, findsOneWidget);
+    expect(second, findsOneWidget);
+    await mount(tester, selected, previous: [
+      ...asked,
+      strings.Chat_follow_up_example,
+      strings.Chat_follow_up_fatigue
+    ]);
+    expect(find.text(strings.Chat_follow_ups), findsNothing);
+    expect(first, findsNothing);
+    expect(second, findsNothing);
+    expect(other, findsNothing);
   });
 }

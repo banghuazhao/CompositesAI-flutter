@@ -31,6 +31,7 @@ class _HistoryUseCase extends Fake implements ChatUseCase, ChatHistoryUseCase {
   final saved = <String, ChatHistory>{};
   final requests = <List<String>>[];
   ChatStreamEvent reply = const ChatStreamEvent(content: 'Next answer');
+  Stream<ChatStreamEvent>? nextResponse;
   Completer<void>? branchGate;
   bool failHistoryWrite = false;
 
@@ -68,7 +69,9 @@ class _HistoryUseCase extends Fake implements ChatUseCase, ChatHistoryUseCase {
     ChatModel? model,
   }) {
     requests.add(messages.map((message) => message.content).toList());
-    return Stream.value(reply);
+    final response = nextResponse;
+    nextResponse = null;
+    return response ?? Stream.value(reply);
   }
 }
 
@@ -353,6 +356,125 @@ void main() {
     expect(controller.messages.last.childrenIds, isEmpty);
     expect(_content(useCase.saved[original.id]!.activeMessages),
         ['Question', 'Answer', 'Later']);
+  });
+
+  test('an interrupted first answer survives regeneration and history reload',
+      () async {
+    Stream<ChatStreamEvent> interrupted() async* {
+      yield const ChatStreamEvent(content: 'Partial answer');
+      throw StateError('Socket closed');
+    }
+
+    controller.selectedChat = original;
+    useCase.nextResponse = interrupted();
+    await controller
+        .sendMessage(text: 'Question', attachments: [], toolIds: []);
+
+    final question = controller.messages.first;
+    final partial = controller.messages.last;
+    final saved = useCase.saved[original.id]!;
+    expect(saved.currentId, partial.id);
+    final savedPartial = saved.messagesById[partial.id]!;
+    expect(savedPartial.parentId, question.id);
+    expect(savedPartial.content, 'Partial answer');
+    expect(savedPartial.isDone, isTrue);
+    expect(savedPartial.statusHistory.last.action, 'response_interrupted');
+
+    await controller.regenerateLastResponse(toolIds: []);
+    final complete = controller.messages.last;
+    expect(useCase.requests, [
+      ['Question'],
+      ['Question'],
+    ]);
+    expect(complete.id, isNot(partial.id));
+    expect(complete.parentId, question.id);
+    expect(controller.responseVariants(complete), [partial, complete]);
+    final regenerated = useCase.saved[original.id]!;
+    expect(regenerated.currentId, complete.id);
+    expect(regenerated.messagesById[question.id]!.childrenIds,
+        [partial.id, complete.id]);
+
+    await controller.selectResponseVariant(complete, partial);
+    expect(useCase.saved[original.id]!.currentId, partial.id);
+    await controller.selectChat(original);
+    final restored = controller.messages.last;
+    expect(restored.id, partial.id);
+    expect(restored.statusHistory.last.action, 'response_interrupted');
+    expect(_content(controller.responseVariants(restored)),
+        ['Partial answer', 'Next answer']);
+  });
+
+  test('a network failure before any content saves only the retryable prompt',
+      () async {
+    controller.selectedChat = original;
+    useCase.nextResponse = Stream.error(Exception('SocketException: offline'));
+    await controller
+        .sendMessage(text: 'Question', attachments: [], toolIds: []);
+
+    final question = controller.messages.single;
+    expect(question.role, 'user');
+    final saved = useCase.saved[original.id]!;
+    expect(saved.currentId, question.id);
+    expect(saved.messagesById.keys, [question.id]);
+    expect(saved.messagesById[question.id]!.childrenIds, isEmpty);
+    expect(saved.preferredChildren, isEmpty);
+    await controller.selectChat(original);
+    expect(_content(controller.messages), ['Question']);
+    expect(controller.canRegenerate, isTrue);
+  });
+
+  test('a failed regeneration restores the selected middle reply', () async {
+    final question = Message(role: 'user', content: 'Question');
+    final first = _assistant('First', question);
+    final selected = _assistant('Selected', question);
+    final newest = _assistant('Newest', question);
+    useCase.saved[original.id] = ChatHistory(
+      messages: [question, first, selected, newest],
+      currentId: newest.id,
+    );
+    await controller.selectChat(original);
+    await controller.selectResponseVariant(newest, selected);
+    expect(controller.messages.last.id, selected.id);
+
+    useCase.nextResponse = Stream.error(Exception('SocketException: offline'));
+    await controller.regenerateLastResponse(toolIds: []);
+    expect(useCase.requests.single, ['Question']);
+    expect(controller.messages.last.id, selected.id);
+    expect(controller.canRegenerate, isTrue);
+    final saved = useCase.saved[original.id]!;
+    expect(saved.currentId, selected.id);
+    expect(saved.preferredChildren[question.id], selected.id);
+    expect(saved.messagesById, hasLength(4));
+    expect(saved.messagesById[question.id]!.childrenIds,
+        [first.id, selected.id, newest.id]);
+  });
+
+  test(
+      'reopening during an empty regeneration restores the exact chosen version',
+      () async {
+    final question = Message(role: 'user', content: 'Question');
+    final chosen = _assistant('Chosen', question);
+    final newer = _assistant('Newer', question);
+    useCase.saved[original.id] =
+        ChatHistory(messages: [question, chosen, newer], currentId: chosen.id);
+    await controller.selectChat(original);
+    final listening = Completer<void>();
+    final stream =
+        StreamController<ChatStreamEvent>(onListen: listening.complete);
+    useCase.nextResponse = stream.stream;
+    final request = controller.regenerateLastResponse(toolIds: []);
+    await listening.future;
+    final pending = useCase.saved[original.id]!;
+    expect(pending.activeMessages.last.content, isEmpty);
+    expect(pending.preferredChildren[question.id], chosen.id);
+    await controller.selectChat(original);
+    await request;
+    await stream.close();
+    expect(controller.messages.last.id, chosen.id);
+    expect(controller.responseIssue?.restored, isTrue);
+    expect(_content(controller.responseVariants(controller.messages.last)),
+        ['Chosen', 'Newer']);
+    expect(controller.messages.first.childrenIds, [chosen.id, newer.id]);
   });
 
   test('an empty cancelled regeneration restores the previous saved reply',

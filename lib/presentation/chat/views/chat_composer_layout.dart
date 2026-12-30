@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:swiftcomp/generated/l10n.dart';
 
 import 'chat_composer_more_menu.dart';
+import 'chat_quote_editor.dart';
 import 'chat_reading_style.dart';
 
 /// Keeps the same editor, selection and IME connection when a short draft
@@ -17,6 +18,7 @@ class ChatComposerLayout extends StatelessWidget {
     required this.onKeyEvent,
     required this.attachment,
     required this.more,
+    this.removeQuote,
     required this.modelPicker,
     required this.primaryAction,
   });
@@ -28,6 +30,7 @@ class ChatComposerLayout extends StatelessWidget {
   final FocusOnKeyEventCallback onKeyEvent;
   final Widget attachment;
   final ChatComposerMoreMenu more;
+  final Widget? removeQuote;
   final Widget? modelPicker;
   final Widget primaryAction;
 
@@ -64,90 +67,146 @@ class ChatComposerLayout extends StatelessWidget {
     final strings = S.maybeOf(context);
     final style = ChatReadingStyle.body(context);
     final hint = strings?.Chat_composer_compact_hint ?? 'Ask anything…';
+    final colors = Theme.of(context).colorScheme;
     return LayoutBuilder(builder: (context, constraints) {
-      final inline = _fitsInline(context, constraints.maxWidth, style, hint);
-      return Stack(
-        alignment: AlignmentDirectional.bottomStart,
-        children: [
-          Padding(
-            padding: EdgeInsets.only(bottom: inline ? 0 : _buttonSize + 2),
-            child: Focus(
-              canRequestFocus: false,
-              onKeyEvent: onKeyEvent,
-              child: ConstrainedBox(
-                constraints: BoxConstraints(
-                  minHeight: inline ? _buttonSize : 0,
-                  maxHeight: editorHeight,
-                ),
-                child: TextField(
-                  key: const Key('chat-composer'),
-                  controller: controller,
-                  focusNode: focusNode,
-                  readOnly: readOnly,
-                  canRequestFocus: !readOnly,
-                  selectAllOnFocus: false,
-                  style: style,
-                  textAlignVertical: TextAlignVertical.center,
-                  decoration: InputDecoration(
-                    hintText: inline
-                        ? hint
-                        : strings?.Chat_composer_hint ??
-                            'Ask about composites engineering…',
-                    hintMaxLines: inline ? 1 : null,
-                    filled: false,
-                    fillColor: Colors.transparent,
-                    border: InputBorder.none,
-                    enabledBorder: InputBorder.none,
-                    focusedBorder: InputBorder.none,
-                    isDense: true,
-                    contentPadding: inline
-                        ? const EdgeInsetsDirectional.fromSTEB(
-                            _buttonSize + _gap, 8, 2 * _buttonSize + _gap, 8)
-                        : const EdgeInsets.all(8),
-                  ),
-                  keyboardType: TextInputType.multiline,
-                  textInputAction: TextInputAction.newline,
-                  minLines: 1,
-                  maxLines: 8,
-                ),
-              ),
-            ),
-          ),
-          PositionedDirectional(
-            bottom: 0,
-            start: 0,
-            end: 0,
-            child: Row(
+      // Short text can still occupy most of the composer with CJK characters
+      // or a large text scale. Measure once when inserting a new quotation.
+      bool wrapsQuote(String prefix) {
+        final painter = TextPainter(
+          text: TextSpan(text: prefix.trimRight(), style: style),
+          textScaler: MediaQuery.textScalerOf(context),
+          textDirection: Directionality.of(context),
+          maxLines: 4,
+        )..layout(
+            maxWidth: (constraints.maxWidth - 24).clamp(0.0, double.infinity));
+        final wraps = painter.didExceedMaxLines;
+        painter.dispose();
+        return wraps;
+      }
+
+      return ChatQuoteEditor(
+          draft: controller,
+          focusNode: focusNode,
+          readOnly: readOnly,
+          wrapsQuote: wrapsQuote,
+          removeQuote: removeQuote,
+          builder: (editor, scroll, folded) {
+            final inline =
+                _fitsInline(context, constraints.maxWidth, style, hint);
+            return Stack(
+              alignment: AlignmentDirectional.bottomStart,
               children: [
-                attachment,
-                if (inline) const Spacer(),
-                more,
-                if (!inline)
-                  Expanded(
-                    child: Align(
-                      alignment: AlignmentDirectional.centerStart,
-                      child: modelPicker,
+                Padding(
+                  padding:
+                      EdgeInsets.only(bottom: inline ? 0 : _buttonSize + 6),
+                  child: Focus(
+                    canRequestFocus: false,
+                    onKeyEvent: onKeyEvent,
+                    child: ConstrainedBox(
+                      constraints: BoxConstraints(
+                        minHeight: inline ? _buttonSize : 0,
+                        maxHeight: editorHeight,
+                      ),
+                      child: TextField(
+                        key: const Key('chat-composer'),
+                        controller: editor,
+                        scrollController: scroll,
+                        focusNode: focusNode,
+                        readOnly: readOnly,
+                        canRequestFocus: !readOnly,
+                        selectAllOnFocus: false,
+                        style: style,
+                        textAlignVertical: TextAlignVertical.center,
+                        decoration: InputDecoration(
+                          hintText: folded
+                              ? strings?.Chat_reply_hint ?? 'Write a reply…'
+                              : inline
+                                  ? hint
+                                  : strings?.Chat_composer_hint ??
+                                      'Ask about composites engineering…',
+                          hintMaxLines: inline ? 1 : null,
+                          filled: false,
+                          fillColor: Colors.transparent,
+                          border: InputBorder.none,
+                          enabledBorder: InputBorder.none,
+                          focusedBorder: InputBorder.none,
+                          isDense: true,
+                          contentPadding: inline
+                              ? const EdgeInsetsDirectional.fromSTEB(
+                                  _buttonSize + _gap,
+                                  8,
+                                  2 * _buttonSize + _gap,
+                                  8)
+                              : const EdgeInsets.fromLTRB(12, 10, 12, 8),
+                        ),
+                        keyboardType: TextInputType.multiline,
+                        textInputAction: TextInputAction.newline,
+                        minLines: 1,
+                        maxLines: 8,
+                      ),
                     ),
                   ),
-                if (!inline &&
-                    modelPicker == null &&
-                    controller.text.isNotEmpty &&
-                    constraints.maxWidth >= 4 * _buttonSize)
-                  IconButton(
-                    key: const Key('chat-inline-expand'),
-                    tooltip: strings?.Chat_expand_composer ?? 'Expand composer',
-                    constraints:
-                        const BoxConstraints(minWidth: 48, minHeight: 48),
-                    onPressed: more.onExpand,
-                    icon: const Icon(Icons.open_in_full_rounded,
-                        size: ChatReadingStyle.iconSize),
+                ),
+                if (!inline)
+                  PositionedDirectional(
+                    bottom: _buttonSize + 2,
+                    start: 10,
+                    end: 10,
+                    child: Divider(
+                        height: 1,
+                        color: colors.outlineVariant.withValues(alpha: .65)),
                   ),
-                primaryAction,
+                PositionedDirectional(
+                  key: const Key('chat-composer-actions'),
+                  bottom: 0,
+                  start: 0,
+                  end: 0,
+                  child: Row(
+                    children: [
+                      attachment,
+                      if (inline) const Spacer(),
+                      more,
+                      if (!inline)
+                        Expanded(
+                          child: Align(
+                            alignment: AlignmentDirectional.centerStart,
+                            child: modelPicker,
+                          ),
+                        ),
+                      if (!inline &&
+                          more.onDictate != null &&
+                          modelPicker == null &&
+                          constraints.maxWidth >= 5 * _buttonSize)
+                        IconButton(
+                          key: const Key('chat-inline-dictate'),
+                          tooltip: strings?.Chat_start_voice_input ??
+                              'Start voice input',
+                          constraints:
+                              const BoxConstraints(minWidth: 48, minHeight: 48),
+                          onPressed: more.onDictate,
+                          icon: const Icon(Icons.mic_none_rounded, size: 21),
+                        ),
+                      if (!inline &&
+                          modelPicker == null &&
+                          controller.text.isNotEmpty &&
+                          constraints.maxWidth >= 4 * _buttonSize)
+                        IconButton(
+                          key: const Key('chat-inline-expand'),
+                          tooltip: strings?.Chat_expand_composer ??
+                              'Expand composer',
+                          constraints:
+                              const BoxConstraints(minWidth: 48, minHeight: 48),
+                          onPressed: more.onExpand,
+                          icon: const Icon(Icons.open_in_full_rounded,
+                              size: ChatReadingStyle.iconSize),
+                        ),
+                      primaryAction,
+                    ],
+                  ),
+                ),
               ],
-            ),
-          ),
-        ],
-      );
+            );
+          });
     });
   }
 }

@@ -30,6 +30,41 @@ class MarkdownPdf {
     r'(\*\*[^*]+\*\*|__[^_]+__|`[^`]+`|\[[^\]]+\]\([^)\s]+\)|\$[^$\n]+\$|\\\(.+?\\\)|\*[^*\s][^*]*\*)',
   );
 
+  /// Strip presentation markers in a text export while retaining link
+  /// destinations, the original math, and the contents of fenced samples.
+  static String plainText(String markdown) {
+    final lines = <String>[];
+    String? fence;
+    for (final line in markdown.split('\n')) {
+      final trimmed = line.trimLeft();
+      if (fence != null) {
+        if (trimmed.startsWith(fence)) {
+          fence = null;
+        } else {
+          lines.add(line);
+        }
+      } else if (trimmed.startsWith('```') || trimmed.startsWith('~~~')) {
+        fence = trimmed.substring(0, 3);
+      } else {
+        final body = _heading.firstMatch(line)?.group(2) ?? line;
+        lines.add(body.replaceAllMapped(_inline, (match) {
+          final token = match[0]!;
+          if (token.startsWith('[')) {
+            return token.substring(1).replaceFirst('](', ' (');
+          }
+          if (token.startsWith('**') || token.startsWith('__')) {
+            return token.substring(2, token.length - 2);
+          }
+          if (token.startsWith('`')) {
+            return token.substring(1, token.length - 1);
+          }
+          return token;
+        }));
+      }
+    }
+    return lines.join('\n');
+  }
+
   List<pw.Widget> build(String markdown) {
     final lines = markdown.replaceAll('\r\n', '\n').split('\n');
     final widgets = <pw.Widget>[];
@@ -38,6 +73,7 @@ class MarkdownPdf {
     void flushParagraph() {
       if (paragraph.isEmpty) return;
       widgets.add(_paragraph(paragraph.join(' ')));
+      widgets.add(pw.SizedBox(height: 6));
       paragraph.clear();
     }
 
@@ -109,7 +145,16 @@ class MarkdownPdf {
           rows.add(_tableCells(lines[i].trim()));
           i++;
         }
-        widgets.add(_table(rows));
+        // A table can break between rows, but an individual row cannot
+        // span pages. Use wrapping lines for unusually wide or dense rows.
+        if (rows.any((row) => row.length > 16 || row.join().length > 600)) {
+          for (final row in rows) {
+            widgets.add(_paragraph(row.join(' | ')));
+          }
+        } else {
+          widgets.add(_table(rows));
+        }
+        widgets.add(pw.SizedBox(height: 6));
         continue;
       }
 
@@ -144,13 +189,15 @@ class MarkdownPdf {
   }
 
   pw.Widget _paragraph(String text) {
-    return pw.Padding(
-      padding: const pw.EdgeInsets.only(bottom: 6),
-      child: pw.RichText(text: pw.TextSpan(children: inlineSpans(text))),
+    // MultiPage only splits direct children, not text inside Padding.
+    return pw.RichText(
+      overflow: pw.TextOverflow.span,
+      text: pw.TextSpan(children: inlineSpans(text)),
     );
   }
 
   pw.Widget _headingBlock(int level, String text) {
+    if (text.length > 600) return _paragraph(text);
     final size = switch (level) {
       1 => baseFontSize + 7,
       2 => baseFontSize + 5,
@@ -169,6 +216,7 @@ class MarkdownPdf {
   }
 
   pw.Widget _listItem(String marker, String text, int indent) {
+    if (text.length > 900 || indent > 12) return _paragraph('$marker $text');
     return pw.Padding(
       padding: pw.EdgeInsets.only(left: 12.0 * indent, bottom: 3),
       child: pw.Row(
@@ -187,6 +235,7 @@ class MarkdownPdf {
   }
 
   pw.Widget _quote(String text) {
+    if (text.length > 900) return _paragraph('> $text');
     return pw.Container(
       margin: const pw.EdgeInsets.only(bottom: 6),
       padding: const pw.EdgeInsets.only(left: 8),
@@ -202,7 +251,22 @@ class MarkdownPdf {
     );
   }
 
+  // Box decorations prevent MultiPage from splitting a child. Leave room
+  // for wrapping and explicit line breaks before using a decorated block.
+  static bool fitsInBox(String text) =>
+      text.length <= 900 && '\n'.allMatches(text).length <= 24;
+
   pw.Widget _codeBlock(String code) {
+    final text = pw.Text(
+      code,
+      overflow: pw.TextOverflow.span,
+      style: pw.TextStyle(
+        font: fonts.mono,
+        fontSize: baseFontSize - 1.5,
+        fontFallback: fonts.fallback,
+      ),
+    );
+    if (!fitsInBox(code)) return text;
     return pw.Container(
       width: double.infinity,
       margin: const pw.EdgeInsets.only(bottom: 6),
@@ -211,18 +275,12 @@ class MarkdownPdf {
         color: _codeBackground,
         borderRadius: pw.BorderRadius.all(pw.Radius.circular(3)),
       ),
-      child: pw.Text(
-        code,
-        style: pw.TextStyle(
-          font: fonts.mono,
-          fontSize: baseFontSize - 1.5,
-          fontFallback: fonts.fallback,
-        ),
-      ),
+      child: text,
     );
   }
 
   pw.Widget _mathBlock(String latex) {
+    if (latex.length > 900) return _paragraph(latexToText(latex));
     return pw.Padding(
       padding: const pw.EdgeInsets.symmetric(vertical: 4),
       child: pw.Center(
@@ -235,34 +293,31 @@ class MarkdownPdf {
     final columns = rows.fold<int>(0, (max, row) {
       return row.length > max ? row.length : max;
     });
-    return pw.Padding(
-      padding: const pw.EdgeInsets.only(bottom: 6),
-      child: pw.Table(
-        border: pw.TableBorder.all(color: _rule, width: 0.5),
-        children: [
-          for (var r = 0; r < rows.length; r++)
-            pw.TableRow(
-              decoration: r == 0
-                  ? const pw.BoxDecoration(color: _codeBackground)
-                  : null,
-              children: [
-                for (var c = 0; c < columns; c++)
-                  pw.Padding(
-                    padding: const pw.EdgeInsets.all(4),
-                    child: pw.RichText(
-                      text: pw.TextSpan(
-                        style: pw.TextStyle(fontSize: baseFontSize - 1),
-                        children: inlineSpans(
-                          c < rows[r].length ? rows[r][c] : '',
-                          bold: r == 0,
-                        ),
+    return pw.Table(
+      border: pw.TableBorder.all(color: _rule, width: 0.5),
+      children: [
+        for (var r = 0; r < rows.length; r++)
+          pw.TableRow(
+            repeat: r == 0,
+            decoration:
+                r == 0 ? const pw.BoxDecoration(color: _codeBackground) : null,
+            children: [
+              for (var c = 0; c < columns; c++)
+                pw.Padding(
+                  padding: const pw.EdgeInsets.all(4),
+                  child: pw.RichText(
+                    text: pw.TextSpan(
+                      style: pw.TextStyle(fontSize: baseFontSize - 1),
+                      children: inlineSpans(
+                        c < rows[r].length ? rows[r][c] : '',
+                        bold: r == 0,
                       ),
                     ),
                   ),
-              ],
-            ),
-        ],
-      ),
+                ),
+            ],
+          ),
+      ],
     );
   }
 
@@ -445,6 +500,8 @@ class MarkdownPdf {
       RegExp(r'([_^])\{([^{}]*)\}'),
       (m) => '${m[1]}${m[2]}',
     );
-    return text.replaceAll(RegExp(r'[{}]'), '').replaceAll(RegExp(r' {2,}'), ' ');
+    return text
+        .replaceAll(RegExp(r'[{}]'), '')
+        .replaceAll(RegExp(r' {2,}'), ' ');
   }
 }

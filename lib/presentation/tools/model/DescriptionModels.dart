@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_math_fork/flutter_math.dart';
+import 'package:swiftcomp/generated/l10n.dart';
 
 enum DescriptionType {
   lamina_stress_strain,
@@ -19,13 +20,13 @@ class DescriptionModels {
   }
 
   static Widget getDescription(DescriptionType type, BuildContext context) {
+    final strings = S.maybeOf(context) ?? S();
     if (type == DescriptionType.lamina_stress_strain) {
       return Column(
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Text("""
-Compute the stress/strain of an orthotropic lamina. The plane stress-strain relations in the material coordinate system can be expressed as:""",
+          Text(strings.Calculator_description_lamina_stress,
               style: Theme.of(context).textTheme.bodyMedium),
           const SizedBox(
             height: 12,
@@ -58,8 +59,7 @@ Compute the stress/strain of an orthotropic lamina. The plane stress-strain rela
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Text("""
-Calculate the engineering constant of an orthotropic lamina for different angles. The plane stress-strain relations in the material coordinate system can be expressed as:""",
+          Text(strings.Calculator_description_lamina_constants,
               style: Theme.of(context).textTheme.bodyMedium),
           const SizedBox(
             height: 12,
@@ -92,8 +92,7 @@ Calculate the engineering constant of an orthotropic lamina for different angles
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Text("""
-Calculate 3D properties of a laminate including effective 3D stiffness matrix, compliance matrix, and engineering constants. The 3D constitutive relations can be expressed using the effective 3D stiffness matrix as:""",
+          Text(strings.Calculator_description_laminate_3d,
               style: Theme.of(context).textTheme.bodyMedium),
           const SizedBox(
             height: 12,
@@ -137,8 +136,7 @@ Calculate 3D properties of a laminate including effective 3D stiffness matrix, c
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Text("""
-Calculate the plate properties of a laminate. The constitutive relations according to the classical lamination theory is:""",
+          Text(strings.Calculator_description_laminate_plate,
               style: Theme.of(context).textTheme.bodyMedium),
           const SizedBox(
             height: 12,
@@ -182,8 +180,7 @@ Calculate the plate properties of a laminate. The constitutive relations accordi
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Text("""
-Calculate the plate strains/curvatures in terms of stress resultants, or vice versa. Compute the laminar stresses and strains. The constitutive relations according to the classical lamination theory is:""",
+          Text(strings.Calculator_description_laminate_stress,
               style: Theme.of(context).textTheme.bodyMedium),
           const SizedBox(
             height: 12,
@@ -223,17 +220,9 @@ Calculate the plate strains/curvatures in terms of stress resultants, or vice ve
     }
 
     if (type == DescriptionType.UDFRC_rules_of_mixtures) {
-      return Column(
-        mainAxisSize: MainAxisSize.min,
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Text("""
-Calculate properties (stiffness matrix, compliance matrix, and engineering constants) of unidirectional fiber reinforced composites (UDFRCs) using three rules of mixture:
-1. Voigt rules of mixtures: strains are assumed to uniform.
-2. Reuss rules of mixtures: stresses are assumed to be uniform.
-3. Hybrid rules of mixtures: the axial strain is assumed to be uniform, and the stress components in other directions are assumed to be uniform.
-""", style: Theme.of(context).textTheme.bodyMedium),
-        ],
+      return Text(
+        strings.Calculator_description_mixtures,
+        style: Theme.of(context).textTheme.bodyMedium,
       );
     }
 

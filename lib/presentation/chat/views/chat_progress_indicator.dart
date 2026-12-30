@@ -1,26 +1,39 @@
+import 'dart:math' as math;
+
 import 'package:domain/chat/entities/chat_stream_event.dart';
 import 'package:domain/chat/entities/message.dart';
 import 'package:flutter/material.dart';
+import 'package:swiftcomp/generated/l10n.dart';
 
-/// Web-style response activity: "Thinking…" + latest tool/knowledge status.
+import '../model/chat_response_issue.dart';
+
+/// Waiting for the answer, an active tool, or a terminal stream event.
 class ChatResponseActivity extends StatelessWidget {
   const ChatResponseActivity({
     super.key,
-    required this.message,
+    required Message this.message,
     required this.isStreaming,
+    this.attempt = ChatResponseAttempt.initial,
   });
 
-  final Message message;
+  /// Show the same activity before the first assistant message is created.
+  const ChatResponseActivity.waiting(
+      {super.key, this.attempt = ChatResponseAttempt.initial})
+      : message = null,
+        isStreaming = true;
+
+  final Message? message;
   final bool isStreaming;
+  final ChatResponseAttempt attempt;
 
-  bool get _thinkingDone =>
-      message.isDone || message.content.trim().isNotEmpty;
-
-  ToolStatus? get _latestVisibleStatus {
-    for (var i = message.statusHistory.length - 1; i >= 0; i--) {
-      final status = message.statusHistory[i];
-      if (!status.hidden && chatToolStatusDescription(status).isNotEmpty) {
-        return status;
+  _ChatActivity? _latestVisibleActivity(S? strings) {
+    final current = message;
+    if (current == null) return null;
+    for (final status in current.statusHistory.reversed) {
+      if (status.hidden) continue;
+      final text = chatToolStatusDescription(status, strings: strings);
+      if (text.isNotEmpty) {
+        return _ChatActivity(status: status, description: text);
       }
     }
     return null;
@@ -28,172 +41,177 @@ class ChatResponseActivity extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final latest = _latestVisibleStatus;
-    final interrupted = latest?.action == 'response_interrupted';
-    final stopped = latest?.action == 'response_stopped';
-    final statusActive = latest != null && latest.done == false;
-    final showThinking =
-        isStreaming && !_thinkingDone && !interrupted && !statusActive;
-    // Keep the latest tool/knowledge line while it's active or just finished
-    // before tokens arrive; hide stale status once the answer is on screen.
-    final showStatus = latest != null &&
-        (interrupted ||
-            stopped ||
-            (isStreaming && !_thinkingDone) ||
-            (latest.done == false));
+    final strings = S.maybeOf(context);
+    final latest = _latestVisibleActivity(strings);
+    final interrupted = latest?.status.action == 'response_interrupted';
+    final stopped = latest?.status.action == 'response_stopped';
+    final running =
+        isStreaming && message?.isDone != true && !interrupted && !stopped;
+    final waiting = running && (message?.content.trim().isEmpty ?? true);
+    final toolActive = running && latest?.status.done == false;
+    final showThinking = waiting && !toolActive;
+    // Keep a just-completed step until the first token. A terminal event
+    // wins even when the stream has not yet finished closing.
+    final showStatus =
+        latest != null && (interrupted || stopped || waiting || toolActive);
+    if (!showThinking && !showStatus) return const SizedBox.shrink();
 
-    if (!showThinking && !showStatus) {
-      return const SizedBox.shrink();
-    }
-
+    final title = !showThinking
+        ? latest!.description
+        : switch (attempt) {
+            ChatResponseAttempt.initial =>
+              strings?.Chat_thinking ?? 'Thinking…',
+            ChatResponseAttempt.retry =>
+              strings?.Chat_retrying_response ?? 'Trying again…',
+            ChatResponseAttempt.regenerate =>
+              strings?.Chat_regenerating ?? 'Generating another version…',
+          };
+    final completed = showThinking && showStatus ? latest.description : null;
+    final theme = Theme.of(context);
+    final scheme = theme.colorScheme;
+    final motion = running && !MediaQuery.disableAnimationsOf(context);
+    final style = theme.textTheme.bodyMedium!.copyWith(
+      color: interrupted ? scheme.error : scheme.onSurfaceVariant,
+      fontWeight: FontWeight.w500,
+      height: 1.45,
+    );
+    final labels = Wrap(
+      crossAxisAlignment: WrapCrossAlignment.center,
+      spacing: 12,
+      runSpacing: 4,
+      children: [
+        Text(title, style: style, maxLines: 2, overflow: TextOverflow.ellipsis),
+        if (completed != null)
+          Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Icon(Icons.check_circle_outline_rounded,
+                  size: 15, color: scheme.primary),
+              const SizedBox(width: 5),
+              Flexible(
+                child: Text(
+                  completed,
+                  maxLines: 2,
+                  overflow: TextOverflow.ellipsis,
+                  style: theme.textTheme.bodySmall
+                      ?.copyWith(color: scheme.onSurfaceVariant),
+                ),
+              ),
+            ],
+          ),
+      ],
+    );
     return Semantics(
       container: true,
       liveRegion: isStreaming,
-      label: [
-        if (showThinking) 'Thinking',
-        if (showStatus) chatToolStatusDescription(latest!),
-      ].join('. '),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          if (showThinking)
-            const _StatusLine(
-              text: 'Thinking…',
-              isActive: true,
-              isError: false,
-            ),
-          if (showStatus)
-            _StatusLine(
-              text: chatToolStatusDescription(latest!),
-              isActive: isStreaming && latest.done == false,
-              isError: interrupted,
-            ),
-        ],
-      ),
-    );
-  }
-}
-
-class _StatusLine extends StatelessWidget {
-  const _StatusLine({
-    required this.text,
-    required this.isActive,
-    required this.isError,
-  });
-
-  final String text;
-  final bool isActive;
-  final bool isError;
-
-  @override
-  Widget build(BuildContext context) {
-    final scheme = Theme.of(context).colorScheme;
-    final color = isError ? scheme.error : scheme.onSurfaceVariant;
-
-    return Padding(
-      padding: const EdgeInsets.only(bottom: 4),
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.center,
-        children: [
-          if (isActive) ...[
+      excludeSemantics: true,
+      label: completed == null ? title : '$title\n$completed',
+      child: Padding(
+        padding: const EdgeInsets.symmetric(vertical: 2),
+        child: Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
             SizedBox(
-              width: 14,
-              height: 14,
-              child: CircularProgressIndicator(
-                strokeWidth: 2,
-                color: color,
+              width: 26,
+              height: math.max(
+                  22,
+                  MediaQuery.textScalerOf(context).scale(style.fontSize!) *
+                      style.height!),
+              child: Center(
+                child: _StatusIcon(
+                  isRunning: running,
+                  isInterrupted: interrupted,
+                  isStopped: stopped,
+                ),
               ),
             ),
             const SizedBox(width: 8),
+            Expanded(
+              // Keep the wave mounted and the text anchored. Only a new phase
+              // fades in, so streaming updates never restart the animation.
+              child: !motion
+                  ? labels
+                  : AnimatedSize(
+                      duration: const Duration(milliseconds: 160),
+                      curve: Curves.easeOutCubic,
+                      alignment: AlignmentDirectional.topStart,
+                      child: TweenAnimationBuilder<double>(
+                        key: ValueKey((showThinking, latest?.status.action)),
+                        duration: const Duration(milliseconds: 130),
+                        tween: Tween(begin: .72, end: 1),
+                        curve: Curves.easeOut,
+                        builder: (_, opacity, child) =>
+                            Opacity(opacity: opacity, child: child),
+                        child: labels,
+                      ),
+                    ),
+            ),
           ],
-          Expanded(
-            child: isActive
-                ? _ShimmerText(
-                    text: text,
-                    style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                          color: color,
-                          height: 1.35,
-                        ),
-                  )
-                : Text(
-                    text,
-                    maxLines: 2,
-                    overflow: TextOverflow.ellipsis,
-                    style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                          color: color,
-                          height: 1.35,
-                        ),
-                  ),
-          ),
-        ],
+        ),
       ),
     );
   }
 }
 
-class _ShimmerText extends StatefulWidget {
-  const _ShimmerText({
-    required this.text,
-    required this.style,
-  });
-
-  final String text;
-  final TextStyle? style;
+class _WaitingDots extends StatefulWidget {
+  const _WaitingDots();
 
   @override
-  State<_ShimmerText> createState() => _ShimmerTextState();
+  State<_WaitingDots> createState() => _WaitingDotsState();
 }
 
-class _ShimmerTextState extends State<_ShimmerText>
+class _WaitingDotsState extends State<_WaitingDots>
     with SingleTickerProviderStateMixin {
-  late final AnimationController _controller;
-
-  @override
-  void initState() {
-    super.initState();
-    _controller = AnimationController(
-      vsync: this,
-      duration: const Duration(milliseconds: 1400),
-    )..repeat();
-  }
+  late final _wave = AnimationController(
+    vsync: this,
+    duration: const Duration(milliseconds: 1350),
+  )..repeat();
 
   @override
   void dispose() {
-    _controller.dispose();
+    _wave.dispose();
     super.dispose();
   }
 
   @override
   Widget build(BuildContext context) {
-    final base = widget.style?.color ??
-        Theme.of(context).colorScheme.onSurfaceVariant;
-    final highlight = Color.lerp(base, Colors.white, 0.55) ?? base;
-
-    return AnimatedBuilder(
-      animation: _controller,
-      builder: (context, child) {
-        return ShaderMask(
-          blendMode: BlendMode.srcIn,
-          shaderCallback: (bounds) {
-            final t = _controller.value;
-            return LinearGradient(
-              begin: Alignment(-1.0 - t * 2, 0),
-              end: Alignment(1.0 + t * 2, 0),
-              colors: [base, highlight, base],
-              stops: const [0.25, 0.5, 0.75],
-            ).createShader(bounds);
-          },
-          child: child,
-        );
-      },
-      child: Text(
-        widget.text,
-        maxLines: 2,
-        overflow: TextOverflow.ellipsis,
-        style: widget.style?.copyWith(color: Colors.white),
+    return RepaintBoundary(
+      child: CustomPaint(
+        key: const Key('chat-response-dots'),
+        size: const Size(26, 20),
+        painter: _DotWave(_wave, Theme.of(context).colorScheme.primary),
       ),
     );
   }
+}
+
+/// Repaint only the indicator, without rebuilding the message or its semantics.
+class _DotWave extends CustomPainter {
+  _DotWave(this.wave, this.color) : super(repaint: wave);
+
+  final Animation<double> wave;
+  final Color color;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final paint = Paint();
+    for (var i = 0; i < 3; i++) {
+      // One gentle rise per dot, followed by a brief rest between waves.
+      final phase = (wave.value + .3 - i * .16) % 1;
+      final pulse =
+          phase < .6 ? .5 - .5 * math.cos(2 * math.pi * phase / .6) : 0.0;
+      final center = Offset(
+        size.width * (i + .5) / 3,
+        size.height / 2 + 1 - 3 * pulse,
+      );
+      paint.color = color.withValues(alpha: .38 + .62 * pulse);
+      canvas.drawCircle(center, 2.4 + .7 * pulse, paint);
+    }
+  }
+
+  @override
+  bool shouldRepaint(_DotWave oldDelegate) =>
+      wave != oldDelegate.wave || color != oldDelegate.color;
 }
 
 /// Legacy expandable activity card kept for tests and interrupted responses.
@@ -216,12 +234,13 @@ class _ChatProgressIndicatorState extends State<ChatProgressIndicator> {
 
   @override
   Widget build(BuildContext context) {
+    final strings = S.maybeOf(context);
     final activities = widget.statuses
         .where((status) => !status.hidden)
         .map(
           (status) => _ChatActivity(
             status: status,
-            description: chatToolStatusDescription(status),
+            description: chatToolStatusDescription(status, strings: strings),
           ),
         )
         .where((activity) => activity.description.isNotEmpty)
@@ -230,18 +249,20 @@ class _ChatProgressIndicatorState extends State<ChatProgressIndicator> {
 
     final latest = activities.last;
     final interrupted = latest.status.action == 'response_interrupted';
+    final stopped = latest.status.action == 'response_stopped';
+    final running = widget.isStreaming && !interrupted && !stopped;
     final canExpand = activities.length > 1;
     final scheme = Theme.of(context).colorScheme;
-    final heading = interrupted
-        ? 'Response interrupted'
-        : widget.isStreaming
-            ? 'Working'
-            : 'Activity complete';
+    final heading = interrupted || stopped
+        ? latest.description
+        : running
+            ? strings?.Chat_activity_working ?? 'Working'
+            : strings?.Chat_activity_complete ?? 'Activity complete';
 
     return Semantics(
       container: true,
       liveRegion: widget.isStreaming,
-      label: '$heading. ${latest.description}',
+      expanded: canExpand ? _expanded : null,
       child: Container(
         constraints: const BoxConstraints(maxWidth: 620),
         decoration: BoxDecoration(
@@ -262,8 +283,9 @@ class _ChatProgressIndicatorState extends State<ChatProgressIndicator> {
                 child: Row(
                   children: [
                     _StatusIcon(
-                      isRunning: widget.isStreaming && !interrupted,
+                      isRunning: running,
                       isInterrupted: interrupted,
+                      isStopped: stopped,
                     ),
                     const SizedBox(width: 10),
                     Expanded(
@@ -282,18 +304,22 @@ class _ChatProgressIndicatorState extends State<ChatProgressIndicator> {
                                   fontWeight: FontWeight.w600,
                                 ),
                           ),
-                          const SizedBox(height: 1),
-                          Text(
-                            latest.description,
-                            maxLines: _expanded ? 3 : 1,
-                            overflow: TextOverflow.ellipsis,
-                            style:
-                                Theme.of(context).textTheme.bodySmall?.copyWith(
-                                      color: interrupted
-                                          ? scheme.error
-                                          : scheme.onSurfaceVariant,
-                                    ),
-                          ),
+                          if (heading != latest.description) ...[
+                            const SizedBox(height: 1),
+                            Text(
+                              latest.description,
+                              maxLines: _expanded ? 3 : 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: Theme.of(context)
+                                  .textTheme
+                                  .bodySmall
+                                  ?.copyWith(
+                                    color: interrupted
+                                        ? scheme.error
+                                        : scheme.onSurfaceVariant,
+                                  ),
+                            ),
+                          ],
                         ],
                       ),
                     ),
@@ -314,7 +340,9 @@ class _ChatProgressIndicatorState extends State<ChatProgressIndicator> {
               crossFadeState: _expanded
                   ? CrossFadeState.showSecond
                   : CrossFadeState.showFirst,
-              duration: const Duration(milliseconds: 180),
+              duration: MediaQuery.disableAnimationsOf(context)
+                  ? Duration.zero
+                  : const Duration(milliseconds: 180),
             ),
           ],
         ),
@@ -340,7 +368,7 @@ class _ActivityHistory extends StatelessWidget {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Text(
-            'Activity',
+            S.maybeOf(context)?.Chat_activity ?? 'Activity',
             style: Theme.of(context).textTheme.labelSmall?.copyWith(
                   color: scheme.onSurfaceVariant,
                   fontWeight: FontWeight.w700,
@@ -389,20 +417,26 @@ class _StatusIcon extends StatelessWidget {
   const _StatusIcon({
     required this.isRunning,
     required this.isInterrupted,
+    required this.isStopped,
   });
 
   final bool isRunning;
   final bool isInterrupted;
+  final bool isStopped;
 
   @override
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
+    if (isStopped) {
+      return Icon(Icons.stop_circle_outlined,
+          size: 18, color: scheme.onSurfaceVariant);
+    }
     if (isRunning) {
-      return const SizedBox(
-        width: 16,
-        height: 16,
-        child: CircularProgressIndicator(strokeWidth: 2),
-      );
+      if (MediaQuery.disableAnimationsOf(context)) {
+        return Icon(Icons.hourglass_top_rounded,
+            size: 16, color: scheme.primary);
+      }
+      return const _WaitingDots();
     }
     return Icon(
       isInterrupted
@@ -424,51 +458,60 @@ class _ChatActivity {
   final String description;
 }
 
-String chatToolStatusDescription(ToolStatus status) {
-  if (status.action == 'knowledge_search') {
-    if (status.query.isNotEmpty) {
-      return 'Searching Knowledge for “${status.query}”';
-    }
-    return 'Searching Knowledge…';
+/// Translate only built-in event labels and known templates. Other tool
+/// descriptions are authored by the backend and retain their original wording.
+String chatToolStatusDescription(ToolStatus status, {S? strings}) {
+  final query = status.query;
+  final description = status.description.trim();
+  final count = status.urls.length;
+
+  switch (status.action) {
+    case 'response_interrupted':
+      return strings?.Chat_response_interrupted ?? 'Response interrupted';
+    case 'response_stopped':
+      return strings?.Chat_response_stopped ?? 'Response stopped';
+    case 'knowledge_search':
+      if (description.isNotEmpty &&
+          description != 'Searching Knowledge…' &&
+          description != 'Searching Knowledge for “{{searchQuery}}”') {
+        break;
+      }
+      if (query.isEmpty) {
+        return strings?.Chat_searching_knowledge ?? 'Searching Knowledge…';
+      }
+      return strings?.Chat_searching_knowledge_for(query) ??
+          'Searching Knowledge for “$query”';
+    case 'web_search':
+      if (description == 'Generating search query') {
+        return strings?.Chat_generating_web_query ?? description;
+      }
+      if (description == 'No search query generated') {
+        return strings?.Chat_no_web_query ?? description;
+      }
+      if (description.isEmpty) {
+        if (query.isEmpty) {
+          return strings?.Chat_searching_web ?? 'Searching the web…';
+        }
+        return strings?.Chat_searching_web_for(query) ?? 'Searching “$query”';
+      }
   }
 
-  if (status.action == 'web_search') {
-    var description = status.description.trim();
-    if (description.contains('{{count}}')) {
-      return description.replaceAll('{{count}}', '${status.urls.length}');
-    }
-    if (description == 'Generating search query') {
-      return 'Generating search query';
-    }
-    if (description == 'No search query generated') {
-      return 'No search query generated';
-    }
-    if (description.isNotEmpty) return description;
-    if (status.query.isNotEmpty) return 'Searching “${status.query}”';
-    return 'Searching the web…';
+  if ((description == 'Found {{count}} relevant sources' &&
+          (status.action == 'web_search' ||
+              status.action == 'sources_found')) ||
+      (status.action == 'sources_found' && description.isEmpty)) {
+    return strings?.Chat_sources_found(count) ??
+        'Found $count relevant sources';
   }
-
-  if (status.action == 'response_interrupted') {
-    return 'Response interrupted';
+  if (description.isNotEmpty) {
+    return description
+        .replaceAll('{{count}}', '$count')
+        .replaceAll('{{searchQuery}}', query);
   }
-
-  if (status.action == 'response_stopped') {
-    return 'Response stopped';
+  if (query.isNotEmpty) {
+    return strings?.Chat_searching_for(query) ?? 'Searching for “$query”';
   }
-
-  var description = status.description.trim();
-  if (description.contains('{{searchQuery}}')) {
-    description = description.replaceAll('{{searchQuery}}', status.query);
-  }
-  if (description.contains('{{count}}')) {
-    description = description.replaceAll('{{count}}', '${status.urls.length}');
-  }
-  if (description.isNotEmpty) return description;
-  if (status.query.isNotEmpty) return 'Searching for “${status.query}”';
-  if (status.action.isNotEmpty) {
-    final words = status.action.replaceAll('_', ' ').trim();
-    if (words.isEmpty) return '';
-    return '${words[0].toUpperCase()}${words.substring(1)}';
-  }
-  return '';
+  final words = status.action.replaceAll('_', ' ').trim();
+  if (words.isEmpty) return '';
+  return '${words[0].toUpperCase()}${words.substring(1)}';
 }

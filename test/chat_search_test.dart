@@ -179,6 +179,38 @@ void main() {
       expect(message.content, 'New streaming value');
       expect(ChatMessageSearch.find([message], 'target'), isEmpty);
     });
+
+    test('highlights complete graphemes inside the visible excerpt', () {
+      const family = '👨‍👩‍👧‍👦';
+      List<String> highlights(String content, String query) {
+        final match = ChatMessageSearch.find([_message(content)], query).single;
+        return match.highlights
+            .map((hit) => hit.textInside(match.excerpt))
+            .toList();
+      }
+
+      expect(highlights('${'x' * 150}$family end', '👧'), [family]);
+      expect(highlights('e\u0301 / E\u0301', 'e'), ['e\u0301', 'E\u0301']);
+      expect(highlights('👩‍👩‍👧‍👦', '👩'), ['👩‍👩‍👧‍👦']);
+      expect(highlights('${'x' * 150}…${'z' * 400}', '…'), ['…']);
+      expect(highlights('a' * 500, 'a' * 300),
+          ['a' * ChatMessageSearch.maximumExcerptLength]);
+    });
+
+    test('selection requires original message, position and unchanged text',
+        () {
+      final target = _message('Carbon');
+      final history = [_message('Glass'), target];
+      final match = ChatMessageSearch.find(history, 'carbon').single;
+      expect(match.messageId, target.id);
+      expect(match.isCurrent([...history, _message('New')]), isTrue);
+      expect(match.isCurrent(history.reversed.toList()), isFalse);
+      expect(match.isCurrent([]), isFalse);
+      final reloaded = Message.fromJson(target.toJson());
+      expect(match.isCurrent([history.first, reloaded]), isFalse);
+      target.content += ' updated';
+      expect(match.isCurrent(history), isFalse);
+    });
   });
 
   late _UseCase useCase;
@@ -207,6 +239,92 @@ void main() {
   tearDown(() {
     model.dispose();
     messenger.setMockMethodCallHandler(SystemChannels.platform, null);
+  });
+
+  testWidgets('restored search highlights literal matches and returns a jump',
+      (tester) async {
+    const query = ' [0/90]+ ';
+    const answer = 'Carbon [0/90]+ and glass [0/90]+';
+    model.show(_chatA, [
+      _message('Question [0/90]+', role: 'user'),
+      _message(answer),
+    ]);
+    await _pump(tester, model);
+    final result = showChatSearchSheet(
+      tester.element(find.byKey(_open)),
+      model,
+      initialQuery: query,
+      initialFilter: ChatMessageSearchFilter.answers,
+    );
+    await tester.pumpAndSettle();
+    expect(
+        tester.widget<TextField>(find.byKey(_field)).controller!.text, query);
+    expect(find.text('Question [0/90]+'), findsNothing);
+    expect(find.byTooltip('Go to message'), findsOneWidget);
+    final text = tester.widget<Text>(find.text(answer));
+    final span = text.textSpan! as TextSpan;
+    expect(
+      span.children!
+          .where((child) => child.style?.backgroundColor != null)
+          .map((child) => child.toPlainText()),
+      ['[0/90]+', '[0/90]+'],
+    );
+    await tester.tap(find.byKey(const Key('chat-search-copy-1')));
+    await tester.pumpAndSettle();
+    expect(copied, [answer]);
+    expect(find.byKey(_field), findsOneWidget);
+    await tester.tap(find.text(answer));
+    await tester.pumpAndSettle();
+    final selection = (await result)!;
+    expect(selection.query, query);
+    expect(selection.filter, ChatMessageSearchFilter.answers);
+    expect(selection.match.messageIndex, 1);
+    expect(selection.match.isCurrent(model.messages), isTrue);
+    expect(find.byKey(_field), findsNothing);
+    expect(useCase.requests, 0);
+    await tester.pumpWidget(const SizedBox.shrink());
+  });
+
+  testWidgets('a stale jump cannot close a search or another route',
+      (tester) async {
+    final navigator = GlobalKey<NavigatorState>();
+    await _pump(tester, model, navigatorKey: navigator);
+    final result = showChatSearchSheet(
+      tester.element(find.byKey(_open)),
+      model,
+      initialQuery: 'Carbon',
+    );
+    await tester.pumpAndSettle();
+    final jump = tester
+        .widget<InkWell>(find.byKey(const Key('chat-search-jump-1')))
+        .onTap!;
+    unawaited(navigator.currentState!.push(MaterialPageRoute<void>(
+      builder: (_) => const Scaffold(body: Text('Cover')),
+    )));
+    await tester.pumpAndSettle();
+    jump();
+    await tester.pumpAndSettle();
+    expect(find.text('Cover'), findsOneWidget);
+    navigator.currentState!.pop();
+    await tester.pumpAndSettle();
+
+    model.messages[1].content += ' updated';
+    jump();
+    await tester.pumpAndSettle();
+    expect(find.byKey(_field), findsOneWidget);
+    model.changed();
+    await tester.pumpAndSettle();
+    expect(find.text('Carbon elastic response updated'), findsOneWidget);
+    final current = tester
+        .widget<InkWell>(find.byKey(const Key('chat-search-jump-1')))
+        .onTap!;
+    model.show(_chatB, [_message('Another chat')]);
+    current();
+    await tester.pumpAndSettle();
+    expect(await result, isNull);
+    expect(find.byKey(_field), findsNothing);
+    expect(tester.takeException(), isNull);
+    await tester.pumpWidget(const SizedBox.shrink());
   });
 
   testWidgets('search, copy and clear retain drafts and complete history',

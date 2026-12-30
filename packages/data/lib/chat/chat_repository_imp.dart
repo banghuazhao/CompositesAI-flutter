@@ -57,11 +57,15 @@ List<Chat> _decodeChatListResponse(http.Response response, String label) {
     if (data is! List) {
       throw FormatException('$label: expected JSON array');
     }
-    return data
+    final rows = data
         .whereType<Map<String, dynamic>>()
         .map(Chat.fromJson)
-        .where((chat) => chat.id.isNotEmpty)
+        .where((chat) => chat.id.trim().isNotEmpty)
         .toList();
+    if (data.isNotEmpty && rows.isEmpty) {
+      throw FormatException('$label: missing chat IDs');
+    }
+    return rows;
   }
   throw mapServerErrorToDomainException(response);
 }
@@ -85,11 +89,15 @@ List<ChatFolder> _decodeFolderListResponse(
     if (data is! List) {
       throw FormatException('$label: expected JSON array');
     }
-    return data
+    final folders = data
         .whereType<Map<String, dynamic>>()
         .map(ChatFolder.fromJson)
-        .where((folder) => folder.id.isNotEmpty)
+        .where((folder) => folder.id.trim().isNotEmpty)
         .toList();
+    if (data.isNotEmpty && folders.isEmpty) {
+      throw FormatException('$label: missing folder IDs');
+    }
+    return folders;
   }
   throw mapServerErrorToDomainException(response);
 }
@@ -1045,25 +1053,36 @@ class ChatRepositoryImpl implements ChatRepository {
 
   @override
   Future<String> shareChat(Chat chat) async {
+    // Both IDs must form a single non-empty URL segment. Do not turn a
+    // missing share ID into a link to the share root or another resource.
+    String segment(Object? id) {
+      if (id is! String ||
+          id == '.' ||
+          id == '..' ||
+          !RegExp(r'^[a-zA-Z0-9._~-]+$').hasMatch(id)) {
+        throw const FormatException('POST /chats/:id/share: invalid ID');
+      }
+      return id;
+    }
+
+    final chatId = segment(chat.id);
+    final sessionClient = await authClient.forCurrentSession();
     final baseURL = await apiEnvironment.getBaseUrl();
-    final url = Uri.parse('$baseURL/chats/${chat.id}/share');
-    final response = await authClient.post(
+    final url = Uri.parse('$baseURL/chats/$chatId/share');
+    final response = await sessionClient.post(
       url,
       headers: {'Content-Type': 'application/json'},
     );
-    if (response.statusCode == 200 || response.statusCode == 204) {
-      if (response.statusCode == 204 || response.bodyBytes.isEmpty) {
-        throw const FormatException('POST /chats/:id/share: missing share id');
-      }
-      final decoded = utf8.decode(response.bodyBytes);
-      final data = jsonDecode(decoded) as Map<String, dynamic>;
-      final item = Chat.fromJson(data);
-      final webBaseUrl = await apiEnvironment.getWebBaseUrl();
-      final shareLink = '$webBaseUrl/s/${item.id}';
-      return shareLink;
-    } else {
+    if (response.statusCode == 204) {
+      throw const FormatException('POST /chats/:id/share: missing share id');
+    }
+    if (response.statusCode != 200) {
       throw mapServerErrorToDomainException(response);
     }
+    final data = _decodeMapResponse(response, 'POST /chats/:id/share');
+    final shareId = segment(data['id']);
+    final webBaseUrl = await apiEnvironment.getWebBaseUrl();
+    return '$webBaseUrl/s/$shareId';
   }
 
   @override

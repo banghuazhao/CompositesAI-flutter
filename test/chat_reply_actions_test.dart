@@ -8,9 +8,11 @@ import 'package:domain/chat/entities/chat_quota.dart';
 import 'package:domain/chat/entities/chat_stream_event.dart';
 import 'package:domain/chat/entities/message.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:provider/provider.dart';
 import 'package:swiftcomp/generated/l10n.dart';
+import 'package:swiftcomp/presentation/chat/model/chat_quote.dart';
 import 'package:swiftcomp/presentation/chat/viewModels/chat_view_model.dart';
 import 'package:swiftcomp/presentation/chat/views/ai_markdown_message.dart';
 import 'package:swiftcomp/presentation/chat/views/chat_screen.dart';
@@ -55,6 +57,8 @@ class _Model extends ChatViewModel {
 }
 
 final _composer = find.byKey(const Key('chat-composer'));
+final _removeQuote = find.byKey(const Key('chat-remove-quote'));
+final _undo = find.byKey(const Key('chat-undo-clear-draft'));
 Finder _followUp(Message answer, int index) =>
     find.byKey(ValueKey('chat-follow-up-${answer.id}-$index'));
 
@@ -77,6 +81,323 @@ void main() {
   late _Model model;
   setUp(() => model = _Model());
   tearDown(() => model.dispose());
+
+  test('only complete leading draft quotations can be removed', () {
+    for (final text in [
+      '',
+      'a > b',
+      '>0.5 mm\n\nWhy?',
+      'Notes\n\n> Source\n\nWhy?',
+      '> Incomplete',
+      '> Quoted\nMy own line\n\nWhy?',
+    ]) {
+      expect(chatDraftQuoteLength(text), 0, reason: text);
+    }
+    const prefix = '> First\n>\n> Paragraph\n\n> Second\r\n\r\n';
+    for (final reply in ['', '  Why?\n', '> 5 mm', '> One\nTwo\n\n']) {
+      expect(chatDraftQuoteLength('$prefix$reply'), prefix.length);
+    }
+    expect(splitChatReply('> Source\n\n'), isNull);
+  });
+
+  test('quote removal shifts reversed selections and clamps a partial range',
+      () {
+    const prefix = '> 第一段\n>\n> 第二段\n\n> Last\n\n';
+    const reply = '  碳纤维 🧪\n';
+    final controller = model.composerTextController;
+    final draft = TextEditingValue(
+      text: '$prefix$reply',
+      selection: TextSelection(
+        baseOffset: prefix.length + 5,
+        extentOffset: 2,
+        affinity: TextAffinity.upstream,
+        isDirectional: true,
+      ),
+    );
+    controller.value = draft;
+    final request = model.prepareQuoteRemoval()!;
+    final undo = model.removeComposerQuote(request)!;
+    expect(controller.text, reply);
+    expect(controller.selection,
+        draft.selection.copyWith(baseOffset: 5, extentOffset: 0));
+    expect(model.undoClearComposerDraft(undo), isTrue);
+    expect(controller.value, draft);
+    expect(model.removeComposerQuote(request), isNull);
+    expect(model.sent, isEmpty);
+  });
+
+  test('quote removal rejects stale drafts, chats and active IME composing',
+      () {
+    const text = '> Quoted\n\n草稿';
+    final controller = model.composerTextController..text = text;
+    final stale = model.prepareQuoteRemoval()!;
+    controller.text = '$text edited';
+    controller.text = text;
+    expect(model.removeComposerQuote(stale), isNull);
+    final switched = model.prepareQuoteRemoval()!;
+    final chat = model.selectedChat;
+    model.selectedChat = Chat(id: 'b', title: 'Other');
+    model.selectedChat = chat;
+    expect(model.removeComposerQuote(switched), isNull);
+    final pending = model.prepareQuoteRemoval()!;
+    controller.value = controller.value.copyWith(
+      composing: TextRange(start: text.length - 2, end: text.length),
+    );
+    expect(model.prepareQuoteRemoval(), isNull);
+    expect(model.removeComposerQuote(pending), isNull);
+    expect(controller.text, text);
+    controller.clearComposing();
+    final undo = model.removeComposerQuote(model.prepareQuoteRemoval()!)!;
+    controller.value = controller.value.copyWith(
+      composing: const TextRange(start: 0, end: 2),
+    );
+    expect(model.undoClearComposerDraft(undo), isFalse);
+    controller.clearComposing();
+    expect(model.undoClearComposerDraft(undo), isFalse);
+    expect(controller.text, '草稿');
+    expect(model.sent, isEmpty);
+  });
+
+  testWidgets('remove quote keeps the reply, selection, file and local Undo',
+      (tester) async {
+    const file = ChatFile(id: 'file', name: 'Test.pdf', url: '');
+    const reply = TextEditingValue(
+      text: '  Why?\n',
+      selection: TextSelection(baseOffset: 5, extentOffset: 2),
+    );
+    model.toggleKnowledgeFile(file);
+    model.composerTextController.value = reply;
+    await _mount(tester, model, width: 320);
+    expect(_removeQuote, findsNothing);
+    await tester
+        .tap(find.byKey(ValueKey('chat-inline-quote-${model.answer.id}')));
+    await tester.pumpAndSettle();
+    final original = model.composerTextController.value;
+    expect(find.byTooltip('Remove quote'), findsOneWidget);
+    expect(tester.getSize(_removeQuote).height, greaterThanOrEqualTo(48));
+    await tester.tap(_removeQuote);
+    await tester.pumpAndSettle();
+    expect(_removeQuote, findsNothing);
+    expect(find.text('Quote removed.'), findsOneWidget);
+    expect(model.composerTextController.value, reply);
+    expect(model.pendingFiles, [file]);
+    expect(tester.widget<TextField>(_composer).focusNode!.hasFocus, isTrue);
+    await tester.tap(_undo);
+    await tester.pumpAndSettle();
+    expect(model.composerTextController.value, original);
+    expect(model.pendingFiles, [file]);
+    expect(_removeQuote, findsOneWidget);
+    await tester.tap(_removeQuote);
+    await tester.pumpAndSettle();
+    final undo = tester.widget<TextButton>(_undo).onPressed!;
+    await tester.enterText(_composer, 'New reply');
+    await tester.pumpAndSettle();
+    expect(_undo, findsNothing);
+    undo();
+    expect(model.composerTextController.text, 'New reply');
+    expect(model.sent, isEmpty);
+    expect(tester.takeException(), isNull);
+    await tester.pumpWidget(const SizedBox.shrink());
+  });
+
+  testWidgets('quote-only draft supports removal and Undo at 320px and 2x',
+      (tester) async {
+    tester.platformDispatcher.textScaleFactorTestValue = 2;
+    addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+    model.quoteAnswer('Quoted');
+    final controller = model.composerTextController;
+    final draft = controller.value;
+    await _mount(tester, model, width: 320);
+    await tester.tap(_removeQuote);
+    await tester.pumpAndSettle();
+    expect(controller.text, isEmpty);
+    await tester.tap(_undo);
+    await tester.pumpAndSettle();
+    expect(controller.value, draft);
+    await tester.tap(find.byKey(const Key('chat-inline-expand')));
+    await tester.pumpAndSettle();
+    await tester.tap(_removeQuote.hitTestable());
+    await tester.pumpAndSettle();
+    expect(controller.text, isEmpty);
+    await tester.tap(_undo.hitTestable());
+    await tester.pumpAndSettle();
+    expect(controller.value, draft);
+    expect(model.sent, isEmpty);
+    expect(tester.takeException(), isNull);
+    await tester.pumpWidget(const SizedBox.shrink());
+  });
+
+  testWidgets(
+      'a folded answer keeps a live reply, IME range, file and an exact send',
+      (tester) async {
+    final source = 'Carbon α and glass 👩🏽‍🔬. ' * 20;
+    final prefix = '${chatBlockquote(source)}\n\n';
+    const file = ChatFile(id: 'a1', name: 'Report.pdf', url: '');
+    model.toggleKnowledgeFile(file);
+    final draft = model.composerTextController..text = '已有回复';
+    draft.selection = const TextSelection(baseOffset: 2, extentOffset: 1);
+    expect(model.quoteAnswer(source), isTrue);
+    await _mount(tester, model, width: 375);
+    final field = tester.widget<TextField>(_composer);
+    final reply = field.controller!;
+    expect(find.byKey(const Key('chat-quote-banner')), findsOneWidget);
+    expect(reply.text, '已有回复');
+    expect(
+        reply.selection, const TextSelection(baseOffset: 2, extentOffset: 1));
+    expect(tester.getSize(_composer).height, lessThan(90));
+    await tester.tap(_composer);
+    await tester.pumpAndSettle();
+    const composing = TextEditingValue(
+      text: '比较 ti',
+      selection: TextSelection.collapsed(offset: 5),
+      composing: TextRange(start: 3, end: 5),
+    );
+    tester.testTextInput.updateEditingValue(composing);
+    await tester.pumpAndSettle();
+    expect(draft.text, '$prefix${composing.text}');
+    expect(draft.value.composing,
+        TextRange(start: prefix.length + 3, end: prefix.length + 5));
+    expect(find.byKey(const Key('chat-remove-quote')), findsNothing);
+    expect(
+        tester
+            .widget<InkWell>(find.byKey(const Key('chat-quote-toggle')))
+            .onTap,
+        isNull);
+    await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+    await tester.pumpAndSettle();
+    expect(model.sent, isEmpty);
+    const answer = '比较体积分数';
+    final expected = '$prefix$answer';
+    await tester.enterText(_composer, answer);
+    await tester.pumpAndSettle();
+    expect(draft.text, expected);
+    expect(model.pendingFiles, [file]);
+    await tester.tap(find.byKey(const Key('chat-quote-toggle')));
+    await tester.pumpAndSettle();
+    expect(tester.widget<TextField>(_composer).controller, same(draft));
+    expect(draft.text, expected);
+    await tester.tap(find.byKey(const Key('chat-quote-toggle')));
+    await tester.pumpAndSettle();
+    expect(tester.widget<TextField>(_composer).controller!.text, answer);
+    expect(field.focusNode!.hasFocus, isTrue);
+    await tester.tap(find.byTooltip('Send message'));
+    await tester.pumpAndSettle();
+    expect(model.sent, [expected]);
+    expect(draft.text, isEmpty);
+    expect(find.byKey(const Key('chat-quote-banner')), findsNothing);
+    await tester.pumpWidget(const SizedBox.shrink());
+  });
+
+  testWidgets(
+      'a collapsed quote survives full-screen editing, removal, undo and chat changes',
+      (tester) async {
+    final source = 'Lamina analysis\n' * 10;
+    final draft = model.composerTextController;
+    model.quoteAnswer(source);
+    final prefix = draft.text;
+    await _mount(tester, model, width: 320);
+    await tester.enterText(_composer, 'Why?');
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('chat-inline-expand')));
+    await tester.pumpAndSettle();
+    final expanded = find.byKey(const Key('chat-expanded-composer'));
+    expect(
+        tester.widget<TextField>(expanded).controller!.text, '${prefix}Why?');
+    await tester.enterText(expanded, '${prefix}Which?');
+    await tester.tap(find.byKey(const Key('chat-expanded-composer-done')));
+    await tester.pumpAndSettle();
+    expect(tester.widget<TextField>(_composer).controller!.text, 'Which?');
+    await tester.tap(_removeQuote);
+    await tester.pumpAndSettle();
+    expect(draft.text, 'Which?');
+    await tester.tap(_undo);
+    await tester.pumpAndSettle();
+    expect(draft.text, '${prefix}Which?');
+    expect(tester.widget<TextField>(_composer).controller!.text, 'Which?');
+    final first = model.selectedChat;
+    model.selectedChat = Chat(id: 'fresh', title: 'Fresh');
+    model.notifyListeners();
+    await tester.pumpAndSettle();
+    expect(find.byKey(const Key('chat-quote-banner')), findsNothing);
+    await tester.enterText(_composer, 'A separate draft');
+    model.selectedChat = first;
+    model.notifyListeners();
+    await tester.pumpAndSettle();
+    expect(model.composerTextController.text, '${prefix}Which?');
+    expect(tester.widget<TextField>(_composer).controller!.text, 'Which?');
+    expect(model.sent, isEmpty);
+    await tester.pumpWidget(const SizedBox.shrink());
+  });
+
+  testWidgets(
+      'short keyboard viewport keeps the reply field and send action reachable',
+      (tester) async {
+    model.toggleKnowledgeFile(
+        const ChatFile(id: 'doc', name: 'Report.pdf', url: ''));
+    model.quoteAnswer('A long source. ' * 26);
+    final quote = model.composerTextController.text;
+    await _mount(tester, model, width: 600);
+    tester.view.physicalSize = const Size(600, 375);
+    tester.view.viewInsets = const FakeViewPadding(bottom: 155);
+    await tester.pumpAndSettle();
+    await tester.enterText(_composer, 'What changes?');
+    await tester.pumpAndSettle();
+    final send = find.byTooltip('Send message');
+    expect(tester.getCenter(send).dy, lessThan(220));
+    expect(_composer.hitTestable(), findsOneWidget);
+    expect(send.hitTestable(), findsOneWidget);
+    await tester.tap(send);
+    await tester.pumpAndSettle();
+    expect(model.sent, ['${quote}What changes?']);
+    expect(tester.takeException(), isNull);
+    await tester.pumpWidget(const SizedBox.shrink());
+  });
+
+  testWidgets(
+      'wrapped Chinese quotes keep the question visible on narrow screens',
+      (tester) async {
+    const quote = '碳纤维复合材料适合轻量化应用，玻璃纤维则具有良好的电绝缘性能。\n\n可先比较两者的弯曲刚度。';
+    final draft = model.composerTextController..text = '怎么测？';
+    model.quoteAnswer(quote);
+    await _mount(tester, model, width: 320);
+    expect(tester.widget<TextField>(_composer).controller!.text, '怎么测？');
+    await tester.tap(find.byKey(const Key('chat-quote-toggle')));
+    await tester.pumpAndSettle();
+    expect(tester.widget<TextField>(_composer).controller, draft);
+    expect(draft.text, '${chatBlockquote(quote)}\n\n怎么测？');
+  });
+
+  testWidgets(
+      'sent quote-only messages link known sources but leave comparisons alone',
+      (tester) async {
+    model.messages = [
+      model.answer,
+      Message(role: 'user', content: chatBlockquote(model.answer.content)),
+      Message(role: 'user', content: '> 0.5 mm'),
+    ];
+    await _mount(tester, model);
+    expect(find.byKey(const Key('chat-view-quote-source')), findsOneWidget);
+    expect(find.text('> 0.5 mm'), findsOneWidget);
+    expect(model.messages[1].content, chatBlockquote(model.answer.content));
+  });
+
+  testWidgets('sent long quotations collapse independently of the question',
+      (tester) async {
+    final source = 'Stacking sequence. ' * 18;
+    final raw = '${chatBlockquote(source)}\n\nWhy?';
+    model.messages = [Message(role: 'user', content: raw)];
+    await _mount(tester, model, width: 320);
+    final toggle = find.byKey(const Key('chat-sent-quote-toggle'));
+    expect(tester.widget<Text>(find.text(source)).maxLines, 3);
+    expect(find.text('Why?'), findsOneWidget);
+    await tester.tap(toggle);
+    await tester.pumpAndSettle();
+    expect(tester.widget<Text>(find.text(source)).maxLines, isNull);
+    await tester.tap(toggle);
+    await tester.pumpAndSettle();
+    expect(tester.widget<Text>(find.text(source)).maxLines, 3);
+    expect(model.messages.single.content, raw);
+  });
 
   testWidgets('typing short drafts does not rebuild the answer',
       (tester) async {
@@ -191,6 +512,139 @@ void main() {
     await tester.tap(find.byTooltip('Send message'));
     await tester.pumpAndSettle();
     expect(model.sent, ['$suggestion Please give details.']);
+  });
+
+  test('draft edits skip earlier quotes and suggestions and respect IME', () {
+    final controller = model.composerTextController;
+    expect(model.quoteAnswer('Check the edges?'), isTrue);
+    expect(model.draftFollowUp('Check the edges?', source: 'First'), isTrue);
+    expect(model.draftFollowUp('Another question?'), isTrue);
+    controller.selection = const TextSelection(baseOffset: 9, extentOffset: 5);
+    final before = controller.value;
+    final revision = model.composerReplacementRevision;
+    expect(model.quoteAnswer('Check the edges?'), isTrue);
+    expect(model.draftFollowUp('Check the edges?', source: 'First'), isTrue);
+    expect(controller.value, before);
+    expect(controller.text,
+        '> First\n\n> Check the edges?\n\nCheck the edges?\n\nAnother question?');
+    expect(model.composerReplacementRevision, revision);
+    const composing =
+        TextEditingValue(text: 'ceng', composing: TextRange(start: 0, end: 4));
+    controller.value = composing;
+    expect(model.draftFollowUp('Why?'), isFalse);
+    expect(model.draftFollowUp('Why?', source: 'First'), isFalse);
+    expect(controller.value, composing);
+  });
+
+  void addLaterTurn() {
+    model.answer.parentId = model.question.id;
+    model.messages = [
+      model.question,
+      model.answer,
+      Message(role: 'user', content: 'What is stiffness?'),
+      Message(role: 'assistant', content: 'See the elastic modulus.')
+        ..isDone = true,
+    ];
+  }
+
+  Finder earlier() =>
+      find.byKey(ValueKey('chat-follow-up-answer-${model.answer.id}'));
+
+  testWidgets(
+      'follow up on an earlier answer adds source and question in one edit',
+      (tester) async {
+    addLaterTurn();
+    const file = ChatFile(id: 'file', name: 'Test.pdf', url: '');
+    model.toggleKnowledgeFile(file);
+    final controller = model.composerTextController
+      ..text = '> Notes\n\nMy draft';
+    await _mount(tester, model, width: 390);
+    await tester.tap(earlier());
+    await tester.pumpAndSettle();
+    final sheet = find.byKey(const Key('chat-follow-up-sheet'));
+    expect(
+        find.descendant(of: sheet, matching: find.text(model.question.content)),
+        findsOneWidget);
+    final question = S.of(tester.element(sheet)).Chat_follow_up_delamination;
+    final button = _followUp(model.answer, 0);
+    expect(find.descendant(of: button, matching: find.text(question)),
+        findsOneWidget);
+    final before = model.composerReplacementRevision;
+    await tester.tap(button);
+    await tester.pumpAndSettle();
+    final draft =
+        '${chatBlockquote(model.answer.content)}\n\n> Notes\n\nMy draft\n\n$question';
+    expect(sheet, findsNothing);
+    expect(model.composerReplacementRevision, before + 1);
+    expect(controller.text, draft);
+    expect(model.pendingFiles, [file]);
+    expect(tester.widget<TextField>(_composer).focusNode!.hasFocus, isTrue);
+    expect(model.sent, isEmpty);
+    await tester.tap(find.byTooltip('Send message'));
+    await tester.pumpAndSettle();
+    expect(model.sent, [draft]);
+  });
+
+  testWidgets(
+      'cancelling does nothing, custom follow-up only quotes the source',
+      (tester) async {
+    addLaterTurn();
+    final controller = model.composerTextController..text = 'Why?';
+    await _mount(tester, model);
+    await tester.tap(earlier());
+    await tester.pumpAndSettle();
+    await tester.tap(find.byType(CloseButton).last);
+    await tester.pumpAndSettle();
+    expect(controller.text, 'Why?');
+    await tester.tap(earlier());
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('chat-custom-follow-up')));
+    await tester.pumpAndSettle();
+    expect(controller.text, '${chatBlockquote(model.answer.content)}\n\nWhy?');
+    expect(model.sent, isEmpty);
+  });
+
+  for (final change in ['parent', 'answer', 'chat ABA']) {
+    testWidgets('earlier follow-up selection retires after $change changes',
+        (tester) async {
+      addLaterTurn();
+      await _mount(tester, model);
+      await tester.tap(earlier());
+      await tester.pumpAndSettle();
+      final tap =
+          tester.widget<TextButton>(_followUp(model.answer, 0)).onPressed!;
+      switch (change) {
+        case 'parent':
+          model.question.content = 'Changed';
+        case 'answer':
+          model.messages[1] = Message.fromJson(model.answer.toJson());
+        case 'chat ABA':
+          final chat = model.selectedChat;
+          model.selectedChat = Chat(id: 'b', title: 'Other');
+          model.selectedChat = chat;
+      }
+      model.notifyListeners();
+      model.composerTextController.text = 'Keep this';
+      tap();
+      await tester.pumpAndSettle();
+      expect(find.byKey(const Key('chat-follow-up-sheet')), findsNothing);
+      expect(model.composerTextController.text, 'Keep this');
+      expect(model.sent, isEmpty);
+    });
+  }
+
+  testWidgets('a follow-up quotes only the next question, without nesting',
+      (tester) async {
+    model.question.content = '> Original reply\n\nFollow-up?';
+    await _mount(tester, model);
+    await tester
+        .tap(find.byKey(ValueKey('chat-message-more-${model.question.id}')));
+    await tester.pumpAndSettle();
+    await tester
+        .tap(find.byKey(ValueKey('chat-quote-message-${model.question.id}')));
+    await tester.pumpAndSettle();
+    expect(model.composerTextController.text, '> Follow-up?\n\n');
+    expect(model.question.content, '> Original reply\n\nFollow-up?');
   });
 
   testWidgets('an earlier answer can be quoted while only the latest suggests',

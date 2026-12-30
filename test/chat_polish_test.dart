@@ -53,6 +53,7 @@ Finder get _confirm => find.byKey(const Key('chat-replace-draft-confirm'));
 
 Future<void> _mount(WidgetTester tester, _Model model,
     {Size size = const Size(390, 844),
+    Locale locale = const Locale('en'),
     bool dark = false,
     double scale = 1}) async {
   tester.view.devicePixelRatio = 1;
@@ -62,6 +63,7 @@ Future<void> _mount(WidgetTester tester, _Model model,
     value: model,
     child: MaterialApp(
       theme: dark ? AppTheme.dark() : AppTheme.light(),
+      locale: locale,
       supportedLocales: S.delegate.supportedLocales,
       localizationsDelegates: const [
         S.delegate,
@@ -97,12 +99,65 @@ void main() {
   });
   tearDown(() => model.dispose());
 
+  for (final locale in S.delegate.supportedLocales) {
+    testWidgets('built-in prompts display and draft the same text in $locale',
+        (tester) async {
+      final raw = List.of(model.defaultQuestions.reversed);
+      model.defaultQuestions = List.of(raw);
+      await _mount(tester, model, locale: locale);
+      final welcome = find.byType(ChatWelcomeView);
+      final strings = S.of(tester.element(welcome));
+      final displayed = tester.widget<ChatWelcomeView>(welcome).questions;
+      expect(displayed, [
+        strings.Chat_starter_prompt_calculator,
+        strings.Chat_starter_prompt_layup,
+        strings.Chat_starter_prompt_delamination,
+        strings.Chat_starter_prompt_modulus,
+        strings.Chat_starter_prompt_materials,
+      ]);
+      if (locale.languageCode == 'zh') {
+        expect(displayed.every((text) => !raw.contains(text)), isTrue);
+      } else {
+        expect(displayed, raw);
+      }
+      expect(find.text(displayed.first), findsOneWidget);
+      await _chooseStarter(tester);
+      expect(model.composerTextController.text, displayed.first);
+      expect(model.defaultQuestions, raw);
+      expect(model.sent, isEmpty);
+      await tester.pumpWidget(const SizedBox.shrink());
+    });
+  }
+
+  testWidgets('a changed source invalidates even an identical translated draft',
+      (tester) async {
+    await _mount(tester, model, locale: const Locale('zh'));
+    model.composerTextController.text = 'Keep this text';
+    final displayed = tester
+        .widget<ChatWelcomeView>(find.byType(ChatWelcomeView))
+        .questions
+        .first;
+    await _chooseStarter(tester);
+    expect(_confirm, findsOneWidget);
+    model.defaultQuestions[0] = displayed;
+    model.notifyListeners();
+    await tester.pumpAndSettle();
+    expect(_confirm, findsNothing);
+    expect(model.composerTextController.text, 'Keep this text');
+    await _chooseStarter(tester);
+    await tester.tap(_confirm);
+    await tester.pumpAndSettle();
+    expect(model.composerTextController.text, displayed);
+    expect(model.sent, isEmpty);
+    await tester.pumpWidget(const SizedBox.shrink());
+  });
+
   testWidgets('a starting question is an editable draft until explicit Send',
       (tester) async {
     const prompt = '  Carbon α\nCheck [0/90] 🌍  ';
     model.defaultQuestions = [prompt];
     model.files.add(const ChatFile(id: 'file', name: 'layup.pdf', url: ''));
-    await _mount(tester, model);
+    await _mount(tester, model, locale: const Locale('zh', 'HK'));
     await _chooseStarter(tester);
     expect(model.composerTextController.text, prompt);
     expect(model.composerTextController.selection,
@@ -113,7 +168,8 @@ void main() {
     expect(model.sent, isEmpty);
     expect(tester.widget<TextField>(_composer).focusNode!.hasFocus, isTrue);
     await tester.enterText(_composer, 'My edited question');
-    await tester.tap(find.byTooltip('Send message'));
+    final strings = S.of(tester.element(_composer));
+    await tester.tap(find.byTooltip(strings.Chat_send_message));
     await tester.pumpAndSettle();
     expect(model.sent, ['My edited question']);
     expect(tester.takeException(), isNull);
