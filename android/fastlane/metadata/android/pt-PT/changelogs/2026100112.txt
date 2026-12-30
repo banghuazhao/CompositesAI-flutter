@@ -1,0 +1,4 @@
+- Exporte conversas em Markdown, texto ou PDF. Guarde versões das respostas e etiquetas numa cópia de segurança em JSON.
+- Encontre mensagens em conversas longas, fixe conversas, marque-as como favoritas ou organize-as em pastas.
+- Exporte, arquive, restaure ou elimine várias conversas de uma só vez.
+- Leia as respostas enquanto são geradas, volte a pedir respostas interrompidas e cite excertos nas perguntas seguintes.

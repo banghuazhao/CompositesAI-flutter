@@ -1,0 +1,4 @@
+- Export chats as Markdown, text or PDF. Save a JSON backup with reply versions and labels.
+- Find messages in long chats, then pin, favorite or organize conversations into folders.
+- Select multiple chats to export, archive, restore or delete.
+- Read streaming replies more smoothly, retry interrupted answers and quote passages in follow-ups.

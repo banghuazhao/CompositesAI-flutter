@@ -1,4 +1,4 @@
-- Edita mensajes enviados y cambia entre versiones de la conversación.
-- Cita toda o parte de una respuesta de Chat, o usa Ask AI para simplificarla, resumirla o traducirla.
-- Continúa con las preguntas de seguimiento sugeridas.
-- Encuentra chats más rápido con el historial agrupado y los filtros de borradores y chats archivados.
+- Exporta chats en Markdown, texto o PDF. Guarda las versiones de las respuestas y las etiquetas en una copia de seguridad JSON.
+- Busca mensajes en chats largos, fija conversaciones, márcalas como favoritas u organízalas en carpetas.
+- Exporta, archiva, restaura o elimina varios chats a la vez.
+- Lee las respuestas mientras se generan, vuelve a pedir las que se interrumpieron y cita fragmentos en tus preguntas.

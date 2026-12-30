@@ -1,0 +1,4 @@
+- Exportez vos discussions en Markdown, texte ou PDF. Sauvegardez les versions des réponses et les étiquettes au format JSON.
+- Retrouvez un message dans une longue discussion et organisez vos échanges avec des favoris, des épingles et des dossiers.
+- Exportez, archivez, restaurez ou supprimez plusieurs discussions à la fois.
+- Lisez les réponses en cours de rédaction, relancez les réponses interrompues et citez des passages dans vos questions.

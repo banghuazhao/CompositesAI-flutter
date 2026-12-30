@@ -1,4 +1,4 @@
-- Modifiez un message envoyé et passez d’une version de la conversation à l’autre.
-- Citez tout ou partie d’une réponse de Chat, ou utilisez Ask AI pour la simplifier, la résumer ou la traduire.
-- Poursuivez la conversation avec les questions de suivi suggérées.
-- Retrouvez vos chats grâce à l’historique groupé et aux filtres de brouillons et de chats archivés.
+- Exportez vos discussions en Markdown, texte ou PDF. Sauvegardez les versions des réponses et les étiquettes au format JSON.
+- Retrouvez un message dans une longue discussion et organisez vos échanges avec des favoris, des épingles et des dossiers.
+- Exportez, archivez, restaurez ou supprimez plusieurs discussions à la fois.
+- Lisez les réponses en cours de rédaction, relancez les réponses interrompues et citez des passages dans vos questions.
